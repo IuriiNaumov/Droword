@@ -34,7 +34,6 @@ struct HomeView: View {
     @AppStorage(AppStorageKeys.hasSeenFirstWords) private var hasSeenFirstWords: Bool = false
     @AppStorage(AppStorageKeys.hasSeenStudyExtrasPrompt) private var hasSeenStudyExtrasPrompt: Bool = false
     @AppStorage(AppStorageKeys.lastProPromptDate) private var lastProPromptDate: String = ""
-    @AppStorage(AppStorageKeys.reviewPromptAsks) private var reviewPromptAsks: Int = 0
     @AppStorage(AppStorageKeys.hasRequestedReview) private var hasRequestedReview: Bool = false
     @Environment(\.requestReview) private var requestReview
     @AppStorage(AppStorageKeys.isPremium) private var isPremium: Bool = false
@@ -763,23 +762,19 @@ struct HomeView: View {
 
     private func considerReviewPrompt() {
         guard !reviewPromptShownThisSession, !proInviteShownThisSession else { return }
-        guard !softCoverQueuedOrPresented(.reviewPrompt) else { return }
+        guard presentedSoftCover == nil, activeMilestone == nil, !hardCoverBlocking else { return }
         guard !softCoverQueuedOrPresented(.proInvite) else { return }
         guard !studyExtrasStillDue else { return }
-        guard ReviewPrompt.isDue(wordCount: store.words.count, asks: reviewPromptAsks, hasRequested: hasRequestedReview) else { return }
-        enqueueSoftCover(.reviewPrompt)
-    }
-
-    private func markReviewPromptSeen() {
-        let passed = ReviewPrompt.wordThresholds.filter { $0 <= store.words.count }.count
-        reviewPromptAsks = max(reviewPromptAsks + 1, passed)
+        guard ReviewPrompt.isDue(wordCount: store.words.count, hasRequested: hasRequestedReview) else { return }
+        hasRequestedReview = true
         reviewPromptShownThisSession = true
+        requestReview()
     }
 
     private func considerProInvite() {
         guard !isPremium else { return }
         guard !softCoverQueuedOrPresented(.proInvite) else { return }
-        guard !softCoverQueuedOrPresented(.reviewPrompt), !reviewPromptShownThisSession else { return }
+        guard !reviewPromptShownThisSession else { return }
         guard hasSeenFirstWords || !store.words.isEmpty else { return }
         guard hasSeenCoachMarks || !hasSeenFirstWords else { return }
         guard !studyExtrasStillDue else { return }
@@ -839,8 +834,6 @@ struct HomeView: View {
             hasSeenStudyExtrasPrompt = true
         case .suggestedIntro:
             break
-        case .reviewPrompt:
-            markReviewPromptSeen()
         case .proInvite:
             markProPromptSeen()
         case .motivationalPaywall:
@@ -886,22 +879,6 @@ struct HomeView: View {
             SuggestedWordsIntroView {
                 finishSoftCover(.suggestedIntro)
             }
-            .environmentObject(themeStore)
-        case .reviewPrompt:
-            ReviewPromptPage(
-                wordCount: store.words.count,
-                onRate: {
-                    hasRequestedReview = true
-                    finishSoftCover(.reviewPrompt, advanceAfter: .seconds(4))
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(500))
-                        requestReview()
-                    }
-                },
-                onLater: {
-                    finishSoftCover(.reviewPrompt)
-                }
-            )
             .environmentObject(themeStore)
         case .proInvite:
             ProInvitePage(
