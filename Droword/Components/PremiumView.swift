@@ -4,6 +4,7 @@ import StoreKit
 struct PremiumView: View {
     @EnvironmentObject private var themeStore: ThemeStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(AppStorageKeys.isPremium) private var isPremium: Bool = false
     @AppStorage(AppStorageKeys.hasUsedTrial) private var hasUsedTrial: Bool = false
     @AppStorage(AppStorageKeys.trialStartDate) private var trialStartDate: String = ""
@@ -14,6 +15,8 @@ struct PremiumView: View {
     @State private var selectedPlan: Plan = .yearly
     @State private var appeared = false
     @State private var purchaseError: String?
+    @State private var selectedFeature: ProFeature?
+    @State private var sparklesMoving = false
 
     private var trialDaysRemaining: Int? {
         guard hasUsedTrial, !trialStartDate.isEmpty,
@@ -49,20 +52,20 @@ struct PremiumView: View {
     }
 
     private struct FeatureRow: Identifiable {
-        let id: Int
-        let title: LocalizedStringKey
+        let feature: ProFeature
         let free: LocalizedStringKey
         let pro: LocalizedStringKey
+        var id: ProFeature { feature }
     }
 
     private static let baseFeatureRows: [FeatureRow] = [
-        FeatureRow(id: 0, title: "AI translations", free: "\(DailyLimitsManager.maxFreeTranslations) / day", pro: "Unlimited"),
-        FeatureRow(id: 1, title: "Voice pronunciation", free: "\(DailyLimitsManager.maxFreeTTS) / day", pro: "Unlimited"),
-        FeatureRow(id: 2, title: "Word suggestions", free: "\(DailyLimitsManager.maxFreeSuggestionFetches) / day", pro: "Unlimited"),
-        FeatureRow(id: 3, title: "Stories", free: "\(DailyLimitsManager.maxFreeStories) / day", pro: "Unlimited"),
-        FeatureRow(id: 4, title: "Photo scans", free: "\(DailyLimitsManager.maxFreePhotoScans) / day", pro: "Unlimited"),
-        FeatureRow(id: 5, title: "Themes", free: "Default only", pro: "All themes"),
-        FeatureRow(id: 6, title: "Seasonal effects", free: "—", pro: "All effects"),
+        FeatureRow(feature: .translations, free: "\(DailyLimitsManager.maxFreeTranslations) / day", pro: "Unlimited"),
+        FeatureRow(feature: .voice, free: "\(DailyLimitsManager.maxFreeTTS) / day", pro: "Unlimited"),
+        FeatureRow(feature: .suggestions, free: "\(DailyLimitsManager.maxFreeSuggestionFetches) / day", pro: "Unlimited"),
+        FeatureRow(feature: .stories, free: "\(DailyLimitsManager.maxFreeStories) / day", pro: "Unlimited"),
+        FeatureRow(feature: .scans, free: "\(DailyLimitsManager.maxFreePhotoScans) / day", pro: "Unlimited"),
+        FeatureRow(feature: .themes, free: "Default only", pro: "All themes"),
+        FeatureRow(feature: .seasonal, free: "—", pro: "All effects"),
     ]
 
     private var featureRows: [FeatureRow] {
@@ -88,7 +91,7 @@ struct PremiumView: View {
                         }
                     }
                     .navigationBarBackButtonHidden(true)
-                    .enableSwipeBack()
+                    .enableSwipeBack(selectedFeature == nil)
             }
         }
         .onAppear {
@@ -102,6 +105,26 @@ struct PremiumView: View {
     }
 
     private var premiumContent: some View {
+        premiumScroll
+            .accessibilityHidden(selectedFeature != nil)
+            .overlay {
+                if selectedFeature != nil {
+                    Color.black.opacity(0.35)
+                        .ignoresSafeArea()
+                        .onTapGesture { setFeature(nil) }
+                        .transition(.opacity)
+                }
+            }
+            .overlay {
+                if let selectedFeature {
+                    featurePlaque(selectedFeature)
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom))
+                }
+            }
+            .background(themeStore.appBg.ignoresSafeArea())
+    }
+
+    private var premiumScroll: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 0) {
                 headerSection
@@ -156,7 +179,32 @@ struct PremiumView: View {
             .padding(.bottom, 50)
             .iPadContentWidth(600)
         }
-        .background(themeStore.appBg.ignoresSafeArea())
+    }
+
+    private func featurePlaque(_ feature: ProFeature) -> some View {
+        GeometryReader { geo in
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                ProFeaturePlaque(initial: feature, sparklesMoving: sparklesMoving) {
+                    setFeature(nil)
+                }
+                .frame(height: (geo.size.height * 0.7).rounded())
+                .padding(.horizontal, 10)
+                .iPadContentWidth(520)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .ignoresSafeArea()
+    }
+
+    private func setFeature(_ feature: ProFeature?) {
+        sparklesMoving = false
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.88)) {
+            selectedFeature = feature
+        } completion: {
+            guard feature != nil, selectedFeature == feature else { return }
+            sparklesMoving = true
+        }
     }
 
     private var proBadge: some View {
@@ -207,40 +255,58 @@ struct PremiumView: View {
 
     private var comparisonSection: some View {
         VStack(spacing: 0) {
-            HStack {
+            HStack(spacing: 0) {
                 Text("")
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text("Free")
                     .font(themeStore.medium(13))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 80)
+                    .foregroundStyle(themeStore.secondaryText)
+                    .frame(width: 68)
                 Text("PRO")
                     .font(themeStore.bold(13))
                     .foregroundStyle(themeStore.mainAccentColor)
-                    .frame(width: 80)
+                    .frame(width: 68)
+                Color.clear
+                    .frame(width: 28, height: 1)
             }
-            .padding(.horizontal, 20)
+            .padding(.leading, 20)
+            .padding(.trailing, 8)
             .padding(.bottom, 12)
 
             ForEach(featureRows) { row in
-                HStack {
-                    Text(row.title)
-                        .font(themeStore.regular(15))
-                        .foregroundStyle(.primary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                Button {
+                    Haptics.menuTap()
+                    setFeature(row.feature)
+                } label: {
+                    HStack(spacing: 0) {
+                        Text(row.feature.title)
+                            .font(themeStore.regular(15))
+                            .foregroundStyle(themeStore.mainText)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
 
-                    Text(row.free)
-                        .font(themeStore.regular(13))
-                        .foregroundStyle(themeStore.secondaryText)
-                        .frame(width: 80)
+                        Text(row.free)
+                            .font(themeStore.regular(13))
+                            .foregroundStyle(themeStore.secondaryText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .frame(width: 68)
 
-                    Text(row.pro)
-                        .font(themeStore.medium(13))
-                        .foregroundStyle(themeStore.mainAccentColor)
-                        .frame(width: 80)
+                        Text(row.pro)
+                            .font(themeStore.medium(13))
+                            .foregroundStyle(themeStore.mainAccentColor)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .frame(width: 68)
+
+                        DisclosureChevron()
+                    }
+                    .padding(.vertical, 8)
+                    .padding(.leading, 20)
+                    .padding(.trailing, 8)
+                    .contentShape(Rectangle())
                 }
-                .padding(.vertical, 12)
-                .padding(.horizontal, 20)
+                .buttonStyle(.plain)
             }
         }
         .padding(.vertical, 20)
@@ -260,9 +326,9 @@ struct PremiumView: View {
                 titlePrefix: "Unlimited",
                 titleAccent: "AI",
                 rows: [
-                    ("wand.and.stars", "AI translations", "No daily cap — translate whenever"),
-                    ("speaker.wave.2", "Voice pronunciation", "Unlimited TTS playback"),
-                    ("lightbulb", "Word suggestions", "Fresh ideas without limits")
+                    (.translations, "AI translations", "No daily cap — translate whenever"),
+                    (.voice, "Voice pronunciation", "Unlimited TTS playback"),
+                    (.suggestions, "Word suggestions", "Fresh ideas without limits")
                 ]
             )
 
@@ -270,9 +336,9 @@ struct PremiumView: View {
                 titlePrefix: "More",
                 titleAccent: "style",
                 rows: [
-                    ("paintpalette", "All themes", "Sunset, Green Owl, Liquid Glass"),
-                    ("sparkles", "Seasonal effects", "Atmosphere that matches the season"),
-                    ("app", "App icons", "A whole shelf of icons, most of them PRO")
+                    (.themes, "All themes", "Sunset, Green Owl, Liquid Glass"),
+                    (.seasonal, "Seasonal effects", "Atmosphere that matches the season"),
+                    (.icons, "App icons", "A whole shelf of icons, most of them PRO")
                 ]
             )
         }
@@ -283,7 +349,7 @@ struct PremiumView: View {
     private func proFeatureCard(
         titlePrefix: LocalizedStringKey,
         titleAccent: LocalizedStringKey,
-        rows: [(icon: String, title: LocalizedStringKey, subtitle: LocalizedStringKey)]
+        rows: [(feature: ProFeature, title: LocalizedStringKey, subtitle: LocalizedStringKey)]
     ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 0) {
@@ -299,26 +365,35 @@ struct PremiumView: View {
             .padding(.top, 18)
             .padding(.bottom, 8)
 
-            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                HStack(spacing: 14) {
-                    Image(systemName: row.icon)
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(themeStore.mainText)
-                        .frame(width: 28, height: 28)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(row.title)
-                            .font(themeStore.medium(16))
+            ForEach(rows, id: \.feature) { row in
+                Button {
+                    Haptics.menuTap()
+                    setFeature(row.feature)
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: row.feature.symbol)
+                            .font(.system(size: 18, weight: .semibold))
                             .foregroundStyle(themeStore.mainText)
-                        Text(row.subtitle)
-                            .font(themeStore.regular(13))
-                            .foregroundStyle(themeStore.secondaryText)
-                    }
+                            .frame(width: 28, height: 28)
 
-                    Spacer(minLength: 0)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(row.title)
+                                .font(themeStore.medium(16))
+                                .foregroundStyle(themeStore.mainText)
+                            Text(row.subtitle)
+                                .font(themeStore.regular(13))
+                                .foregroundStyle(themeStore.secondaryText)
+                        }
+
+                        Spacer(minLength: 0)
+                        DisclosureChevron()
+                    }
+                    .padding(.leading, 18)
+                    .padding(.trailing, 8)
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
+                .buttonStyle(.plain)
             }
             .padding(.bottom, 8)
         }

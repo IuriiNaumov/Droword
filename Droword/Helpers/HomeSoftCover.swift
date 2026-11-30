@@ -5,6 +5,7 @@ enum HomeSoftCover: String, Identifiable, Equatable {
     case coachMarks
     case studyExtras
     case suggestedIntro
+    case reviewPrompt
     case proInvite
     case motivationalPaywall
 
@@ -16,8 +17,9 @@ enum HomeSoftCover: String, Identifiable, Equatable {
         case .coachMarks: return 1
         case .studyExtras: return 2
         case .suggestedIntro: return 3
-        case .proInvite: return 4
-        case .motivationalPaywall: return 5
+        case .reviewPrompt: return 4
+        case .proInvite: return 5
+        case .motivationalPaywall: return 6
         }
     }
 }

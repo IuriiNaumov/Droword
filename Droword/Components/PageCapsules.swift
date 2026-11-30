@@ -9,11 +9,16 @@ struct PageCapsules: View {
     var activeColor: Color? = nil
     var glass: Bool = false
     var usesThemeGlass: Bool = true
+    var tapered: Bool = false
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: tapered ? 8 : 6) {
             ForEach(0..<count, id: \.self) { index in
-                capsule(active: index == selection)
+                if tapered {
+                    dot(index: index)
+                } else {
+                    capsule(active: index == selection)
+                }
             }
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: selection)
@@ -29,6 +34,15 @@ struct PageCapsules: View {
             .modifier(GlassCardModifier(isGlass: useGlass, shape: .capsule))
     }
 
+    private func dot(index: Int) -> some View {
+        let distance = abs(index - selection)
+        let size: CGFloat = distance <= 5 ? 7 : (distance == 6 ? 5 : 3.5)
+        return Circle()
+            .fill(fill(active: index == selection))
+            .frame(width: size, height: size)
+            .frame(width: 7, height: 7)
+    }
+
     private func fill(active: Bool) -> Color {
         let accent = activeColor ?? themeStore.mainAccentColor
         if useGlass {
@@ -38,4 +52,12 @@ struct PageCapsules: View {
         }
         return active ? accent : inactive.opacity(0.25)
     }
+}
+
+#Preview {
+    VStack(spacing: 24) {
+        PageCapsules(count: 5, selection: 1)
+        PageCapsules(count: 10, selection: 1, usesThemeGlass: false, tapered: true)
+    }
+    .environmentObject(ThemeStore())
 }

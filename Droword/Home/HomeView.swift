@@ -3,6 +3,7 @@ import UIKit
 import ObjectiveC
 import Combine
 import AVFoundation
+import StoreKit
 
 struct HomeView: View {
     @EnvironmentObject private var store: WordsStore
@@ -33,6 +34,9 @@ struct HomeView: View {
     @AppStorage(AppStorageKeys.hasSeenFirstWords) private var hasSeenFirstWords: Bool = false
     @AppStorage(AppStorageKeys.hasSeenStudyExtrasPrompt) private var hasSeenStudyExtrasPrompt: Bool = false
     @AppStorage(AppStorageKeys.lastProPromptDate) private var lastProPromptDate: String = ""
+    @AppStorage(AppStorageKeys.reviewPromptAsks) private var reviewPromptAsks: Int = 0
+    @AppStorage(AppStorageKeys.hasRequestedReview) private var hasRequestedReview: Bool = false
+    @Environment(\.requestReview) private var requestReview
     @AppStorage(AppStorageKeys.isPremium) private var isPremium: Bool = false
     @AppStorage(AppStorageKeys.hasEverAddedWord) private var hasEverAddedWord: Bool = false
     @AppStorage(AppStorageKeys.hasSeenPerfectQuizPaywall) private var hasSeenPerfectQuizPaywall: Bool = false
@@ -56,6 +60,8 @@ struct HomeView: View {
     @State private var showStreakCalendar = false
     @State private var recentCardAppeared: Set<UUID> = []
     @State private var lastSuggestionTodayCount: Int?
+    @State private var reviewPromptShownThisSession = false
+    @State private var proInviteShownThisSession = false
 
     enum Tab: String, CaseIterable, Identifiable {
         case home
@@ -172,6 +178,7 @@ struct HomeView: View {
             sharedWord = ""
             checkSuggestionTrigger()
             considerStudyExtrasPrompt()
+            considerReviewPrompt()
             presentNextSoftCoverIfNeeded()
         }) {
             AddWordView(initialWord: sharedWord, store: store)
@@ -186,6 +193,7 @@ struct HomeView: View {
             sharedScanImage = nil
             SharedScanInbox.clear()
             considerStudyExtrasPrompt()
+            considerReviewPrompt()
             presentNextSoftCoverIfNeeded()
         }) {
             ScanWordsView(store: store, initialText: sharedExtractText, initialImage: sharedScanImage)
@@ -204,6 +212,7 @@ struct HomeView: View {
         }
         .fullScreenCover(isPresented: $showWordPacks, onDismiss: {
             considerStudyExtrasPrompt()
+            considerReviewPrompt()
             presentNextSoftCoverIfNeeded()
         }) {
             WordPacksDetailView()
@@ -290,6 +299,9 @@ struct HomeView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .sharedImageReceived)) { _ in
             openScanPage()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openDictionarySearch)) { _ in
+            selectedTab = .list
         }
         .onReceive(NotificationCenter.default.publisher(for: .openScan)) { _ in
             SplashGate.pendingScan = false
@@ -394,6 +406,7 @@ struct HomeView: View {
 
             presentPendingBadgeCelebrationIfNeeded()
             considerStudyExtrasPrompt()
+            considerReviewPrompt()
         }
     }
 
@@ -634,6 +647,9 @@ struct HomeView: View {
                 selectedTab = .home
                 showAddWordView = true
             }
+            if SplashGate.pendingDictionarySearch != nil {
+                selectedTab = .list
+            }
             if SplashGate.pendingScan {
                 SplashGate.pendingScan = false
                 openScanPage()
@@ -655,6 +671,7 @@ struct HomeView: View {
             }
 
             presentPendingBadgeCelebrationIfNeeded()
+            considerReviewPrompt()
             considerProInvite()
         }
         .onChange(of: store.revision) { _, _ in refreshCachedWordData() }
@@ -665,6 +682,7 @@ struct HomeView: View {
             if newValue == nil {
                 presentPendingBadgeCelebrationIfNeeded()
                 considerStudyExtrasPrompt()
+                considerReviewPrompt()
                 considerProInvite()
             }
         }
@@ -743,9 +761,25 @@ struct HomeView: View {
         enqueueSoftCover(.studyExtras)
     }
 
+    private func considerReviewPrompt() {
+        guard !reviewPromptShownThisSession, !proInviteShownThisSession else { return }
+        guard !softCoverQueuedOrPresented(.reviewPrompt) else { return }
+        guard !softCoverQueuedOrPresented(.proInvite) else { return }
+        guard !studyExtrasStillDue else { return }
+        guard ReviewPrompt.isDue(wordCount: store.words.count, asks: reviewPromptAsks, hasRequested: hasRequestedReview) else { return }
+        enqueueSoftCover(.reviewPrompt)
+    }
+
+    private func markReviewPromptSeen() {
+        let passed = ReviewPrompt.wordThresholds.filter { $0 <= store.words.count }.count
+        reviewPromptAsks = max(reviewPromptAsks + 1, passed)
+        reviewPromptShownThisSession = true
+    }
+
     private func considerProInvite() {
         guard !isPremium else { return }
         guard !softCoverQueuedOrPresented(.proInvite) else { return }
+        guard !softCoverQueuedOrPresented(.reviewPrompt), !reviewPromptShownThisSession else { return }
         guard hasSeenFirstWords || !store.words.isEmpty else { return }
         guard hasSeenCoachMarks || !hasSeenFirstWords else { return }
         guard !studyExtrasStillDue else { return }
@@ -761,6 +795,7 @@ struct HomeView: View {
 
     private func markProPromptSeen() {
         lastProPromptDate = DateFormatting.todayString
+        proInviteShownThisSession = true
     }
 
     private var hardCoverBlocking: Bool {
@@ -794,7 +829,7 @@ struct HomeView: View {
         presentedSoftCover = next
     }
 
-    private func finishSoftCover(_ cover: HomeSoftCover) {
+    private func finishSoftCover(_ cover: HomeSoftCover, advanceAfter: Duration = .milliseconds(400)) {
         switch cover {
         case .firstWords:
             hasSeenFirstWords = true
@@ -804,6 +839,8 @@ struct HomeView: View {
             hasSeenStudyExtrasPrompt = true
         case .suggestedIntro:
             break
+        case .reviewPrompt:
+            markReviewPromptSeen()
         case .proInvite:
             markProPromptSeen()
         case .motivationalPaywall:
@@ -813,12 +850,13 @@ struct HomeView: View {
             presentedSoftCover = nil
         }
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(400))
+            try? await Task.sleep(for: advanceAfter)
             presentPendingBadgeCelebrationIfNeeded()
             if cover == .firstWords, !hasSeenCoachMarks {
                 enqueueSoftCover(.coachMarks)
             }
             considerStudyExtrasPrompt()
+            considerReviewPrompt()
             considerProInvite()
             presentNextSoftCoverIfNeeded()
         }
@@ -848,6 +886,22 @@ struct HomeView: View {
             SuggestedWordsIntroView {
                 finishSoftCover(.suggestedIntro)
             }
+            .environmentObject(themeStore)
+        case .reviewPrompt:
+            ReviewPromptPage(
+                wordCount: store.words.count,
+                onRate: {
+                    hasRequestedReview = true
+                    finishSoftCover(.reviewPrompt, advanceAfter: .seconds(4))
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(500))
+                        requestReview()
+                    }
+                },
+                onLater: {
+                    finishSoftCover(.reviewPrompt)
+                }
+            )
             .environmentObject(themeStore)
         case .proInvite:
             ProInvitePage(

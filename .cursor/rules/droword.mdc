@@ -38,7 +38,7 @@ Personal dictionary + SRS language app (SwiftUI). AI via Cloudflare Worker. Full
 - Put new `@AppStorage` keys in `AppStorageKeys`.
 - Leave worker CEFR/script prompt rules intact unless the task is explicitly about them.
 - Home: one lesson hero (`DailyLessonCard`); due reviews live inside the lesson queue.
-- Splash: `DrowordWordmark` blurs in as a single word, and the seven twinkling `StickerStar`s spring out around it. Do not bring back the letter wave, bursts, or rings.
+- Splash: black/white `DrowordWordmark` fades in and out; one `mainAccentColor` shimmer slides across. Do not bring back stars, blur, scale, letter wave, bursts, or rings.
 - Green Owl only: white pages (`appBg`), gray blocks (`cardBg` `#F7F7F7`), `duo3DStyle` CTAs, `cardRadius`/`chipRadius`. No gray stroke borders on Duo cards.
 - Practice correct/wrong = toast greens/reds (`successStrong` / `errorStrong` → `accentGreen` / `accentRed`).
 - Empty states: tip + strong Add CTA (`EmptyListView` / `PracticeEmptyContent`).
@@ -65,8 +65,8 @@ Personal dictionary + SRS language app (SwiftUI). AI via Cloudflare Worker. Full
 - Touch `droword-worker/node_modules` or invent parallel persistence next to `WordsStore`.
 - Bring language/flag app icons back, or replace tab-bar symbols with custom art unless asked.
 - Shrink the tab bar in `sizeThatFits` or turn minimize back on.
-- Add a zero-distance drag on language cards (it blocks scroll) or pulse the PRO sparkle (`ProPillBadge`, `ProPlusMark` stay static). Home PRO stays a plain `accentBlue` sparkle. The paywall plaque is `StickerProBadge`.
+- Add a zero-distance drag on language cards (it blocks scroll) or pulse the PRO sparkle (`ProPillBadge`, `ProPlusMark` stay static). Home PRO stays a plain `accentBlue` sparkle. The paywall plaque is `StickerProBadge`. Tapping a PRO feature opens `ProFeaturePlaque`, a swipeable Telegram-style pager with a looping scene per feature (`ProFeatureScene`). Keep scenes paused off-screen and still under Reduce Motion.
 - Open the theme picker on the first palette. It stays on the saved theme (`showPager` after the selection is set).
-- Swap the sticker art (`addWord` empty Home, `cards` empty dictionary, `StickerBulb` practice, `StickerTag` empty tag, `StickerStar` splash, onboarding stickers, soft-cover modal heroes via `StickerSymbol`) back to SF Symbols. New stickers reuse `StickerShape` + `StickerTone`.
-- Rewrite `NotificationCopy` from old English slang. Russian is the source of meaning.
+- Swap the sticker art (`addWord` empty Home, `cards` empty dictionary, `StickerBulb` practice, `StickerTag` empty tag, onboarding stickers, soft-cover modal heroes via `StickerSymbol`) back to SF Symbols. New stickers reuse `StickerShape` + `StickerTone`.
+- Put threats, guilt, or English slang into `NotificationCopy`. Droword speaks in first person, playful, using real words and counts. Russian is the source of meaning.
 - Highlight irregular forms outside the example sentence. `forms` / `POST /forms` feed `HighlightedExample` only.

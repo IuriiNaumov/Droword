@@ -66,6 +66,8 @@ final class NotificationManager {
     }
 
     private static let recentWordIDsKey = "notif.recentWordIDs"
+    private static let dailyReminderDays = 7
+    static let wordInfoKey = "word"
 
     func requestAuthorization(completion: ((Bool) -> Void)? = nil) {
         let center = UNUserNotificationCenter.current()
@@ -99,29 +101,59 @@ final class NotificationManager {
         scheduleReviewDueNotifications(allWords: allWords)
 
         if let lastActive = lastActiveDate {
-            scheduleInactivityReminders(lastActive: lastActive)
+            scheduleInactivityReminders(lastActive: lastActive, allWords: allWords)
         }
     }
 
     private func scheduleDailyReminder(prefs: NotificationPreferences, allWords: [StoredWord]) {
         guard prefs.dailyReminderEnabled else { return }
 
-        let dueCount = allWords.filter {
-            WordDue.isDue(introduced: $0.introduced, dueDate: $0.dueDate)
-        }.count
-        let copy = NotificationCopy.pickDaily(dueCount: dueCount)
-        let content = UNMutableNotificationContent()
-        content.title = copy.title
-        content.body = copy.body
-        content.sound = .default
+        let cal = Calendar.current
+        let now = Date()
+        let today = cal.startOfDay(for: now)
+        let era = cal.ordinality(of: .day, in: .era, for: now) ?? 1
+        var rng = SeededRNG(seed: UInt64(era) &+ 77)
+        let samples = allWords
+            .filter { !($0.translation ?? "").isEmpty }
+            .shuffled(using: &rng)
 
-        var components = DateComponents()
-        components.hour = prefs.dailyReminderHour
-        components.minute = prefs.dailyReminderMinute
+        var scheduled = 0
+        for dayOffset in 0...Self.dailyReminderDays {
+            guard scheduled < Self.dailyReminderDays,
+                  let day = cal.date(byAdding: .day, value: dayOffset, to: today) else { continue }
+            var comps = cal.dateComponents([.year, .month, .day], from: day)
+            comps.hour = prefs.dailyReminderHour
+            comps.minute = prefs.dailyReminderMinute
+            guard let fire = cal.date(from: comps), fire > now else { continue }
+            scheduled += 1
 
-        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
-        let request = UNNotificationRequest(identifier: IDs.dailyReminder, content: content, trigger: trigger)
-        UNUserNotificationCenter.current().add(request)
+            let dueCount = allWords.filter {
+                WordDue.isDue(introduced: $0.introduced, dueDate: $0.dueDate, now: fire)
+            }.count
+            let sample = samples.isEmpty ? nil : samples[dayOffset % samples.count]
+            let copy = NotificationCopy.daily(
+                dueCount: dueCount,
+                word: sample.map { NotificationCopy.SampleWord(text: $0.word, meaning: $0.translation) },
+                hour: prefs.dailyReminderHour,
+                day: era + dayOffset
+            )
+
+            let content = UNMutableNotificationContent()
+            content.title = copy.title
+            content.body = copy.body
+            content.sound = .default
+            if let word = copy.word {
+                content.userInfo = [Self.wordInfoKey: word]
+            }
+
+            let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
+            let request = UNNotificationRequest(
+                identifier: "\(IDs.dailyReminder).\(dayOffset)",
+                content: content,
+                trigger: trigger
+            )
+            UNUserNotificationCenter.current().add(request)
+        }
     }
 
     private func scheduleVocabNotifications(prefs: NotificationPreferences, allWords: [StoredWord]) {
@@ -139,7 +171,7 @@ final class NotificationManager {
         )
         guard !times.isEmpty else { return }
 
-        let daysToSchedule = min(7, 50 / prefs.vocabFrequency)
+        let daysToSchedule = max(1, min(7, 42 / prefs.vocabFrequency))
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
         var allUsedIDs: [UUID] = []
@@ -199,6 +231,7 @@ final class NotificationManager {
             showTranslation: showTranslation
         )
         content.sound = .default
+        content.userInfo = [Self.wordInfoKey: word.word]
         return content
     }
 
@@ -295,19 +328,25 @@ final class NotificationManager {
         let cal = Calendar.current
         let now = Date()
 
-        let upcoming = allWords.compactMap { w -> Date? in
-            guard WordDue.isUpcoming(introduced: w.introduced, dueDate: w.dueDate, now: now) else { return nil }
-            return w.dueDate
+        let upcoming = allWords.compactMap { w -> (due: Date, word: String)? in
+            guard WordDue.isUpcoming(introduced: w.introduced, dueDate: w.dueDate, now: now),
+                  let due = w.dueDate else { return nil }
+            return (due, w.word)
         }
         guard !upcoming.isEmpty else { return }
 
-        var perDay: [Date: (earliest: Date, count: Int)] = [:]
-        for due in upcoming {
-            let day = cal.startOfDay(for: due)
+        var perDay: [Date: (earliest: Date, count: Int, word: String)] = [:]
+        for item in upcoming {
+            let day = cal.startOfDay(for: item.due)
             if let existing = perDay[day] {
-                perDay[day] = (min(existing.earliest, due), existing.count + 1)
+                let earlier = item.due < existing.earliest
+                perDay[day] = (
+                    earlier ? item.due : existing.earliest,
+                    existing.count + 1,
+                    earlier ? item.word : existing.word
+                )
             } else {
-                perDay[day] = (due, 1)
+                perDay[day] = (item.due, 1, item.word)
             }
         }
 
@@ -316,12 +355,16 @@ final class NotificationManager {
         for (i, day) in sortedDays.enumerated() {
             guard let info = perDay[day] else { continue }
             let fireDate = max(info.earliest, now.addingTimeInterval(60))
+            let copy = NotificationCopy.reviewDue(count: info.count, word: info.word, index: i)
 
             let content = UNMutableNotificationContent()
-            content.title = NotificationCopy.pickReviewTitle()
-            content.body = NotificationCopy.reviewBody(count: info.count)
+            content.title = copy.title
+            content.body = copy.body
             content.sound = .default
             content.badge = NSNumber(value: info.count)
+            if let word = copy.word {
+                content.userInfo = [Self.wordInfoKey: word]
+            }
 
             var comps = cal.dateComponents([.year, .month, .day, .hour, .minute], from: fireDate)
             comps.second = 0
@@ -335,23 +378,34 @@ final class NotificationManager {
         }
     }
 
-    func scheduleInactivityReminders(lastActive: Date) {
+    func scheduleInactivityReminders(lastActive: Date, allWords: [StoredWord] = []) {
         let center = UNUserNotificationCenter.current()
         let daysOffsets = [3, 7, 14, 30]
         let ids = daysOffsets.map { "\(IDs.inactivityPrefix).\($0)d" }
         center.removePendingNotificationRequests(withIdentifiers: ids)
 
+        let cal = Calendar.current
+        let anchor = cal.date(bySettingHour: 19, minute: 0, second: 0, of: cal.startOfDay(for: lastActive)) ?? lastActive
+        let word = allWords.randomElement()?.word
+
         for (i, d) in daysOffsets.enumerated() {
             let id = "\(IDs.inactivityPrefix).\(d)d"
-            let fire = Calendar.current.date(byAdding: .day, value: d, to: lastActive)
+            let fire = cal.date(byAdding: .day, value: d, to: anchor)
                 ?? Date().addingTimeInterval(Double(d) * 86400)
             guard fire > Date() else { continue }
 
-            let copy = NotificationCopy.inactivity(atIndex: i)
+            let copy = NotificationCopy.inactivity(
+                atIndex: i,
+                totalWords: allWords.count,
+                word: word
+            )
             let content = UNMutableNotificationContent()
             content.title = copy.title
             content.body = copy.body
             content.sound = .default
+            if let word = copy.word {
+                content.userInfo = [Self.wordInfoKey: word]
+            }
 
             let trigger = UNTimeIntervalNotificationTrigger(
                 timeInterval: max(5, fire.timeIntervalSinceNow),
@@ -364,7 +418,7 @@ final class NotificationManager {
     func scheduleDailyGoalCompletion() {
         guard UserDefaults.standard.bool(forKey: AppStorageKeys.notifGlobalEnabled) else { return }
 
-        let copy = NotificationCopy.pickGoal()
+        let copy = NotificationCopy.goal()
         let content = UNMutableNotificationContent()
         content.title = copy.title
         content.body = copy.body

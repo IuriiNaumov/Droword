@@ -121,65 +121,22 @@ struct AppCustomizationView: View {
 
     private func backgroundTile(_ palette: ThemeStore.Palette) -> some View {
         let selected = themeStore.palette == palette
-        let colors: [Color] = {
-            if palette == .custom {
-                let accent = Color(hex: themeStore.customAccentHex)
-                return [accent.opacity(0.35), accent]
-            }
-            return palette.tileColors
-        }()
-        let accent = palette == .custom ? Color(hex: themeStore.customAccentHex) : palette.tileAccent
-
         return Button {
             Haptics.menuTap()
             themeSheetPalette = palette
             showThemeSheet = true
         } label: {
-            RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: colors,
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .overlay {
-                    RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(0.35),
-                                    Color.white.opacity(0)
-                                ],
-                                startPoint: .top,
-                                endPoint: .center
-                            )
-                        )
-                }
-                .frame(width: 92, height: 122)
-                .overlay {
-                    RoundedRectangle(cornerRadius: themeStore.cardRadius - 1.5, style: .continuous)
-                        .strokeBorder(selected ? accent : Color.clear, lineWidth: 1.5)
-                        .padding(1.5)
-                }
-                .overlay {
-                    if !isPremium && palette != .colorful {
-                        Image(systemName: "lock")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(7)
-                            .background(Circle().fill(.black.opacity(0.35)))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                            .padding(7)
-                    }
-                }
+            PaletteTile(
+                palette: palette,
+                customHex: themeStore.customAccentHex,
+                selected: selected,
+                locked: !isPremium && palette != .colorful
+            )
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(palette.title))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
-
-
 
     private var appIconCard: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -225,34 +182,7 @@ struct AppCustomizationView: View {
                 }
             }
         } label: {
-            VStack(spacing: 8) {
-                ZStack(alignment: .topTrailing) {
-                    AppIconArtwork(style: style, size: 60)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: themeStore.chipRadius, style: .continuous)
-                                .strokeBorder(
-                                    selected ? themeStore.mainAccentColor : Color.clear,
-                                    lineWidth: 1.5
-                                )
-                        }
-                        .opacity(selected ? 1 : 0.85)
-
-                    if locked {
-                        Image(systemName: "lock")
-                            .font(.system(size: 8, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(5)
-                            .background(Circle().fill(.black.opacity(0.4)))
-                            .padding(3)
-                    }
-                }
-
-                Text(style.title)
-                    .font(themeStore.regular(12))
-                    .foregroundStyle(themeStore.mainText)
-                    .lineLimit(1)
-            }
-            .frame(width: 80)
+            AppIconTile(style: style, selected: selected, locked: locked)
         }
         .buttonStyle(.plain)
     }
@@ -336,12 +266,7 @@ struct AppCustomizationView: View {
     }
 
     private var availablePalettes: [ThemeStore.Palette] {
-        ThemeStore.Palette.pickerOrder.filter { palette in
-            if palette.requiresIOS26 {
-                return ThemeStore.glassAPIAvailable
-            }
-            return true
-        }
+        ThemeStore.Palette.availableInPicker
     }
 }
 

@@ -36,9 +36,6 @@ struct WordCardView: View {
 
     static let availableReactions = ["❤️", "👍", "🔥", "⭐️", "🤔", "😅"]
 
-    private static let revealTransition: AnyTransition =
-        .opacity.combined(with: .offset(y: -8))
-
     init(word: String, translation: String?, type: String?, example: String?, transcription: String?, comment: String?, explanation: String?, breakdown: String?, tag: String?, collocations: [String] = [], synonyms: [String] = [], antonyms: [String] = [], mnemonic _: String? = nil, reaction: String? = nil, storedWord: StoredWord? = nil, forms: [String] = [], isAdding: Bool = false, onDelete: (() -> Void)? = nil, onReaction: ((String?) -> Void)? = nil, onAdd: (() -> Void)? = nil, onSkip: (() -> Void)? = nil, expanded: Binding<Bool>? = nil) {
         self.word = word
         self.translation = translation
@@ -85,18 +82,6 @@ struct WordCardView: View {
     @State private var shareImage: UIImage?
     @State private var showEditWord = false
     @ObservedObject private var network = NetworkMonitor.shared
-
-    private var backgroundColor: Color {
-        themeStore.cardBg
-    }
-
-    private var primaryTextColor: Color {
-        themeStore.mainText
-    }
-
-    private var secondaryTextColor: Color {
-        themeStore.mainText.opacity(0.8)
-    }
 
     private var pickerReactions: [String] {
         guard let reaction = reaction, !Self.availableReactions.contains(reaction) else {
@@ -325,229 +310,81 @@ struct WordCardView: View {
     }
 
     private var cardContent: some View {
-        VStack(alignment: .leading, spacing: 8) {
-
-            if let tag = tag, !tag.isEmpty {
-                TagBadge(text: tag)
-                    .padding(.bottom, 2)
-            }
-
-            headerRow
-
-            if let transcription = transcription, !transcription.isEmpty {
-                Text("[\(transcription)]")
-                    .font(themeStore.regular(14))
-                    .foregroundStyle(secondaryTextColor)
-            }
-
-            if let type = type, !type.isEmpty, isExpanded {
-                Text(type.capitalized)
-                    .font(themeStore.regular(14))
-                    .foregroundStyle(secondaryTextColor)
-                    .padding(.bottom, 2)
-                    .transition(Self.revealTransition)
-            }
-
-            if let translation = translation {
-                Text(translation)
-                    .font(themeStore.regular(16))
-                    .foregroundStyle(primaryTextColor)
-            }
-
-            if isExpanded {
-                if let example, !example.isEmpty {
-                    Text(highlightedSentence(example))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .transition(Self.revealTransition)
-                }
-
-                if let explanation = explanation {
-                    Text(explanation)
-                        .font(themeStore.regular(16))
-                        .foregroundStyle(primaryTextColor)
-                        .transition(Self.revealTransition)
-                }
-
-                if let breakdown = breakdown {
-                    Text(breakdown)
-                        .font(themeStore.regular(16))
-                        .foregroundStyle(primaryTextColor)
-                        .transition(Self.revealTransition)
-                }
-
-                if !collocations.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Common phrases")
-                            .font(themeStore.medium(13))
-                            .foregroundStyle(themeStore.secondaryText)
-                        Text(collocations.joined(separator: "  ·  "))
-                            .font(themeStore.regular(15))
-                            .foregroundStyle(primaryTextColor)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 6)
-                    .transition(Self.revealTransition)
-                }
-
-                if !synonyms.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Synonyms")
-                            .font(themeStore.medium(13))
-                            .foregroundStyle(themeStore.secondaryText)
-                        Text(synonyms.joined(separator: "  ·  "))
-                            .font(themeStore.regular(15))
-                            .foregroundStyle(primaryTextColor)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 6)
-                    .transition(Self.revealTransition)
-                }
-
-                if !antonyms.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Opposites")
-                            .font(themeStore.medium(13))
-                            .foregroundStyle(themeStore.secondaryText)
-                        Text(antonyms.joined(separator: "  ·  "))
-                            .font(themeStore.regular(15))
-                            .foregroundStyle(primaryTextColor)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 6)
-                    .transition(Self.revealTransition)
-                }
-
-                if let comment = comment, !comment.isEmpty {
-                    HStack(alignment: .top, spacing: 6) {
-                        Image(systemName: "brain.head.profile")
-                            .font(.system(size: 14))
-                            .foregroundStyle(themeStore.secondaryText.opacity(0.7))
-                            .padding(.top, 2)
-                        Text(comment)
-                            .font(themeStore.regular(16))
-                            .foregroundStyle(themeStore.secondaryText)
-                    }
-                    .padding(.top, 4)
-                    .transition(Self.revealTransition)
-                }
-            }
-
-            if let onAdd {
-                HStack {
-                    Button {
-                        ignoreCardTapUntil = Date().addingTimeInterval(0.45)
-                        withAnimation(.spring()) {
-                            onAdd()
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            if isAdding {
-                                ProgressView()
-                                    .controlSize(.small)
-                                    .tint(.white)
-                            } else {
-                                AddPlusIcon()
-                                Text("Add")
-                            }
-                        }
-                        .font(themeStore.medium(13))
-                        .foregroundStyle(.white)
-                        .padding(.vertical, 6)
-                        .padding(.horizontal, 12)
-                        .background(themeStore.mainAccentColor)
-                        .clipShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(isAdding)
-
-                    Spacer()
-
-                    if let onSkip {
-                        Button {
-                            ignoreCardTapUntil = Date().addingTimeInterval(0.45)
-                            withAnimation(.easeInOut) {
-                                onSkip()
-                            }
-                        } label: {
-                            Text("Skip")
-                                .font(themeStore.medium(13))
-                                .foregroundStyle(themeStore.mainText)
-                                .padding(.vertical, 6)
-                                .padding(.horizontal, 12)
-                                .background(themeStore.secondaryButtonBg)
-                                .clipShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
+        WordCardFace(
+            word: word,
+            translation: translation,
+            type: type,
+            example: isExpanded ? example.flatMap { $0.isEmpty ? nil : highlightedSentence($0) } : nil,
+            transcription: transcription,
+            comment: comment,
+            explanation: explanation,
+            breakdown: breakdown,
+            tag: tag,
+            collocations: collocations,
+            synonyms: synonyms,
+            antonyms: antonyms,
+            isExpanded: isExpanded,
+            isAdding: isAdding,
+            onAdd: onAdd.map { add in
+                {
+                    ignoreCardTapUntil = Date().addingTimeInterval(0.45)
+                    withAnimation(.spring()) {
+                        add()
                     }
                 }
-                .padding(.top, 10)
+            },
+            onSkip: onSkip.map { skip in
+                {
+                    ignoreCardTapUntil = Date().addingTimeInterval(0.45)
+                    withAnimation(.easeInOut) {
+                        skip()
+                    }
+                }
             }
+        ) {
+            wavesControl
         }
-        .padding(DesignSpacing.md)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
-                .fill(themeStore.isGlass ? Color.clear : backgroundColor)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous))
-        .modifier(GlassCardModifier(isGlass: themeStore.isGlass, cornerRadius: themeStore.cardRadius))
-        .pixelFrame(themeStore)
     }
 
-    private var headerRow: some View {
-        HStack(alignment: .top, spacing: 8) {
-
-            Text(word)
-                .font(themeStore.medium(24))
-                .tracking(themeStore.isPixel ? 0 : -0.2)
-                .foregroundStyle(primaryTextColor)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Spacer()
-
-            SoundWavesView(isPlaying: isPlaying)
-                .frame(width: 28, height: 28)
-                .contentShape(Rectangle())
-                .opacity(canSpeakWord ? 1 : 0.35)
-                .allowsHitTesting(canSpeakWord)
-                .highPriorityGesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { _ in
-                            guard canSpeakWord else { return }
-                            guard !isHoldingAudio else { return }
-                            ignoreCardTapUntil = Date().addingTimeInterval(0.45)
-                            holdStartedAt = Date()
-                            isHoldingAudio = true
-                            TTSPlayer.beginHold(
-                                word: word,
-                                isPremium: isPremium,
-                                onNeedsPremium: { showPremiumWall = true },
-                                onPlayingChanged: { isPlaying = $0 }
-                            )
+    private var wavesControl: some View {
+        SoundWavesView(isPlaying: isPlaying)
+            .frame(width: 28, height: 28)
+            .contentShape(Rectangle())
+            .opacity(canSpeakWord ? 1 : 0.35)
+            .allowsHitTesting(canSpeakWord)
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in
+                        guard canSpeakWord else { return }
+                        guard !isHoldingAudio else { return }
+                        ignoreCardTapUntil = Date().addingTimeInterval(0.45)
+                        holdStartedAt = Date()
+                        isHoldingAudio = true
+                        TTSPlayer.beginHold(
+                            word: word,
+                            isPremium: isPremium,
+                            onNeedsPremium: { showPremiumWall = true },
+                            onPlayingChanged: { isPlaying = $0 }
+                        )
+                    }
+                    .onEnded { _ in
+                        ignoreCardTapUntil = Date().addingTimeInterval(0.45)
+                        guard isHoldingAudio else { return }
+                        let elapsed = Date().timeIntervalSince(holdStartedAt ?? Date())
+                        isHoldingAudio = false
+                        holdStartedAt = nil
+                        TTSPlayer.endHold(onPlayingChanged: { isPlaying = $0 })
+                        if elapsed < 0.22 {
+                            playAudio()
                         }
-                        .onEnded { _ in
-                            ignoreCardTapUntil = Date().addingTimeInterval(0.45)
-                            guard isHoldingAudio else { return }
-                            let elapsed = Date().timeIntervalSince(holdStartedAt ?? Date())
-                            isHoldingAudio = false
-                            holdStartedAt = nil
-                            TTSPlayer.endHold(onPlayingChanged: { isPlaying = $0 })
-                            if elapsed < 0.22 {
-                                playAudio()
-                            }
-                        }
-                )
-                .accessibilityLabel(Text("Pronunciation"))
-                .accessibilityHint(
-                    Text(canSpeakWord
-                         ? "Tap to play, or hold to hear while pressed"
-                         : "Needs an internet connection")
-                )
-        }
-        .frame(maxWidth: .infinity)
+                    }
+            )
+            .accessibilityLabel(Text("Pronunciation"))
+            .accessibilityHint(
+                Text(canSpeakWord
+                     ? "Tap to play, or hold to hear while pressed"
+                     : "Needs an internet connection")
+            )
     }
 
     private var canSpeakWord: Bool {
@@ -597,15 +434,7 @@ struct WordCardView: View {
     }
 
     private func highlightedSentence(_ sentence: String) -> AttributedString {
-        HighlightedExample.make(
-            example: sentence,
-            word: word,
-            forms: resolvedForms,
-            baseColor: UIColor(primaryTextColor),
-            highlightColor: UIColor(themeStore.accentGold),
-            baseFont: themeStore.uiFont(size: 16, weight: .regular),
-            highlightFont: themeStore.uiFont(size: 16, weight: .bold)
-        )
+        WordCardFace<EmptyView>.highlightedExample(sentence, word: word, forms: resolvedForms, themeStore: themeStore)
     }
 }
 

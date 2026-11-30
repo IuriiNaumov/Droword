@@ -15,7 +15,14 @@ class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        _ = response
+        guard let word = response.notification.request.content.userInfo[NotificationManager.wordInfoKey] as? String,
+              !word.isEmpty else { return }
+        await MainActor.run {
+            SplashGate.skip = true
+            SplashGate.pendingDictionarySearch = word
+            NotificationCenter.default.post(name: .skipSplash, object: nil)
+            NotificationCenter.default.post(name: .openDictionarySearch, object: nil)
+        }
     }
 }
 
@@ -156,13 +163,6 @@ struct DrowordApp: App {
 
     private func setupNotifications() {
         UNUserNotificationCenter.current().delegate = notificationDelegate
-
-        let lastActiveDay = UserDefaults.standard.string(forKey: AppStorageKeys.lastActiveDay) ?? ""
-        NotificationManager.shared.runIfAuthorized {
-            if let lastDate = DateFormatting.dayFormatter.date(from: lastActiveDay) {
-                NotificationManager.shared.scheduleInactivityReminders(lastActive: lastDate)
-            }
-        }
     }
 
     private static func applyNavigationTint(for paletteRaw: String) {
@@ -326,10 +326,12 @@ extension Notification.Name {
     static let openAddWord = Notification.Name("openAddWord")
     static let openScan = Notification.Name("openScan")
     static let skipSplash = Notification.Name("skipSplash")
+    static let openDictionarySearch = Notification.Name("openDictionarySearch")
 }
 
 enum SplashGate {
     static var skip = false
     static var pendingAddWord: String?
     static var pendingScan = false
+    static var pendingDictionarySearch: String?
 }

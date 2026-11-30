@@ -48,6 +48,8 @@ enum AppStorageKeys {
     static let hasSeenFirstWords = "hasSeenFirstWords"
     static let hasSeenStudyExtrasPrompt = "hasSeenStudyExtrasPrompt"
     static let lastProPromptDate = "lastProPromptDate"
+    static let reviewPromptAsks = "reviewPromptAsks"
+    static let hasRequestedReview = "hasRequestedReview"
     static let hasSeenPerfectQuizPaywall = "hasSeenPerfectQuizPaywall"
     static let hasSeenReactionHint = "hasSeenReactionHint"
     static let showWordPacks = "showWordPacks"

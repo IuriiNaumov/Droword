@@ -52,8 +52,12 @@ struct DictionaryView: View {
                     .presentationCornerRadius(DesignRadius.dialog)
             }
             .onAppear {
+                applyPendingSearch()
                 recalculateFiltered()
                 animateCardsIn()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .openDictionarySearch)) { _ in
+                applyPendingSearch()
             }
             .onChange(of: selectedTag) {
                 isSearchFocused = false
@@ -72,6 +76,15 @@ struct DictionaryView: View {
             .onReceive(NotificationCenter.default.publisher(for: .exitDictionarySelect)) { _ in
                 resetSelectMode()
             }
+    }
+
+    private func applyPendingSearch() {
+        guard let word = SplashGate.pendingDictionarySearch else { return }
+        SplashGate.pendingDictionarySearch = nil
+        resetSelectMode()
+        selectedTag = nil
+        selectedReaction = nil
+        searchText = word
     }
 
     private func resetSelectMode() {
@@ -450,6 +463,13 @@ struct DictionaryView: View {
             }
         case .dueSoonest:
             result.sort { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+        }
+
+        if !search.isEmpty {
+            let exact = result.filter { $0.word.lowercased() == search }
+            if !exact.isEmpty {
+                result = exact + result.filter { $0.word.lowercased() != search }
+            }
         }
 
         cachedFiltered = result

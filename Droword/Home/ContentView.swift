@@ -23,7 +23,7 @@ struct ContentView: View {
             }
         }
         .animation(.easeInOut(duration: 0.3), value: hasCompletedOnboarding)
-        .animation(.easeInOut(duration: 0.45), value: showSplash)
+        .animation(.easeInOut(duration: 0.3), value: showSplash)
         .onReceive(NotificationCenter.default.publisher(for: .skipSplash)) { _ in
             showSplash = false
         }

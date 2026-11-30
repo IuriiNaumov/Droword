@@ -16,6 +16,10 @@ final class ThemeStore: ObservableObject {
             [.colorful, .duolingo, .pixel, .glass, .custom]
         }
 
+        static var availableInPicker: [Palette] {
+            pickerOrder.filter { !$0.requiresIOS26 || ThemeStore.glassAPIAvailable }
+        }
+
         var title: String {
             switch self {
             case .colorful: return String(localized: "Droword")
