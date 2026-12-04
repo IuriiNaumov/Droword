@@ -377,15 +377,75 @@ def write_primary(light: Image.Image, dark: Image.Image, tinted: Image.Image) ->
     print("wrote AppIcon.appiconset")
 
 
+def snowflake(draw: ImageDraw.ImageDraw, cx: float, cy: float, r: float, color, width: int) -> None:
+    hub = max(2, int(r * 0.12))
+    draw.ellipse((cx - hub, cy - hub, cx + hub, cy + hub), fill=color)
+    for deg in range(0, 360, 60):
+        rad = math.radians(deg)
+        ux, uy = math.cos(rad), math.sin(rad)
+        tip_x, tip_y = cx + ux * r, cy + uy * r
+        draw.line((cx, cy, tip_x, tip_y), fill=color, width=width)
+        for t, span in ((0.38, 0.28), (0.68, 0.22)):
+            bx, by = cx + ux * r * t, cy + uy * r * t
+            for extra in (-58, 58):
+                a = math.radians(deg + extra)
+                draw.line((bx, by, bx + math.cos(a) * r * span, by + math.sin(a) * r * span), fill=color, width=max(2, width - 1))
+        cap = max(2, int(width * 0.9))
+        draw.ellipse((tip_x - cap, tip_y - cap, tip_x + cap, tip_y + cap), fill=color)
+
+
+def snow_layer(flakes: list[tuple[float, float, float, int]], color) -> Image.Image:
+    layer = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for x, y, r, a in flakes:
+        w = max(5, int(r * 0.14))
+        snowflake(d, x, y, r, (*color, a), w)
+    return layer
+
+
+def winter_quotes(base: Image.Image, quote, flake) -> Image.Image:
+    img = base.convert("RGBA")
+    img = Image.alpha_composite(
+        img,
+        snow_layer(
+            [
+                (188, 196, 96, 230),
+                (838, 250, 78, 210),
+                (760, 790, 68, 190),
+            ],
+            flake,
+        ),
+    )
+    return paste_quotes(img, quote)
+
+
+def write_winter_primary() -> None:
+    plain = new_canvas(rgb("FFFFFF"))
+    plain = paste_quotes(plain, rgb("1C1C1E"))
+    save("AppIconPlain", plain)
+
+    light_bg = radial_gradient(rgb("B9D8FF"), rgb("3A7EDC"), 0.46, 0.30)
+    light_bg = soft_orb(light_bg, rgb("7BB4F4"), (-80, -140, 700, 620), 90, 110)
+    dark_bg = radial_gradient(rgb("2B5CA8"), rgb("0B1A38"), 0.42, 0.28)
+    dark_bg = soft_orb(dark_bg, rgb("4C8FE8"), (-60, -100, 560, 500), 80, 100)
+    light = winter_quotes(light_bg, rgb("FFFFFF"), rgb("FFFFFF"))
+    dark = winter_quotes(dark_bg, rgb("FFFFFF"), rgb("D7E8FF"))
+    tinted = winter_quotes(new_canvas(rgb("000000")), rgb("FFFFFF"), rgb("FFFFFF"))
+    save("AppIconClassic", light)
+    write_primary(light, dark, tinted)
+
+
 def main() -> None:
+    import sys
+
+    if "primary" in sys.argv[1:]:
+        write_winter_primary()
+        return
+
     for stale in ROOT.glob("AppIconEmber*"):
         stale.unlink()
 
-    classic = compose(bg_classic(), rgb("1C1C1E"))
-    classic_dark = compose(bg_classic_dark(), rgb("F4F4F8"))
-    classic_tinted = compose(new_canvas(rgb("000000")), rgb("FFFFFF"), shadow=False)
-    save("AppIconClassic", classic)
-    write_primary(classic, classic_dark, classic_tinted)
+    write_winter_primary()
 
     save("AppIconNight", compose(bg_night(), rgb("F8F7FF")))
     save("AppIconGrain", compose(bg_grain(), rgb("F7F7F5")))
