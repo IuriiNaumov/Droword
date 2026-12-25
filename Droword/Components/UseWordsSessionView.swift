@@ -90,7 +90,6 @@ struct UseWordsSessionView: View {
         steps = built
     }
 
-    // MARK: Say
 
     private func sayStep(_ word: StoredWord) -> some View {
         VStack(spacing: 0) {
@@ -232,7 +231,6 @@ struct UseWordsSessionView: View {
         }
     }
 
-    // MARK: Write
 
     private func writeStep(_ word: StoredWord) -> some View {
         VStack(spacing: 0) {
@@ -361,7 +359,6 @@ struct UseWordsSessionView: View {
         }
     }
 
-    // MARK: Done
 
     private var doneStep: some View {
         VStack(spacing: 0) {
@@ -397,7 +394,6 @@ struct UseWordsSessionView: View {
         }
     }
 
-    // MARK: Shared
 
     private func resultBadge(correct: Bool, title: String) -> some View {
         HStack(spacing: 6) {

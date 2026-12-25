@@ -88,14 +88,7 @@ final class StoreKitManager: ObservableObject {
         let hasPurchase = !purchased.isEmpty
         UserDefaults.standard.set(hasPurchase, forKey: AppStorageKeys.hasRealPurchase)
 
-        // TEMP-PRO: remove before push
-        #if DEBUG
-        let forcePro = true
-        #else
-        let forcePro = false
-        #endif
-
-        if hasPurchase || forcePro {
+        if hasPurchase {
             UserDefaults.standard.set(true, forKey: AppStorageKeys.isPremium)
         } else {
 
