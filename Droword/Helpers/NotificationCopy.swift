@@ -1123,6 +1123,60 @@ enum NotificationCopy {
         return Message(title: t(pair.title), body: t(pair.body))
     }
 
+    static func quizAsk(meaning: String, day: Int) -> Message {
+        let titles: [Table] = [
+            L("Quick quiz", ru: "Мини-квиз", de: "Mini-Quiz", es: "Mini quiz", fr: "Mini quiz",
+              ja: "ミニクイズ", ko: "미니 퀴즈", ar: "اختبار سريع", it: "Mini quiz",
+              zhHans: "小测验", zhHant: "小測驗", pt: "Mini quiz"),
+            L("Ten seconds?", ru: "Есть десять секунд?", de: "Zehn Sekunden?", es: "¿Diez segundos?", fr: "Dix secondes\u{00A0}?",
+              ja: "10秒だけいい？", ko: "10초만?", ar: "عشر ثوانٍ؟", it: "Dieci secondi?",
+              zhHans: "有十秒吗？", zhHant: "有十秒嗎？", pt: "Dez segundos?"),
+            L("One word, no pressure", ru: "Одно слово, без давления", de: "Ein Wort, ganz entspannt", es: "Una palabra, sin presión", fr: "Un mot, sans pression",
+              ja: "1語だけ、気楽に", ko: "단어 하나, 부담 없이", ar: "كلمة واحدة، بلا ضغط", it: "Una parola, senza pressione",
+              zhHans: "就一个词，别有压力", zhHant: "就一個字，別有壓力", pt: "Uma palavra, sem pressão"),
+        ]
+        let body = L(
+            "How do you say “{MEANING}”? Press and hold to check.",
+            ru: "Как будет «{MEANING}»? Зажми, чтобы проверить.",
+            de: "Wie sagt man „{MEANING}“? Halte gedrückt, um nachzusehen.",
+            es: "¿Cómo se dice «{MEANING}»? Mantén pulsado para comprobar.",
+            fr: "Comment on dit «\u{00A0}{MEANING}\u{00A0}»\u{00A0}? Appuie longuement pour vérifier.",
+            ja: "「{MEANING}」は何て言う？長押しで答え合わせ。",
+            ko: "“{MEANING}”은(는) 뭐라고 할까? 길게 눌러서 확인해.",
+            ar: "كيف تقول «{MEANING}»؟ اضغط مطولًا للتحقق.",
+            it: "Come si dice «{MEANING}»? Tieni premuto per controllare.",
+            zhHans: "“{MEANING}”怎么说？长按查看答案。",
+            zhHant: "「{MEANING}」怎麼說？長按查看答案。",
+            pt: "Como se diz «{MEANING}»? Mantém premido para ver."
+        )
+        return Message(title: t(titles[abs(day) % titles.count]), body: fill(t(body), meaning: meaning))
+    }
+
+    static func quizAnswer(transcription: String?, meaning: String) -> String {
+        let question = t(L(
+            "Did you get it?",
+            ru: "Угадал?",
+            de: "Gewusst?",
+            es: "¿Acertaste?",
+            fr: "Trouvé\u{00A0}?",
+            ja: "わかった？",
+            ko: "맞혔어?",
+            ar: "هل عرفتها؟",
+            it: "Indovinato?",
+            zhHans: "答对了吗？",
+            zhHant: "答對了嗎？",
+            pt: "Acertaste?"
+        ))
+        var parts: [String] = []
+        if let transcription, !transcription.isEmpty { parts.append("[\(transcription)]") }
+        parts.append(meaning)
+        return parts.joined(separator: " · ") + "\n" + question
+    }
+
+    static func quizMeaning(_ raw: String?) -> String? {
+        shortMeaning(raw)
+    }
+
     static func vocabBody(
         transcription: String?,
         translation: String?,

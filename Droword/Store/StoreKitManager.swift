@@ -52,6 +52,7 @@ final class StoreKitManager: ObservableObject {
             let transaction = try Self.checkVerified(verification)
             await transaction.finish()
             await updatePurchasedProducts()
+            Analytics.track("purchase", ["product": product.id])
             return true
 
         case .userCancelled:
@@ -85,9 +86,16 @@ final class StoreKitManager: ObservableObject {
         purchasedProductIDs = purchased
 
         let hasPurchase = !purchased.isEmpty
-        UserDefaults.standard.set(hasPurchase, forKey: "hasRealPurchase")
+        UserDefaults.standard.set(hasPurchase, forKey: AppStorageKeys.hasRealPurchase)
 
-        if hasPurchase {
+        // TEMP-PRO: remove before push
+        #if DEBUG
+        let forcePro = true
+        #else
+        let forcePro = false
+        #endif
+
+        if hasPurchase || forcePro {
             UserDefaults.standard.set(true, forKey: AppStorageKeys.isPremium)
         } else {
 

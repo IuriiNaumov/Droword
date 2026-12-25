@@ -84,10 +84,11 @@ struct WordPackDetailView: View {
                                 antonyms: word.antonyms,
                                 forms: word.forms,
                                 tag: packTag,
-                                onAdd: { addWord(word) },
+                                onAdd: { addSingle(word) },
                                 onSkip: {
-                                    skippedWordIDs.insert(word.word)
-                                    checkCompletion()
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        _ = skippedWordIDs.insert(word.word)
+                                    }
                                 }
                             )
                             .transition(.scale.combined(with: .opacity))
@@ -121,47 +122,33 @@ struct WordPackDetailView: View {
 
     private var completionView: some View {
         VStack(spacing: 12) {
-            Image(systemName: "checkmark.circle")
-                .font(.system(size: 40))
-                .symbolRenderingMode(.monochrome)
-                .foregroundStyle(themeStore.accentBlue)
+            StickerSymbol(systemName: skippedWordIDs.isEmpty ? "checkmark.circle" : "rectangle.stack", size: 72)
 
-            Text("All done!")
-                .font(themeStore.bold(18))
-                .foregroundStyle(themeStore.mainText)
-
-            if addedCount > 0 {
-                Text("\(addedCount) words added to your dictionary")
-                    .font(themeStore.regular(14))
-                    .foregroundStyle(themeStore.secondaryText)
-            } else {
-                Text("All words already in your dictionary")
-                    .font(themeStore.regular(14))
-                    .foregroundStyle(themeStore.secondaryText)
-            }
+            Text(skippedWordIDs.isEmpty ? "All words already in your dictionary" : "Skipped words stay in the pack for next time.")
+                .font(themeStore.regular(16))
+                .foregroundStyle(themeStore.secondaryText)
+                .multilineTextAlignment(.center)
 
             Button {
                 Haptics.lightImpact()
                 dismiss()
             } label: {
                 Text("Close")
-                    .font(themeStore.medium(16))
-                    .foregroundStyle(themeStore.secondaryText)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
+                    .duo3DSecondaryStyle()
             }
-            .buttonStyle(.plain)
-            .padding(.top, 8)
+            .buttonStyle(Duo3DButtonStyle())
+            .padding(.top, 12)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 24)
+        .padding(.vertical, 32)
     }
 
     private var packTag: String? {
         WordPacksData.tagName(for: pack.id)
     }
 
-    private func addWord(_ word: StarterWord) {
+    @discardableResult
+    private func addWord(_ word: StarterWord) -> Bool {
         if let packTag {
             WordPacksData.ensureTag(packTag)
         }
@@ -173,43 +160,28 @@ struct WordPackDetailView: View {
         store.add(newWord)
         addedWordIDs.insert(word.word)
         addedCount += 1
-        if newWord.needsEnrichment {
+        return newWord.needsEnrichment
+    }
+
+    private func addSingle(_ word: StarterWord) {
+        if addWord(word) {
             NotificationCenter.default.post(name: .triggerEnrichment, object: nil)
         }
-        checkCompletion()
     }
 
     private func addAllWords() {
-        for word in visibleWords {
-            addWord(word)
+        var needsEnrichment = false
+        for word in visibleWords where addWord(word) {
+            needsEnrichment = true
+        }
+        if needsEnrichment {
+            NotificationCenter.default.post(name: .triggerEnrichment, object: nil)
         }
     }
 
     private func detectAlreadyAdded() {
-        let existingWords = Set(store.words.map { $0.word.lowercased() })
-        for word in allWords {
-            if existingWords.contains(word.word.lowercased()) {
-                alreadyInDictionary.insert(word.word)
-            }
-        }
-
-        if visibleWords.isEmpty {
-            markCompleted()
-        }
-    }
-
-    private func checkCompletion() {
-        if visibleWords.isEmpty {
-            markCompleted()
-        }
-    }
-
-    private func markCompleted() {
-        WordPackTracker.markCompleted(
-            packID: pack.id,
-            learning: languageStore.learningLanguage,
-            native: languageStore.nativeLanguage
-        )
+        let existingWords = WordPackProgress.dictionaryKeys(store.words)
+        alreadyInDictionary = Set(allWords.map(\.word).filter { existingWords.contains($0.lowercased()) })
     }
 }
 

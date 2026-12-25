@@ -62,6 +62,13 @@ const PATH_LIMITS: Record<string, Window> = {
   "/extract-words": { max: 6, seconds: 60 },
   "/story": { max: 8, seconds: 60 },
   "/forms": { max: 30, seconds: 60 },
+  "/check-sentence": { max: 12, seconds: 60 },
+  "/conjugate": { max: 20, seconds: 60 },
+  "/path": { max: 6, seconds: 60 },
+  "/step": { max: 10, seconds: 60 },
+  "/check-answer": { max: 12, seconds: 60 },
+  "/level-check": { max: 4, seconds: 60 },
+  "/events": { max: 20, seconds: 60 },
 };
 
 const DAY_LIMITS: Record<string, number> = {
@@ -71,6 +78,13 @@ const DAY_LIMITS: Record<string, number> = {
   "/extract-words": 20,
   "/story": 30,
   "/forms": 400,
+  "/check-sentence": 60,
+  "/conjugate": 150,
+  "/path": 30,
+  "/step": 80,
+  "/check-answer": 80,
+  "/level-check": 10,
+  "/events": 400,
 };
 
 async function bump(cache: Cache, key: string, max: number, ttl: number): Promise<boolean> {

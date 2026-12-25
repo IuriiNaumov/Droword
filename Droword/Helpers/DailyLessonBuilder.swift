@@ -14,8 +14,36 @@ struct DailyLessonPlan: Equatable {
     let tomorrowWords: [String]
     let nextReviewCount: Int
     let nextReviewDate: Date?
+    var slippingCount: Int = 0
+    var isQuick: Bool = false
 
     var itemCount: Int { words.count }
+
+    static let quickWords = 4
+
+    static let quickOfferMinWords = 8
+
+    var canGoQuick: Bool { canStart && !isDone && words.count >= Self.quickOfferMinWords }
+
+    func quick() -> DailyLessonPlan {
+        DailyLessonPlan(
+            title: title,
+            subtitle: subtitle,
+            words: Array(words.prefix(Self.quickWords)),
+            minutes: 2,
+            styleLabel: styleLabel,
+            topicLabels: topicLabels,
+            canStart: canStart,
+            isDone: isDone,
+            correct: correct,
+            total: total,
+            tomorrowWords: tomorrowWords,
+            nextReviewCount: nextReviewCount,
+            nextReviewDate: nextReviewDate,
+            slippingCount: slippingCount,
+            isQuick: true
+        )
+    }
 }
 
 enum DailyLessonBuilder {
@@ -90,7 +118,8 @@ enum DailyLessonBuilder {
             total: snapshot?.total ?? 0,
             tomorrowWords: snapshot?.tomorrowWords ?? [],
             nextReviewCount: next.count,
-            nextReviewDate: next.date
+            nextReviewDate: next.date,
+            slippingCount: done ? 0 : WordMastery.slippingCount(in: words, language: learningLanguage, now: now)
         )
     }
 

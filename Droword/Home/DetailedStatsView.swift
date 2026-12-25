@@ -287,7 +287,7 @@ struct DetailedStatsView: View {
 
         return sectionCard(
             title: "Time in app",
-            subtitle: String(localized: "Minutes the app was open — a rough signal")
+            subtitle: String(localized: "Minutes in the app over the last 14 days")
         ) {
             VStack(spacing: 14) {
                 HStack(spacing: 12) {

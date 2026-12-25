@@ -13,6 +13,7 @@ struct EditWordView: View {
     @State private var type: String
     @State private var selectedTag: String?
     @State private var transcription: String
+    @State private var context: String
 
     init(word: StoredWord) {
         self.word = word
@@ -22,6 +23,7 @@ struct EditWordView: View {
         _type = State(initialValue: word.type)
         _selectedTag = State(initialValue: word.tag)
         _transcription = State(initialValue: word.transcription ?? "")
+        _context = State(initialValue: word.context ?? "")
     }
 
     var body: some View {
@@ -29,23 +31,23 @@ struct EditWordView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(word.word)
-                        .font(themeStore.bold(28))
-                        .foregroundStyle(themeStore.mainText)
+                        .sheetTitle()
 
-                    FormTextField(title: "Translation", text: $translation)
-                    FormTextField(title: "Example", text: $example)
-                    FormTextField(title: "Transcription", text: $transcription)
-                    FormTextField(title: "Type", text: $type)
-                    FormTextField(title: "Comment", text: $comment)
+                    labeledField("Translation", text: $translation)
+                    labeledField("Example", text: $example)
+                    labeledField("Transcription", text: $transcription)
+                    labeledField("Type", text: $type)
+                    labeledField("Comment", text: $comment)
+                    labeledField("Where you met it", text: $context)
 
-                    Text("Tag")
-                        .font(themeStore.bold(14))
-                        .foregroundStyle(themeStore.secondaryText)
+                    FormFieldLabel(title: "Tag")
+                        .padding(.top, 4)
 
                     TagsView(
                         selectedTag: $selectedTag,
                         hasSuggestedWords: true,
-                        showManagementControls: false
+                        showManagementControls: false,
+                        wraps: true
                     )
 
                     Button {
@@ -69,6 +71,13 @@ struct EditWordView: View {
         }
     }
 
+    private func labeledField(_ title: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            FormFieldLabel(title: LocalizedStringKey(title))
+            FormTextField(title: String(localized: String.LocalizationValue(title)), text: text)
+        }
+    }
+
     private func save() {
         Haptics.buttonPress()
         var updated = word
@@ -82,6 +91,7 @@ struct EditWordView: View {
             : type.trimmingCharacters(in: .whitespacesAndNewlines)
         updated.tag = selectedTag
         updated.transcription = transcription.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        updated.context = context.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         store.update(updated)
         dismiss()
     }

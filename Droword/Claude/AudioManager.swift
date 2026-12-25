@@ -10,7 +10,8 @@ private final class TTSCache {
 
     private let cacheDir: URL = {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        let dir = caches.appendingPathComponent("TTSAudioCache", isDirectory: true)
+        try? FileManager.default.removeItem(at: caches.appendingPathComponent("TTSAudioCache", isDirectory: true))
+        let dir = caches.appendingPathComponent("TTSAudioCacheAzure", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }()
@@ -90,7 +91,15 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
     private let maxPending = 40
     private let maxLater = 80
     var currentVoice: String {
-        UserDefaults.standard.string(forKey: voiceKey) ?? "coral"
+        voice(for: Self.savedLanguage())
+    }
+
+    func voice(for language: String) -> String {
+        let defaults = UserDefaults.standard
+        if !language.isEmpty, let picked = defaults.string(forKey: AppStorageKeys.ttsVoice(for: language)) {
+            return picked
+        }
+        return defaults.string(forKey: voiceKey) ?? "coral"
     }
 
     var currentRate: Float {
@@ -291,7 +300,7 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
                 continue
             }
             do {
-                _ = try await fetchAudioData(for: clip.text, voice: currentVoice, language: clip.language)
+                _ = try await fetchAudioData(for: clip.text, voice: voice(for: clip.language), language: clip.language)
                 failureCounts[Self.clipKey(clip)] = nil
                 pendingClips.removeAll { $0 == clip }
                 pullLater()
@@ -329,7 +338,7 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
     }
 
     private func cached(_ clip: PendingClip) -> Bool {
-        TTSCache.shared.contains(text: clip.text, voice: currentVoice, language: clip.language)
+        TTSCache.shared.contains(text: clip.text, voice: voice(for: clip.language), language: clip.language)
     }
 
     private func shouldRetry(_ clip: PendingClip) -> Bool {
@@ -380,8 +389,10 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
     }
 
     private static func savedLanguage() -> String {
-        (UserDefaults.standard.string(forKey: "learningLanguage") ?? "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let stored = UserDefaults.standard.string(forKey: "learningLanguage")
+            ?? UserDefaults(suiteName: appGroupID)?.string(forKey: "learningLanguage")
+            ?? "Español"
+        return stored.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private nonisolated func activateSession(mixWithOthers: Bool) throws {

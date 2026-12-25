@@ -316,7 +316,7 @@ struct DictionaryView: View {
     private var selectAllRow: some View {
         let allSelected = selectedWordIDs.count == filteredWords.count
         let icon = allSelected ? "checkmark.circle.fill" : "circle"
-        let iconColor = allSelected ? themeStore.mainAccentColor : themeStore.secondaryText
+        let iconColor = allSelected ? themeStore.mainText : themeStore.secondaryText
         let title = String(localized: "Select all (\(filteredWords.count))")
 
         return Button {
@@ -344,22 +344,47 @@ struct DictionaryView: View {
     @ViewBuilder
     private var bulkDeleteBar: some View {
         if isSelectMode && !selectedWordIDs.isEmpty {
-            Button {
-                Haptics.error()
-                showBulkDeleteConfirmation = true
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "trash")
-                        .font(.system(size: 15, weight: .semibold))
-                    Text("Delete \(selectedWordIDs.count) words")
+            HStack(spacing: DesignSpacing.buttonGap) {
+                if let link = selectedListLink {
+                    ShareLink(
+                        item: link,
+                        message: Text("Words for you from Droword")
+                    ) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.system(size: 15, weight: .semibold))
+                            Text("Share")
+                        }
+                        .duo3DSecondaryStyle()
+                    }
+                    .buttonStyle(Duo3DButtonStyle())
+                    .simultaneousGesture(TapGesture().onEnded {
+                        Analytics.track("word_list_shared", ["count": Analytics.bucket(selectedWordIDs.count)])
+                    })
                 }
-                .duo3DStyle(themeStore.accentRed)
+
+                Button {
+                    Haptics.error()
+                    showBulkDeleteConfirmation = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "trash")
+                            .font(.system(size: 15, weight: .semibold))
+                        Text("Delete \(selectedWordIDs.count)")
+                    }
+                    .duo3DStyle(themeStore.accentRed)
+                }
+                .buttonStyle(Duo3DButtonStyle())
             }
-            .buttonStyle(Duo3DButtonStyle())
             .padding(.horizontal, horizontalPadding)
             .padding(.bottom, DesignSpacing.lg)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
+    }
+
+    private var selectedListLink: URL? {
+        let words = store.words.filter { selectedWordIDs.contains($0.id) }
+        return SharedWordLink.listURL(for: words)
     }
 
     private var bulkDeleteAlert: some View {
@@ -532,8 +557,9 @@ private struct DictionarySearchBar: View {
         .padding(.vertical, 19)
         .background(
             RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
-                .fill(themeStore.isPixel ? themeStore.cardBg : themeStore.dividerColor.opacity(0.55))
+                .fill(themeStore.fieldFill)
         )
+        .pixelFrame(themeStore)
         .padding(.horizontal, 20)
     }
 }
@@ -560,7 +586,7 @@ private struct DictionaryWordRow: View {
                     Button(action: onToggleSelect) {
                         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                             .font(.system(size: 22))
-                            .foregroundStyle(isSelected ? themeStore.mainAccentColor : themeStore.secondaryText)
+                            .foregroundStyle(isSelected ? themeStore.mainText : themeStore.secondaryText)
                     }
                     .buttonStyle(.plain)
                     .transition(.move(edge: .leading).combined(with: .opacity))

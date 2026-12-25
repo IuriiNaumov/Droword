@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import WidgetKit
 
 final class LanguageStore: ObservableObject {
     private static let nativeKey = "nativeLanguage"
@@ -20,6 +21,7 @@ final class LanguageStore: ObservableObject {
             UserDefaults.standard.set(learningLanguage, forKey: Self.learningKey)
             Self.shared?.set(learningLanguage, forKey: Self.learningKey)
             syncCurrentLevelMirror()
+            if oldValue != learningLanguage { WidgetCenter.shared.reloadAllTimelines() }
         }
     }
 
@@ -101,6 +103,8 @@ final class LanguageStore: ObservableObject {
         self.levelsByLanguage = dict
         self.learningScore = savedScore ?? 0.0
 
+        defaults.set(nativeLanguage, forKey: Self.nativeKey)
+        defaults.set(learningLanguage, forKey: Self.learningKey)
         Self.shared?.set(nativeLanguage, forKey: Self.nativeKey)
         Self.shared?.set(learningLanguage, forKey: Self.learningKey)
         syncCurrentLevelMirror()
@@ -148,12 +152,12 @@ enum LanguageLevels {
 
     static func localizedLabel(forCode code: String) -> LocalizedStringKey {
         switch code {
-        case "A1": return "Beginner"
-        case "A2": return "Elementary"
-        case "B1": return "Pre-Intermediate"
-        case "B2": return "Intermediate"
-        case "C1": return "Upper-Intermediate"
-        case "C2": return "Advanced"
+        case "A1": return "Just starting"
+        case "A2": return "I know the basics"
+        case "B1": return "I can get by"
+        case "B2": return "I can chat freely"
+        case "C1": return "I'm fluent"
+        case "C2": return "Almost native"
         default:   return LocalizedStringKey(code)
         }
     }

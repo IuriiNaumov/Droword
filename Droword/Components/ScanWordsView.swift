@@ -24,9 +24,10 @@ struct ScanWordsView: View {
     @State private var showPhotosPicker = false
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var addedCount = 0
-    @State private var showPremiumWall = false
+    @State private var limitKind: DailyLimitKind?
     @State private var alreadyInDictionary: Set<String> = []
     @State private var extractSource: ExtractSource = .photo
+    @State private var sourceText: String = ""
 
     private enum ExtractSource { case photo, text }
 
@@ -107,11 +108,7 @@ struct ScanWordsView: View {
             }
         }
         .environmentObject(store)
-        .fullScreenCover(isPresented: $showPremiumWall) {
-            PremiumView(asWall: true)
-                .environmentObject(themeStore)
-                .tint(themeStore.mainAccentColor)
-        }
+        .dailyLimitCover($limitKind)
         .fullScreenCover(isPresented: $showCamera) {
             CameraView { image in
                 showCamera = false
@@ -279,7 +276,7 @@ struct ScanWordsView: View {
             Image(systemName: "checkmark.circle")
                 .font(.system(size: 40))
                 .symbolRenderingMode(.monochrome)
-                .foregroundStyle(themeStore.accentBlue)
+                .foregroundStyle(themeStore.mainText)
 
             Text("All done!")
                 .font(themeStore.bold(18))
@@ -295,7 +292,7 @@ struct ScanWordsView: View {
 
     private func startScan(camera: Bool) {
         guard isPremium || DailyLimitsManager.canScanPhoto else {
-            showPremiumWall = true
+            limitKind = .scans
             return
         }
         if camera {
@@ -313,14 +310,17 @@ struct ScanWordsView: View {
         let canUse = isPremium || DailyLimitsManager.canScanPhoto
         guard canUse else {
             selectedImage = nil
-            showPremiumWall = true
+            limitKind = .scans
             return
         }
 
         isExtracting = true
+        sourceText = ""
+        let ocrTask = Task { await ContextFinder.recognizeText(in: image) }
 
         do {
             let words = try await extractWordsFromImage(image: image, languageStore: languageStore)
+            sourceText = await ocrTask.value
 
             if !isPremium {
                 DailyLimitsManager.recordPhotoScan()
@@ -362,11 +362,12 @@ struct ScanWordsView: View {
 
         let canUse = isPremium || DailyLimitsManager.canScanPhoto
         guard canUse else {
-            showPremiumWall = true
+            limitKind = .scans
             return
         }
 
         isExtracting = true
+        sourceText = text
 
         do {
             let words = try await extractWordsFromText(text: text, languageStore: languageStore)
@@ -407,9 +408,15 @@ struct ScanWordsView: View {
             alreadyInDictionary.insert(key)
             return
         }
-        let newWord = word.asStoredWord(
+        var newWord = word.asStoredWord(
             fromLanguage: languageStore.learningLanguage,
             toLanguage: languageStore.nativeLanguage
+        )
+        newWord.context = ContextFinder.sentence(
+            for: newWord.word,
+            forms: newWord.forms,
+            in: sourceText,
+            excluding: newWord.example
         )
         store.add(newWord)
         addedWordIDs.insert(word.id)
@@ -426,6 +433,7 @@ struct ScanWordsView: View {
     }
 
     private func resetState() {
+        sourceText = ""
         selectedImage = nil
         pastedText = ""
         extractSource = .photo

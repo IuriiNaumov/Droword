@@ -18,7 +18,7 @@ struct DailyLimitsManager {
 
     private static let dateKey = "dailyLimits.date"
     private static let translationsKey = "dailyLimits.translations"
-    private static let ttsKey = "dailyLimits.tts"
+    static let ttsKey = "dailyLimits.tts"
     private static let ttsHeardKey = "dailyLimits.ttsHeard"
     private static let goldenKey = "dailyLimits.goldenFetches"
     private static let photoScansKey = "dailyLimits.photoScans"
@@ -85,6 +85,10 @@ struct DailyLimitsManager {
         return ttsUsedToday < maxFreeTTS
     }
 
+    static func isTTSLocked(for text: String, isPremium: Bool) -> Bool {
+        !isPremium && !canPlayTTS(for: text)
+    }
+
     static var ttsRemaining: Int {
         max(0, maxFreeTTS - ttsUsedToday)
     }
@@ -101,7 +105,7 @@ struct DailyLimitsManager {
         UserDefaults.standard.set(current + 1, forKey: ttsKey)
     }
 
-    private static func hasHeardTTS(_ text: String) -> Bool {
+    static func hasHeardTTS(_ text: String) -> Bool {
         resetIfNeeded()
         let key = heardKey(for: text)
         guard !key.isEmpty else { return false }

@@ -39,6 +39,7 @@ final class QuizSessionManager: ObservableObject {
     @Published var correctCount: Int = 0
     @Published var isComplete: Bool = false
     @Published var exerciseTypes: [UUID: ExerciseType] = [:]
+    private var listeningVoiceBudget = 0
     @Published var currentStreak: Int = 0
     @Published var bestStreak: Int = 0
     @Published var answerResults: [UUID: Bool] = [:]
@@ -120,6 +121,7 @@ final class QuizSessionManager: ObservableObject {
         originalTotal = queue.count
 
         exerciseTypes = [:]
+        listeningVoiceBudget = DailyLimitsManager.ttsRemaining
 
         let matchingCandidateIndex: Int? = queue.count >= 4 ? Int.random(in: 0..<queue.count) : nil
 
@@ -210,6 +212,7 @@ final class QuizSessionManager: ObservableObject {
         orderedResults = []
         originalTotal = queue.count
         exerciseTypes = [:]
+        listeningVoiceBudget = DailyLimitsManager.ttsRemaining
         directionMap = [:]
 
         for (index, item) in queue.enumerated() {
@@ -315,7 +318,12 @@ final class QuizSessionManager: ObservableObject {
     }
 
     private func canAssignListening(_ word: String) -> Bool {
-        TTSPlayer.canPlay(word: word, online: NetworkMonitor.shared.isConnected)
+        guard TTSPlayer.canPlay(word: word, online: NetworkMonitor.shared.isConnected) else { return false }
+        if UserDefaults.standard.bool(forKey: AppStorageKeys.isPremium) { return true }
+        if DailyLimitsManager.hasHeardTTS(word) { return true }
+        guard listeningVoiceBudget > 0 else { return false }
+        listeningVoiceBudget -= 1
+        return true
     }
 
     private func pickExerciseType(

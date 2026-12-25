@@ -7,7 +7,11 @@ struct SuggestedWordsView: View {
     @EnvironmentObject private var badgeStore: BadgeStore
     @EnvironmentObject private var languageStore: LanguageStore
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var addingWordID: UUID?
+    @State private var dealt: Set<UUID> = []
+    @State private var titleBurst = 0
+    @State private var acceptBurst = 0
 
     var body: some View {
         if suggested.isLoading || !suggested.suggestedWords.isEmpty || suggested.lastError != nil {
@@ -15,13 +19,16 @@ struct SuggestedWordsView: View {
                 Text("Suggestions")
                     .font(themeStore.display(24))
                     .foregroundStyle(themeStore.mainText)
+                    .overlay {
+                        StarBurst(trigger: titleBurst, radius: 70, starSize: 16)
+                    }
                     .padding(.leading, 16)
                     .padding(.top, 8)
 
                 if let lastError = suggested.lastError {
                     StatusBannerView(
                         icon: "exclamationmark.triangle",
-                        iconColor: themeStore.accentRed,
+                        iconColor: themeStore.mainText,
                         title: "Couldn't load suggestions",
                         subtitle: LocalizedStringKey(lastError),
                         useCard: true
@@ -34,7 +41,8 @@ struct SuggestedWordsView: View {
                         .transition(.opacity.combined(with: .scale))
                 } else {
                     VStack(spacing: 16) {
-                        ForEach(suggested.suggestedWords) { word in
+                        ForEach(Array(suggested.suggestedWords.enumerated()), id: \.element.id) { index, word in
+                            let isDealt = dealt.contains(word.id)
                             SelectableWordCard(
                                 word: word.word.displayCapitalized,
                                 translation: word.translation.displayCapitalized,
@@ -56,20 +64,64 @@ struct SuggestedWordsView: View {
                                         await suggested.accept(word, store: store, languageStore: languageStore)
                                         badgeStore.recordSuggestedWordAccepted()
                                         addingWordID = nil
+                                        Haptics.quizMatch()
+                                        acceptBurst += 1
                                     }
                                 },
                                 onSkip: {
                                     suggested.skip(word)
                                 }
                             )
+                            .compositingGroup()
+                            .shadow(color: themeStore.accentPurple.opacity(0.35), radius: 14)
+                            .shadow(color: themeStore.accentPurple.opacity(0.15), radius: 28, y: 6)
+                            .opacity(isDealt ? 1 : 0)
+                            .offset(y: isDealt ? 0 : 60)
+                            .rotationEffect(.degrees(isDealt ? 0 : (index.isMultiple(of: 2) ? -5 : 5)))
+                            .scaleEffect(isDealt ? 1 : 0.88)
                             .transition(.scale.combined(with: .opacity))
                         }
+                    }
+                    .overlay(alignment: .top) {
+                        StarBurst(trigger: acceptBurst, radius: 110, starSize: 20, ringColor: themeStore.mainAccentColor)
+                            .padding(.top, 40)
                     }
                 }
             }
             .padding(.bottom, 8)
             .animation(.easeInOut(duration: 0.3), value: suggested.isLoading)
             .transition(.opacity.combined(with: .slide))
+            .onAppear {
+                if !suggested.isLoading {
+                    dealt = Set(suggested.suggestedWords.map(\.id))
+                }
+            }
+            .onChange(of: suggested.isLoading) { _, loading in
+                if !loading { dealCards() }
+            }
+            .onChange(of: suggested.suggestedWords.map(\.id)) { _, _ in
+                if !suggested.isLoading { dealCards() }
+            }
+        }
+    }
+
+    private func dealCards() {
+        let ids = suggested.suggestedWords.map(\.id).filter { !dealt.contains($0) }
+        guard !ids.isEmpty else { return }
+        guard !reduceMotion else {
+            dealt.formUnion(ids)
+            return
+        }
+        titleBurst += 1
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(150))
+            for id in ids {
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.62)) {
+                    _ = dealt.insert(id)
+                }
+                Haptics.sparkleTick()
+                try? await Task.sleep(for: .milliseconds(140))
+            }
         }
     }
 }

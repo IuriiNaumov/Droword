@@ -3,7 +3,7 @@ import UIKit
 
 enum AppIconStyle: String, CaseIterable, Identifiable {
     case classic
-    case plain
+    case christmas
     case night
     case grain
     case neon
@@ -27,7 +27,7 @@ enum AppIconStyle: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .classic: return String(localized: "Main")
-        case .plain: return String(localized: "Plain")
+        case .christmas: return String(localized: "Christmas")
         case .night: return String(localized: "Night")
         case .grain: return String(localized: "Grain")
         case .neon: return String(localized: "Neon")
@@ -50,8 +50,8 @@ enum AppIconStyle: String, CaseIterable, Identifiable {
 
     var alternateIconName: String? {
         switch self {
-        case .classic: return nil
-        case .plain: return "AppIconPlain"
+        case .classic: return "AppIconClassic"
+        case .christmas: return nil
         case .night: return "AppIconNight"
         case .grain: return "AppIconGrain"
         case .neon: return "AppIconNeon"
@@ -74,14 +74,15 @@ enum AppIconStyle: String, CaseIterable, Identifiable {
 
     var requiresPremium: Bool {
         switch self {
-        case .classic, .plain: return false
+        case .classic, .christmas: return false
         default: return true
         }
     }
 
     var accentColor: Color {
         switch self {
-        case .classic, .plain: return Color(hex: "#5B9BD5")
+        case .classic: return Color(hex: "#1C1C1E")
+        case .christmas: return Color(hex: "#3BB54A")
         case .night: return Color(hex: "#A78BFA")
         case .grain: return Color(hex: "#8E8E93")
         case .neon: return Color(hex: "#32D74B")
@@ -103,6 +104,7 @@ enum AppIconStyle: String, CaseIterable, Identifiable {
     }
 
     static let storageKey = "preferredAppIconStyle"
+    static let defaultStyle: AppIconStyle = .christmas
 
     static var customizationCases: [AppIconStyle] { allCases }
 
@@ -111,6 +113,7 @@ enum AppIconStyle: String, CaseIterable, Identifiable {
         if raw == "anime" { return .classic }
         if ["progress", "gay", "bi", "trans", "lesbian"].contains(raw) { return .pride }
         if ["hearts", "glasses", "dizzy", "sleepy"].contains(raw) { return .classic }
+        if raw == "plain" { return .classic }
         return AppIconStyle(rawValue: raw) ?? .classic
     }
 }
@@ -128,7 +131,7 @@ struct AppIconArtwork: View {
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: size * 0.2237, style: .continuous)
-                        .fill(style == .classic || style == .plain ? Color.white : style.accentColor)
+                        .fill(style == .classic ? Color.white : style.accentColor)
                     quotesMark
                 }
             }
@@ -138,17 +141,11 @@ struct AppIconArtwork: View {
     }
 
     private var previewImage: UIImage? {
-        if let name = style.alternateIconName, let image = UIImage(named: name) {
-            return image
-        }
-        if style == .classic {
-            return UIImage(named: "AppIconClassic")
-        }
-        return nil
+        UIImage(named: style.alternateIconName ?? "AppIconChristmas")
     }
 
     private var quotesMark: some View {
-        quotes(color: style == .classic || style == .plain ? Color(hex: "#1C1C1E") : .white)
+        quotes(color: style == .classic ? Color(hex: "#1C1C1E") : .white)
     }
 
     private func quotes(color: Color) -> some View {
@@ -183,8 +180,18 @@ private struct QuoteMarkShape: Shape {
 
 enum AppIconChanger {
     static var currentStyle: AppIconStyle {
-        let raw = UserDefaults.standard.string(forKey: AppIconStyle.storageKey) ?? AppIconStyle.classic.rawValue
+        let raw = UserDefaults.standard.string(forKey: AppIconStyle.storageKey) ?? AppIconStyle.defaultStyle.rawValue
         return AppIconStyle.resolved(raw)
+    }
+
+    @MainActor
+    static func syncStoredStyleWithSystem() {
+        guard UIApplication.shared.supportsAlternateIcons else { return }
+        let systemName = UIApplication.shared.alternateIconName
+        guard let style = AppIconStyle.allCases.first(where: { $0.alternateIconName == systemName }) else { return }
+        if UserDefaults.standard.string(forKey: AppIconStyle.storageKey) != style.rawValue {
+            UserDefaults.standard.set(style.rawValue, forKey: AppIconStyle.storageKey)
+        }
     }
 
     static func apply(_ style: AppIconStyle, completion: @escaping (Bool) -> Void) {

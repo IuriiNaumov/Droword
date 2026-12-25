@@ -28,7 +28,7 @@ struct ProfileHeaderView: View {
 
     private var displayName: String {
         let name = storedUserName.trimmingCharacters(in: .whitespaces)
-        guard !name.isEmpty else { return "Cool guy" }
+        guard !name.isEmpty else { return String(localized: "Hi there!") }
         return name.components(separatedBy: " ").first ?? name
     }
 
@@ -57,14 +57,7 @@ struct ProfileHeaderView: View {
                                 .clipped()
                                 .clipShape(Circle())
                         } else {
-                            Circle()
-                                .fill(themeStore.secondaryText.opacity(0.15))
-                                .frame(width: 58, height: 58)
-                                .overlay(
-                                    Image(systemName: "person")
-                                        .font(.system(size: 26, weight: .medium))
-                                        .foregroundStyle(themeStore.mainText.opacity(0.7))
-                                )
+                            AvatarPlaceholder(name: storedUserName, size: 58)
                         }
                     }
                     .contentShape(Circle())

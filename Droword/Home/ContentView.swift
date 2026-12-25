@@ -23,6 +23,14 @@ struct ContentView: View {
             }
         }
         .animation(.easeInOut(duration: 0.3), value: hasCompletedOnboarding)
+        .onChange(of: hasCompletedOnboarding) { _, done in
+            if done {
+                Analytics.track("onboarding_done", [
+                    "learning": UserDefaults.standard.string(forKey: "learningLanguage") ?? "",
+                    "native": UserDefaults.standard.string(forKey: "nativeLanguage") ?? ""
+                ])
+            }
+        }
         .animation(.easeInOut(duration: 0.3), value: showSplash)
         .onReceive(NotificationCenter.default.publisher(for: .skipSplash)) { _ in
             showSplash = false

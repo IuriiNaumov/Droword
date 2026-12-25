@@ -41,6 +41,7 @@ struct StoryView: View {
     @EnvironmentObject private var languageStore: LanguageStore
     @EnvironmentObject private var themeStore: ThemeStore
     @AppStorage(AppStorageKeys.isPremium) private var isPremium: Bool = false
+    @Environment(\.dismiss) private var dismiss
 
     @State private var story: StoryResult?
     @State private var isLoading = false
@@ -49,11 +50,19 @@ struct StoryView: View {
     @State private var errorCanRetry = true
     @State private var showTranslation = false
     @State private var showPremiumWall = false
+    @State private var limitKind: DailyLimitKind?
+    @AppStorage(DailyLimitsManager.ttsKey) private var ttsUsedToday: Int = 0
     @State private var storySeeds: [StorySeed] = []
     @State private var selectedSeedID: UUID?
     @State private var quizAnswers: [UUID: Bool] = [:]
     @State private var showReview = false
     @State private var speakingID: UUID?
+    @State private var actionError: String?
+    @State private var errorIsOffline = false
+    @State private var writingWords: [String] = []
+    @State private var revealStep = 3
+    @State private var revealBurst = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
@@ -62,15 +71,25 @@ struct StoryView: View {
                     loadingView
                 } else if let story {
                     VStack(spacing: 0) {
-                        ScrollView(showsIndicators: false) {
-                            storyContent(story)
-                                .padding(.horizontal, DesignSpacing.screenInset)
-                                .padding(.top, 24)
-                                .padding(.bottom, 12)
-                                .frame(maxWidth: 600, alignment: .leading)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                        ScrollViewReader { proxy in
+                            ScrollView(showsIndicators: false) {
+                                storyContent(story)
+                                    .padding(.horizontal, DesignSpacing.screenInset)
+                                    .padding(.top, 24)
+                                    .padding(.bottom, 12)
+                                    .frame(maxWidth: 600, alignment: .leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .onChange(of: selectedSeedID) { _, id in
+                                guard id != nil else { return }
+                                withAnimation(.easeInOut(duration: 0.3)) {
+                                    proxy.scrollTo("gloss", anchor: .bottom)
+                                }
+                            }
                         }
                         storyActions
+                            .opacity(revealStep >= 3 ? 1 : 0)
+                            .offset(y: revealStep >= 3 ? 0 : 30)
                     }
                 } else if let errorMessage {
                     errorView(errorMessage)
@@ -98,11 +117,19 @@ struct StoryView: View {
             PremiumView(asWall: true)
                 .environmentObject(themeStore)
         }
+        .dailyLimitCover($limitKind, onClose: {
+            guard story == nil else { return }
+            if isPremium {
+                Task { await load() }
+            } else {
+                dismiss()
+            }
+        })
         .fullScreenCover(isPresented: $showReview) {
             if let story {
                 StoryReviewSession(
                     seeds: reviewSeeds(in: story),
-                    answers: [:],
+                    answers: quizAnswers,
                     choices: { choices(for: $0) },
                     onAnswer: { seed, remembered in
                         answerQuiz(seed, remembered: remembered)
@@ -120,12 +147,19 @@ struct StoryView: View {
     private func storyContent(_ story: StoryResult) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(Self.plainText(story.title, words: story.usedWords))
-                .font(themeStore.bold(24))
+                .font(themeStore.display(28))
                 .foregroundStyle(themeStore.mainText)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, alignment: .center)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(alignment: .leading) {
+                    StarBurst(trigger: revealBurst, radius: 80, starSize: 16, ringColor: themeStore.mainAccentColor)
+                        .frame(width: 60, height: 60)
+                }
                 .padding(.top, DesignSpacing.titleTop)
                 .padding(.bottom, DesignSpacing.titleBottom)
+                .opacity(revealStep >= 1 ? 1 : 0)
+                .offset(y: revealStep >= 1 ? 0 : -24)
+                .scaleEffect(revealStep >= 1 ? 1 : 0.92, anchor: .leading)
 
             Text(highlightedStory(story.story, words: story.usedWords))
                 .font(themeStore.regular(19))
@@ -138,10 +172,12 @@ struct StoryView: View {
                     guard url.scheme == "droword-word",
                           let host = url.host,
                           let id = UUID(uuidString: host) else { return .discarded }
-                    selectedSeedID = id
-                    Haptics.selection()
+                    toggleSeed(id)
                     return .handled
                 })
+                .opacity(revealStep >= 2 ? 1 : 0)
+                .blur(radius: revealStep >= 2 ? 0 : 10)
+                .offset(y: revealStep >= 2 ? 0 : 18)
 
             if showTranslation {
                 Text(Self.plainText(story.translation, words: story.usedWords))
@@ -153,20 +189,20 @@ struct StoryView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 4)
                     .transition(.opacity.combined(with: .move(edge: .top)))
-            } else {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { showTranslation = true }
-                    Haptics.lightImpact()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "character.book.closed")
-                        Text("Show translation")
-                    }
+            }
+
+            Group {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { showTranslation.toggle() }
+                Haptics.lightImpact()
+            } label: {
+                Text(showTranslation ? "Hide translation" : "Show translation")
                     .font(themeStore.medium(15))
                     .foregroundStyle(themeStore.secondaryText)
-                }
-                .buttonStyle(.plain)
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
 
             if !story.usedWords.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
@@ -175,11 +211,10 @@ struct StoryView: View {
                         .foregroundStyle(themeStore.mainText)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    HStack(spacing: 8) {
-                        ForEach(usedSeeds(in: story)) { seed in
+                    FlowLayout(spacing: 8) {
+                        ForEach(Array(usedSeeds(in: story).enumerated()), id: \.element.id) { index, seed in
                             Button {
-                                selectedSeedID = seed.id
-                                Haptics.selection()
+                                toggleSeed(seed.id)
                             } label: {
                                 Text(seed.word)
                                     .font(themeStore.medium(14))
@@ -191,16 +226,27 @@ struct StoryView: View {
                                     )
                             }
                             .buttonStyle(.plain)
+                            .scaleEffect(revealStep >= 3 ? 1 : 0.4)
+                            .rotationEffect(.degrees(revealStep >= 3 ? 0 : (index.isMultiple(of: 2) ? -12 : 10)))
+                            .opacity(revealStep >= 3 ? 1 : 0)
+                            .animation(
+                                .spring(response: 0.45, dampingFraction: 0.58).delay(Double(index) * 0.12),
+                                value: revealStep
+                            )
                         }
-                        Spacer(minLength: 0)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.top, 4)
             }
 
+            }
+            .opacity(revealStep >= 3 ? 1 : 0)
+
             if let seed = storySeeds.first(where: { $0.id == selectedSeedID }) {
                 wordGloss(seed)
+                    .id("gloss")
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -208,13 +254,13 @@ struct StoryView: View {
 
     private var storyActions: some View {
         VStack(spacing: DesignSpacing.buttonGap) {
-            if !isPremium {
-                Text("\(DailyLimitsManager.storiesRemaining) free stories left today")
+            if let actionError {
+                Text(actionError)
                     .font(themeStore.regular(13))
-                    .foregroundStyle(themeStore.secondaryText)
+                    .foregroundStyle(themeStore.errorStrong)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(.opacity)
             }
-
             Button {
                 Haptics.buttonPress()
                 beginNewStory()
@@ -226,6 +272,13 @@ struct StoryView: View {
                 .duo3DStyle(themeStore.mainAccentColor)
             }
             .buttonStyle(Duo3DButtonStyle())
+
+            if !isPremium {
+                Text("\(DailyLimitsManager.storiesRemaining) free stories left today")
+                    .font(themeStore.regular(13))
+                    .foregroundStyle(themeStore.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
         }
         .frame(maxWidth: 600, alignment: .leading)
         .padding(.horizontal, DesignSpacing.screenInset)
@@ -234,11 +287,18 @@ struct StoryView: View {
     }
 
     private func beginNewStory() {
-        if let story, !reviewSeeds(in: story).isEmpty {
+        if let story, reviewSeeds(in: story).contains(where: { quizAnswers[$0.id] == nil }) {
             showReview = true
             return
         }
         Task { await load() }
+    }
+
+    private func toggleSeed(_ id: UUID) {
+        Haptics.selection()
+        withAnimation(.easeInOut(duration: 0.2)) {
+            selectedSeedID = selectedSeedID == id ? nil : id
+        }
     }
 
     private func wordGloss(_ seed: StorySeed) -> some View {
@@ -256,14 +316,20 @@ struct StoryView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             Button {
+                if voiceLocked(seed.word) {
+                    Haptics.softTap()
+                    limitKind = .voice
+                    return
+                }
                 TTSPlayer.play(
                     word: seed.word,
                     isPremium: isPremium,
-                    onNeedsPremium: { showPremiumWall = true },
+                    onNeedsPremium: { limitKind = .voice },
+                    onUsedLastFree: { limitKind = .voice },
                     onPlayingChanged: { speakingID = $0 ? seed.id : nil }
                 )
             } label: {
-                SoundWavesView(isPlaying: speakingID == seed.id)
+                SoundWavesView(isPlaying: speakingID == seed.id, locked: voiceLocked(seed.word))
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
@@ -306,24 +372,7 @@ struct StoryView: View {
         }
     }
     private var loadingView: some View {
-        VStack(spacing: 16) {
-            LoadingStagesView(
-                dotSize: 14,
-                bounceHeight: 10,
-                spacing: 10,
-                color: themeStore.mainAccentColor
-            )
-            .frame(height: 34)
-
-            Text(loadingLine)
-                .font(themeStore.regular(15))
-                .foregroundStyle(themeStore.secondaryText)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, DesignSpacing.screenInset)
-                .id(loadingLine)
-                .transition(.opacity)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        StoryWritingView(words: writingWords, line: loadingLine)
         .onAppear {
             loadingLine = DuoChaosCopy.storyWriting()
         }
@@ -341,9 +390,11 @@ struct StoryView: View {
 
     private func errorView(_ message: String) -> some View {
         VStack(spacing: 14) {
-            Image(systemName: "exclamationmark.bubble")
-                .font(.system(size: 40, weight: .light))
-                .foregroundStyle(themeStore.secondaryText)
+            StickerSymbol(
+                systemName: !errorCanRetry ? "book.pages" : (errorIsOffline ? "wifi.slash" : "exclamationmark.triangle"),
+                size: 88
+            )
+            .padding(.bottom, 4)
             Text(message)
                 .font(themeStore.regular(15))
                 .foregroundStyle(themeStore.secondaryText)
@@ -429,6 +480,11 @@ struct StoryView: View {
         return result
     }
 
+    private func voiceLocked(_ word: String) -> Bool {
+        _ = ttsUsedToday
+        return DailyLimitsManager.isTTSLocked(for: word, isPremium: isPremium)
+    }
+
     private func load() async {
         let seeds = StoryWordPicker.candidates(
             from: store.words,
@@ -441,17 +497,15 @@ struct StoryView: View {
             return
         }
         guard isPremium || DailyLimitsManager.canGenerateStory else {
-            showPremiumWall = true
-            if story == nil {
-                errorCanRetry = true
-                errorMessage = String(localized: "You've used today's free stories. Upgrade to PRO for unlimited.")
-            }
+            limitKind = .stories
             return
         }
         errorMessage = nil
+        actionError = nil
         errorCanRetry = true
         showTranslation = false
         showReview = false
+        writingWords = seeds.map(\.word).shuffled()
         withAnimation { isLoading = true }
         do {
             let profile = LearningProfileStore.shared
@@ -465,19 +519,48 @@ struct StoryView: View {
                 DailyLimitsManager.recordStory()
             }
             StoryArchive.save(SavedReading(day: DateFormatting.todayString, result: result, seeds: seeds))
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+            if reduceMotion {
                 apply(result, seeds: seeds)
+                Haptics.success()
+            } else {
+                revealStep = 0
+                apply(result, seeds: seeds)
+                Task { await playReveal() }
             }
         } catch {
             withAnimation { isLoading = false }
             errorCanRetry = true
             let isOffline = !NetworkMonitor.shared.isConnected
                 || (error as? APIError).map { if case .noConnection = $0 { return true }; return false } ?? false
-            if isOffline {
-                errorMessage = String(localized: "You're offline. Connect to generate a story.")
+            let message = isOffline
+                ? String(localized: "You're offline. Connect to generate a story.")
+                : String(localized: "Couldn't create a story right now. Please try again.")
+            errorIsOffline = isOffline
+            if story == nil {
+                errorMessage = message
             } else {
-                errorMessage = String(localized: "Couldn't create a story right now. Please try again.")
+                withAnimation { actionError = message }
             }
+        }
+    }
+
+    private func playReveal() async {
+        try? await Task.sleep(for: .milliseconds(120))
+        Haptics.storyReady()
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.62)) {
+            revealStep = 1
+        }
+        try? await Task.sleep(for: .milliseconds(340))
+        revealBurst += 1
+        withAnimation(.easeOut(duration: 0.6)) {
+            revealStep = 2
+        }
+        try? await Task.sleep(for: .milliseconds(520))
+        revealStep = 3
+        guard let story else { return }
+        for _ in usedSeeds(in: story) {
+            try? await Task.sleep(for: .milliseconds(120))
+            Haptics.sparkleTick()
         }
     }
 
@@ -628,10 +711,10 @@ private struct StoryReviewSession: View {
                 HStack(spacing: 8) {
                     Text(seed.word)
                         .font(themeStore.medium(15))
-                        .foregroundStyle(themeStore.mainText)
+                        .foregroundStyle(tint.inkTone)
                     Text(seed.translation)
                         .font(themeStore.regular(15))
-                        .foregroundStyle(themeStore.secondaryText)
+                        .foregroundStyle(tint.inkTone.opacity(0.75))
                     Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

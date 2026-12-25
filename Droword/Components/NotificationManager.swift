@@ -17,9 +17,9 @@ struct NotificationPreferences {
     let vocabStartMinute: Int
     let vocabEndHour: Int
     let vocabEndMinute: Int
+    let quizEnabled: Bool
 
-    static func fromDefaults() -> NotificationPreferences {
-        let d = UserDefaults.standard
+    static func fromDefaults(_ d: UserDefaults = .standard) -> NotificationPreferences {
         return NotificationPreferences(
             globalEnabled: d.bool(forKey: AppStorageKeys.notifGlobalEnabled),
             dailyReminderEnabled: d.bool(forKey: AppStorageKeys.notifDailyReminderEnabled),
@@ -33,7 +33,8 @@ struct NotificationPreferences {
             vocabStartHour: d.object(forKey: AppStorageKeys.notifVocabStartHour) as? Int ?? 9,
             vocabStartMinute: d.object(forKey: AppStorageKeys.notifVocabStartMinute) as? Int ?? 0,
             vocabEndHour: d.object(forKey: AppStorageKeys.notifVocabEndHour) as? Int ?? 18,
-            vocabEndMinute: d.object(forKey: AppStorageKeys.notifVocabEndMinute) as? Int ?? 0
+            vocabEndMinute: d.object(forKey: AppStorageKeys.notifVocabEndMinute) as? Int ?? 0,
+            quizEnabled: d.object(forKey: AppStorageKeys.notifQuizEnabled) as? Bool ?? true
         )
     }
 }
@@ -63,6 +64,65 @@ final class NotificationManager {
         static let vocabPrefix = "notif.vocab."
         static let dailyGoal = "daily.goal.done"
         static let inactivityPrefix = "inactive"
+        static let quizPrefix = "notif.quiz."
+        static let quizAnswer = "notif.quiz.answer"
+    }
+
+    enum Quiz {
+        static let askCategory = "quiz.ask"
+        static let answerCategory = "quiz.answer"
+        static let revealAction = "quiz.reveal"
+        static let rememberedAction = "quiz.remembered"
+        static let forgotAction = "quiz.forgot"
+        static let idKey = "quizWordID"
+        static let headwordKey = "quizHeadword"
+        static let answerKey = "quizAnswer"
+    }
+
+    func registerCategories() {
+        let reveal = UNNotificationAction(
+            identifier: Quiz.revealAction,
+            title: String(localized: "Show answer"),
+            options: []
+        )
+        let remembered = UNNotificationAction(
+            identifier: Quiz.rememberedAction,
+            title: String(localized: "I knew it"),
+            options: []
+        )
+        let forgot = UNNotificationAction(
+            identifier: Quiz.forgotAction,
+            title: String(localized: "Forgot"),
+            options: []
+        )
+        let ask = UNNotificationCategory(identifier: Quiz.askCategory, actions: [reveal], intentIdentifiers: [], options: [])
+        let answer = UNNotificationCategory(identifier: Quiz.answerCategory, actions: [remembered, forgot], intentIdentifiers: [], options: [])
+        UNUserNotificationCenter.current().setNotificationCategories([ask, answer])
+    }
+
+    func handleQuizAction(_ response: UNNotificationResponse) async -> Bool {
+        let info = response.notification.request.content.userInfo
+        guard let idString = info[Quiz.idKey] as? String, let id = UUID(uuidString: idString) else { return false }
+        switch response.actionIdentifier {
+        case Quiz.revealAction:
+            let content = UNMutableNotificationContent()
+            content.title = info[Quiz.headwordKey] as? String ?? ""
+            content.body = info[Quiz.answerKey] as? String ?? ""
+            content.categoryIdentifier = Quiz.answerCategory
+            content.userInfo = info
+            content.interruptionLevel = .passive
+            let request = UNNotificationRequest(identifier: IDs.quizAnswer, content: content, trigger: nil)
+            try? await UNUserNotificationCenter.current().add(request)
+            return true
+        case Quiz.rememberedAction, Quiz.forgotAction:
+            ReviewInbox.append(id: id, remembered: response.actionIdentifier == Quiz.rememberedAction)
+            await MainActor.run {
+                NotificationCenter.default.post(name: .reviewInboxChanged, object: nil)
+            }
+            return true
+        default:
+            return false
+        }
     }
 
     private static let recentWordIDsKey = "notif.recentWordIDs"
@@ -99,6 +159,9 @@ final class NotificationManager {
         scheduleDailyReminder(prefs: prefs, allWords: allWords)
         scheduleVocabNotifications(prefs: prefs, allWords: allWords)
         scheduleReviewDueNotifications(allWords: allWords)
+        if prefs.quizEnabled {
+            scheduleQuizNotifications(prefs: prefs, allWords: allWords)
+        }
 
         if let lastActive = lastActiveDate {
             scheduleInactivityReminders(lastActive: lastActive, allWords: allWords)
@@ -171,7 +234,7 @@ final class NotificationManager {
         )
         guard !times.isEmpty else { return }
 
-        let daysToSchedule = max(1, min(7, 42 / prefs.vocabFrequency))
+        let daysToSchedule = max(1, min(7, (prefs.quizEnabled ? 35 : 42) / prefs.vocabFrequency))
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
         var allUsedIDs: [UUID] = []
@@ -215,6 +278,50 @@ final class NotificationManager {
         }
 
         saveRecentlyUsedWordIDs(allUsedIDs)
+    }
+
+    private func scheduleQuizNotifications(prefs: NotificationPreferences, allWords: [StoredWord]) {
+        let now = Date()
+        let candidates = allWords
+            .filter { $0.introduced && WordMastery.stage(of: $0) < .mastered && NotificationCopy.quizMeaning($0.translation) != nil }
+            .sorted { ($0.dueDate ?? .distantPast) < ($1.dueDate ?? .distantPast) }
+        guard !candidates.isEmpty else { return }
+
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: now)
+        let hour = prefs.dailyReminderHour < 15 ? 18 : 13
+        let era = cal.ordinality(of: .day, in: .era, for: now) ?? 1
+        var used = 0
+
+        for dayOffset in 0..<7 {
+            guard used < candidates.count,
+                  let day = cal.date(byAdding: .day, value: dayOffset, to: today) else { continue }
+            var comps = cal.dateComponents([.year, .month, .day], from: day)
+            comps.hour = hour
+            comps.minute = 30
+            guard let fire = cal.date(from: comps), fire > now else { continue }
+
+            let word = candidates[used]
+            used += 1
+            guard let meaning = NotificationCopy.quizMeaning(word.translation) else { continue }
+            let copy = NotificationCopy.quizAsk(meaning: meaning, day: era + dayOffset)
+
+            let content = UNMutableNotificationContent()
+            content.title = copy.title
+            content.body = copy.body
+            content.sound = .default
+            content.categoryIdentifier = Quiz.askCategory
+            content.userInfo = [
+                Self.wordInfoKey: word.word,
+                Quiz.idKey: word.id.uuidString,
+                Quiz.headwordKey: word.word,
+                Quiz.answerKey: NotificationCopy.quizAnswer(transcription: word.transcription, meaning: meaning)
+            ]
+            let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
+            UNUserNotificationCenter.current().add(
+                UNNotificationRequest(identifier: "\(IDs.quizPrefix)\(dayOffset)", content: content, trigger: trigger)
+            )
+        }
     }
 
     private func buildVocabContent(

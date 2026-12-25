@@ -24,15 +24,7 @@ struct PersonalDetailsView: View {
                     .sheetTitle()
 
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Name *")
-                            .font(themeStore.regular(18))
-                            .foregroundStyle(themeStore.secondaryText)
-                        Spacer()
-                        Text("\(tempName.count)/40")
-                            .font(themeStore.regular(14))
-                            .foregroundStyle(themeStore.secondaryText.opacity(0.6))
-                    }
+                    FormFieldLabel(title: "Name *", counter: "\(tempName.count)/40")
 
                     FormTextField(
                         title: "Your name",

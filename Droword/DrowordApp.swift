@@ -2,6 +2,7 @@ import SwiftUI
 import UserNotifications
 import UIKit
 import CoreText
+import CoreSpotlight
 
 class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(
@@ -15,6 +16,10 @@ class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
+        if response.actionIdentifier != UNNotificationDefaultActionIdentifier,
+           await NotificationManager.shared.handleQuizAction(response) {
+            return
+        }
         guard let word = response.notification.request.content.userInfo[NotificationManager.wordInfoKey] as? String,
               !word.isEmpty else { return }
         await MainActor.run {
@@ -56,11 +61,12 @@ struct DrowordApp: App {
         SharedScanInbox.startListening()
         Self.registerBundledFonts()
         Task.detached(priority: .background) {
-            _ = UIFont(name: "Poppins-Regular", size: 14)
-            _ = UIFont(name: "Poppins-Medium", size: 14)
-            _ = UIFont(name: "Poppins-SemiBold", size: 14)
-            _ = UIFont(name: "Poppins-Bold", size: 14)
-            _ = UIFont(name: "Poppins-Black", size: 14)
+            _ = UIFont(name: "Onest-Regular", size: 14)
+            _ = UIFont(name: "Onest-Medium", size: 14)
+            _ = UIFont(name: "Onest-SemiBold", size: 14)
+            _ = UIFont(name: "Onest-Bold", size: 14)
+            _ = UIFont(name: "Onest-ExtraBold", size: 14)
+            _ = UIFont(name: "Onest-Black", size: 14)
             _ = UIFont(name: "PixelifySans-Regular", size: 14)
             _ = UIFont(name: "PixelifySans-Medium", size: 14)
             _ = UIFont(name: "PixelifySans-SemiBold", size: 14)
@@ -70,11 +76,12 @@ struct DrowordApp: App {
 
     private static func registerBundledFonts() {
         let files = [
-            "Poppins-Regular",
-            "Poppins-Medium",
-            "Poppins-SemiBold",
-            "Poppins-Bold",
-            "Poppins-Black",
+            "Onest-Regular",
+            "Onest-Medium",
+            "Onest-SemiBold",
+            "Onest-Bold",
+            "Onest-ExtraBold",
+            "Onest-Black",
             "PixelifySans-Regular",
             "PixelifySans-Medium",
             "PixelifySans-SemiBold",
@@ -114,12 +121,18 @@ struct DrowordApp: App {
                     if enrichmentService == nil {
                         enrichmentService = WordEnrichmentService(store: store, languageStore: languageStore)
                     }
+                    WatchBridge.shared.activate()
                 }
                 .onChange(of: scenePhase) { _, newPhase in
                     switch newPhase {
                     case .active:
                         NotificationManager.shared.clearBadge()
                         store.reloadFromDisk()
+                        let reviewed = store.applyReviewInbox()
+                        if reviewed > 0 {
+                            Analytics.track("quick_review", ["count": "\(reviewed)"])
+                        }
+                        Analytics.trackDailyActive(words: store.words.count, isPremium: isPremium)
                         if SharedScanInbox.hasPending {
                             SplashGate.skip = true
                             SplashGate.pendingScan = true
@@ -129,23 +142,40 @@ struct DrowordApp: App {
                         enrichmentService?.retryEnrichment()
                         scheduleSmartNotifications()
                         checkTrialPeriod()
-                        let storedIcon = UserDefaults.standard.string(forKey: AppIconStyle.storageKey) ?? AppIconStyle.classic.rawValue
+                        let storedIcon = UserDefaults.standard.string(forKey: AppIconStyle.storageKey) ?? AppIconStyle.defaultStyle.rawValue
                         let resolvedIcon = AppIconStyle.resolved(storedIcon)
                         if resolvedIcon.rawValue != storedIcon {
                             AppIconChanger.apply(resolvedIcon) { _ in }
+                        } else {
+                            AppIconChanger.syncStoredStyleWithSystem()
                         }
                         if !isPremium && themeStore.palette != .colorful {
                             themeStore.set(.colorful)
                         }
                         studyTimeTracker.resumeSession()
+                        WatchBridge.shared.push(words: store.words, language: languageStore.learningLanguage)
                     case .inactive, .background:
                         let todayMins = studyTimeTracker.todaySeconds / 60
                         DailyChallengeManager.shared.updateStudyMinutes(todayMins)
                         studyTimeTracker.pauseSession()
                         store.flushPendingSave()
+                        SpotlightIndexer.update(words: store.words)
+                        WatchBridge.shared.push(words: store.words, language: languageStore.learningLanguage)
+                        Analytics.flushNow()
                     @unknown default:
                         break
                     }
+                }
+                .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                    guard let word = SpotlightIndexer.headword(for: activity, in: store.words) else { return }
+                    SplashGate.skip = true
+                    SplashGate.pendingDictionarySearch = word
+                    NotificationCenter.default.post(name: .skipSplash, object: nil)
+                    NotificationCenter.default.post(name: .openDictionarySearch, object: nil)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .reviewInboxChanged)) { _ in
+                    store.applyReviewInbox()
+                    WatchBridge.shared.push(words: store.words, language: languageStore.learningLanguage)
                 }
                 .onOpenURL { url in
                     handleIncomingURL(url)
@@ -163,6 +193,7 @@ struct DrowordApp: App {
 
     private func setupNotifications() {
         UNUserNotificationCenter.current().delegate = notificationDelegate
+        NotificationManager.shared.registerCategories()
     }
 
     private static func applyNavigationTint(for paletteRaw: String) {
@@ -263,6 +294,20 @@ struct DrowordApp: App {
     }
 
     private func handleIncomingURL(_ url: URL) {
+        if let payload = SharedWordLink.payload(from: url) {
+            SplashGate.skip = true
+            SplashGate.pendingSharedCard = payload
+            NotificationCenter.default.post(name: .skipSplash, object: nil)
+            NotificationCenter.default.post(name: .sharedCardReceived, object: nil)
+            return
+        }
+        if let list = SharedWordLink.listPayload(from: url) {
+            SplashGate.skip = true
+            SplashGate.pendingSharedList = list
+            NotificationCenter.default.post(name: .skipSplash, object: nil)
+            NotificationCenter.default.post(name: .sharedCardReceived, object: nil)
+            return
+        }
         guard url.scheme == "droword" else { return }
         let host = url.host ?? ""
         if host == "extract" {
@@ -319,6 +364,7 @@ struct DrowordApp: App {
 extension Notification.Name {
     static let sharedWordReceived = Notification.Name("sharedWordReceived")
     static let sharedTextReceived = Notification.Name("sharedTextReceived")
+    static let sharedCardReceived = Notification.Name("sharedCardReceived")
     static let sharedImageReceived = Notification.Name("sharedImageReceived")
     static let copiedToClipboard = Notification.Name("copiedToClipboard")
     static let perfectQuizCompleted = Notification.Name("perfectQuizCompleted")
@@ -334,4 +380,6 @@ enum SplashGate {
     static var pendingAddWord: String?
     static var pendingScan = false
     static var pendingDictionarySearch: String?
+    static var pendingSharedCard: SharedWordPayload?
+    static var pendingSharedList: SharedWordListPayload?
 }

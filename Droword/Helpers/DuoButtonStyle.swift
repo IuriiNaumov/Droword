@@ -109,12 +109,20 @@ struct Duo3DSecondaryStyle: ViewModifier {
                                     .strokeBorder(themeStore.pixelInk, lineWidth: 2)
                             }
                     }
+                } else if use3D {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: radius, style: .continuous)
+                            .fill(darkerShade(of: themeStore.secondaryButtonBg, by: 0.12))
+                            .offset(y: 4)
+                        RoundedRectangle(cornerRadius: radius, style: .continuous)
+                            .fill(themeStore.secondaryButtonBg)
+                    }
                 } else {
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
                         .fill(themeStore.secondaryButtonBg)
                 }
             }
-            .padding(.bottom, usePixel ? 4 : 0)
+            .padding(.bottom, usePixel || use3D ? 4 : 0)
             .padding(.trailing, usePixel ? 4 : 0)
     }
 }

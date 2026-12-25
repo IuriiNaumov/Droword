@@ -8,6 +8,29 @@ enum FormTextFieldStatus {
     case wrong
 }
 
+struct FormFieldLabel: View {
+    @EnvironmentObject private var themeStore: ThemeStore
+
+    let title: LocalizedStringKey
+    var counter: String? = nil
+    var counterIsOver: Bool = false
+
+    var body: some View {
+        HStack {
+            Text(title)
+                .font(themeStore.medium(15))
+                .foregroundStyle(themeStore.mainText)
+            Spacer()
+            if let counter {
+                Text(counter)
+                    .font(themeStore.regular(13))
+                    .foregroundStyle(counterIsOver ? themeStore.errorStrong : themeStore.secondaryText)
+                    .monospacedDigit()
+            }
+        }
+    }
+}
+
 struct FormTextField: View {
     @EnvironmentObject private var themeStore: ThemeStore
 
@@ -28,7 +51,7 @@ struct FormTextField: View {
     private var fillColor: Color {
         switch status {
         case .normal:
-            return themeStore.isPixel ? themeStore.cardBg : themeStore.dividerColor.opacity(0.55)
+            return themeStore.fieldFill
         case .correct:
             return themeStore.successStrong.opacity(0.12)
         case .almost:

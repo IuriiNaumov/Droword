@@ -16,6 +16,8 @@ struct QuizMixedView: View {
     var recordsLesson: Bool = false
     var onClose: (() -> Void)? = nil
     var onCompleteChange: ((Bool) -> Void)? = nil
+    var nextStep: PathStep? = nil
+    var onNextStep: (() -> Void)? = nil
 
     @State private var hasAnswered = false
     @State private var isCorrect = false
@@ -77,6 +79,8 @@ struct QuizMixedView: View {
                     },
                     moments: completionMoments,
                     isLesson: recordsLesson,
+                    nextStep: nextStep,
+                    onNextStep: onNextStep,
                     onClose: {
                         if presetWords.isEmpty {
                             startSession()
@@ -182,7 +186,7 @@ struct QuizMixedView: View {
                                         hasAnswered = true
                                         isCorrect = false
                                         session.recordAnswer(correct: false)
-                                        Haptics.error()
+                                        Haptics.quizWrong()
                                         QuizSessionManager.applyScheduling(
                                             for: item.id,
                                             correct: false,
@@ -409,7 +413,7 @@ struct QuizMixedView: View {
             HStack(spacing: 6) {
                 Image(systemName: "lightbulb")
                     .font(.system(size: 13))
-                    .foregroundStyle(themeStore.accentGold)
+                    .foregroundStyle(themeStore.mainText)
                 Text("Correct answer")
                     .font(themeStore.medium(13))
                     .foregroundStyle(themeStore.secondaryText)
@@ -660,6 +664,7 @@ struct QuizMixedView: View {
                     correct: session.correctCount,
                     total: session.originalTotal,
                     missedWords: missed.map(\.word),
+                    wordIDs: results.map(\.id),
                     seedingFrom: store.words
                 )
             }
@@ -687,7 +692,7 @@ struct QuizMixedView: View {
         if isCorrect {
             celebrateCorrectAnswer()
         } else {
-            Haptics.error()
+            Haptics.quizWrong()
             triggerShake()
         }
 
@@ -771,7 +776,7 @@ struct QuizMixedView: View {
             )
             isInputFocused = false
         } else if !hintShown {
-            Haptics.error()
+            Haptics.quizWrong()
             triggerShake()
 
             let primary = QuizAnswerMatching.normalize(variants.first ?? rawAnswer)
@@ -787,7 +792,7 @@ struct QuizMixedView: View {
             hasAnswered = true
             isCorrect = false
             isAlmostCorrect = false
-            Haptics.error()
+            Haptics.quizWrong()
             triggerShake()
 
             if exerciseType == .cloze {
@@ -818,7 +823,7 @@ struct QuizMixedView: View {
         if isCorrect {
             celebrateCorrectAnswer()
         } else {
-            Haptics.error()
+            Haptics.quizWrong()
             triggerShake()
         }
 
@@ -873,12 +878,15 @@ struct QuizMixedView: View {
         if streak == 7 {
             correctFeedbackText = DuoChaosCopy.streak(streak)
         } else if Self.isStreakMilestone(streak) {
-            Haptics.success()
+            Haptics.quizCorrect(streak: streak)
             Haptics.combo(streak: streak)
             correctFeedbackText = DuoChaosCopy.streak(streak)
         } else {
-            Haptics.success()
-            if streak >= 3 { Haptics.tick() }
+            if isAlmostCorrect {
+                Haptics.quizAlmost()
+            } else {
+                Haptics.quizCorrect(streak: streak)
+            }
             correctFeedbackText = DuoChaosCopy.correct()
         }
         animateStreakPulse()

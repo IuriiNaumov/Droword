@@ -7,39 +7,31 @@ struct SplashView: View {
 
     var onFinished: () -> Void
 
+    @State private var typed = 0
+    @State private var caretOn = true
     @State private var shown = false
-    @State private var sweep = false
 
-    private let logoSize: CGFloat = 48
+    private let logoSize: CGFloat = 44
+    private let word = Array("droword")
 
     private var splashBg: Color {
         colorScheme == .dark ? .black : .white
     }
 
-    private var splashText: Color {
-        colorScheme == .dark ? .white : .black
+    private var inkColor: Color {
+        colorScheme == .dark ? .white : Color(hex: "#16161D")
     }
 
     var body: some View {
         ZStack {
             splashBg.ignoresSafeArea()
 
-            DrowordWordmark(size: logoSize)
-                .foregroundStyle(splashText)
-                .overlay {
-                    GeometryReader { geo in
-                        LinearGradient(
-                            colors: [.clear, themeStore.mainAccentColor, .clear],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                        .frame(width: geo.size.width * 0.7)
-                        .offset(x: sweep ? geo.size.width : -geo.size.width * 0.7)
-                    }
-                    .mask(DrowordWordmark(size: logoSize))
-                    .opacity(reduceMotion ? 0 : 1)
-                }
-                .opacity(shown ? 1 : 0)
+            ZStack(alignment: .leading) {
+                letters(count: word.count, caret: true)
+                    .hidden()
+                letters(count: typed, caret: caretOn)
+            }
+            .opacity(shown ? 1 : 0)
         }
         .allowsHitTesting(false)
         .task { await play() }
@@ -47,19 +39,46 @@ struct SplashView: View {
         .accessibilityLabel(Text("Droword"))
     }
 
+    private func letters(count: Int, caret: Bool) -> some View {
+        HStack(alignment: .center, spacing: logoSize * 0.06) {
+            HStack(spacing: -logoSize / 30) {
+                ForEach(0..<count, id: \.self) { index in
+                    Text(String(word[index]))
+                        .font(themeStore.display(logoSize))
+                        .foregroundStyle(inkColor)
+                        .transition(.opacity.combined(with: .offset(y: logoSize * 0.12)))
+                }
+            }
+            Capsule()
+                .fill(themeStore.mainAccentColor)
+                .frame(width: logoSize * 0.11, height: logoSize * 0.95)
+                .opacity(caret ? 1 : 0)
+        }
+    }
+
     @MainActor
     private func play() async {
-        let fadeIn = reduceMotion ? 0.2 : 0.45
-        let hold = reduceMotion ? 280 : 700
-        withAnimation(.easeOut(duration: fadeIn)) {
-            shown = true
+        if reduceMotion {
+            typed = word.count
+            withAnimation(.easeOut(duration: 0.2)) { shown = true }
+            try? await Task.sleep(for: .milliseconds(650))
+            onFinished()
+            return
         }
-        if !reduceMotion {
-            withAnimation(.easeInOut(duration: 1.15)) {
-                sweep = true
-            }
+
+        shown = true
+        try? await Task.sleep(for: .milliseconds(180))
+        for index in 0..<word.count {
+            withAnimation(.easeOut(duration: 0.12)) { typed = index + 1 }
+            try? await Task.sleep(for: .milliseconds(index == 0 ? 90 : 70))
         }
-        try? await Task.sleep(for: .milliseconds(Int(fadeIn * 1000) + hold))
+        for _ in 0..<2 {
+            try? await Task.sleep(for: .milliseconds(220))
+            caretOn = false
+            try? await Task.sleep(for: .milliseconds(180))
+            caretOn = true
+        }
+        try? await Task.sleep(for: .milliseconds(120))
         onFinished()
     }
 }

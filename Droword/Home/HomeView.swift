@@ -16,10 +16,12 @@ struct HomeView: View {
     @ObservedObject private var learningProfile = LearningProfileStore.shared
     @ObservedObject private var studyActivity = StudyActivityStore.shared
     @ObservedObject private var network = NetworkMonitor.shared
+    @ObservedObject private var learningPath = LearningPathStore.shared
 
     @State private var showAddWordView = false
     @State private var sharedWord: String = ""
     @State private var showScanFromShare = false
+    @State private var coachAfterScan = false
     @State private var sharedExtractText: String = ""
     @State private var sharedScanImage: UIImage?
     @State private var selectedTab: Tab = .home
@@ -33,6 +35,8 @@ struct HomeView: View {
     @AppStorage(AppStorageKeys.hasSeenCoachMarks) private var hasSeenCoachMarks: Bool = false
     @AppStorage(AppStorageKeys.hasSeenFirstWords) private var hasSeenFirstWords: Bool = false
     @AppStorage(AppStorageKeys.hasSeenStudyExtrasPrompt) private var hasSeenStudyExtrasPrompt: Bool = false
+    @AppStorage(AppStorageKeys.hasSeenReminderInvite) private var hasSeenReminderInvite: Bool = false
+    @AppStorage(AppStorageKeys.notifGlobalEnabled) private var notificationsEnabled: Bool = false
     @AppStorage(AppStorageKeys.lastProPromptDate) private var lastProPromptDate: String = ""
     @AppStorage(AppStorageKeys.hasRequestedReview) private var hasRequestedReview: Bool = false
     @Environment(\.requestReview) private var requestReview
@@ -44,6 +48,9 @@ struct HomeView: View {
     @AppStorage(AppStorageKeys.showHomeReading) private var showHomeReading: Bool = true
     @AppStorage(AppStorageKeys.homeQuietedV1) private var homeQuietedV1: Bool = false
     @AppStorage(AppStorageKeys.dailyLessonDoneDismissedDay) private var dailyLessonDoneDismissedDay: String = ""
+    @AppStorage(AppStorageKeys.dailyLessonCelebratedDay) private var dailyLessonCelebratedDay: String = ""
+    @AppStorage(AppStorageKeys.weekStripCelebratedDay) private var weekStripCelebratedDay: String = ""
+    @AppStorage(AppStorageKeys.weeklyRecapSeenWeek) private var weeklyRecapSeenWeek: String = ""
 
     @State private var softCoverQueue: [HomeSoftCover] = []
     @State private var presentedSoftCover: HomeSoftCover?
@@ -55,6 +62,12 @@ struct HomeView: View {
     @State private var copiedToastToken = 0
     @State private var cachedRecentWords: [StoredWord] = []
     @State private var showDailyLesson = false
+    @State private var quickLesson = false
+    @State private var showUseWords = false
+    @State private var sharedCard: SharedWordPayload?
+    @State private var sharedList: SharedWordListPayload?
+    @State private var showAudioLesson = false
+    @State private var showLearningPath = false
     @State private var showStory = false
     @State private var showStreakCalendar = false
     @State private var recentCardAppeared: Set<UUID> = []
@@ -106,6 +119,34 @@ struct HomeView: View {
 
     private var lessonNeedsWords: Bool {
         !lessonReadyToStart && !StudyActivityStore.shared.isLessonDone()
+    }
+
+    private var pathLine: String {
+        guard let next = learningPath.nextStep else {
+            return String(localized: "Your path: grammar, phrases, listening")
+        }
+        return String(localized: "Step \(learningPath.stepNumber) of \(learningPath.state.steps.count): \(next.title)")
+    }
+
+    private var homeIsInFront: Bool {
+        selectedTab == .home
+            && !showDailyLesson
+            && !showUseWords
+            && sharedCard == nil
+            && sharedList == nil
+            && !showAudioLesson
+            && !showLearningPath
+            && !showAddWordView
+            && !showStory
+            && !showStreakCalendar
+            && presentedSoftCover == nil
+            && activeMilestone == nil
+    }
+
+    private var lessonCelebrationPending: Bool {
+        studyActivity.isLessonDone()
+            && dailyLessonCelebratedDay != todayDayString
+            && dailyLessonDoneDismissedDay != todayDayString
     }
 
     var body: some View {
@@ -175,9 +216,13 @@ struct HomeView: View {
         content
         .fullScreenCover(isPresented: $showAddWordView, onDismiss: {
             sharedWord = ""
+            if hasSeenFirstWords, !hasSeenCoachMarks, !store.words.isEmpty {
+                enqueueSoftCover(.coachMarks)
+            }
             checkSuggestionTrigger()
             considerStudyExtrasPrompt()
             considerReviewPrompt()
+            considerReminderInvite()
             presentNextSoftCoverIfNeeded()
         }) {
             AddWordView(initialWord: sharedWord, store: store)
@@ -191,6 +236,12 @@ struct HomeView: View {
             sharedExtractText = ""
             sharedScanImage = nil
             SharedScanInbox.clear()
+            if coachAfterScan {
+                coachAfterScan = false
+                if !hasSeenCoachMarks, !store.words.isEmpty {
+                    enqueueSoftCover(.coachMarks)
+                }
+            }
             considerStudyExtrasPrompt()
             considerReviewPrompt()
             presentNextSoftCoverIfNeeded()
@@ -228,21 +279,84 @@ struct HomeView: View {
                 .tint(themeStore.mainAccentColor)
         }
         .fullScreenCover(isPresented: $showDailyLesson, onDismiss: {
+            quickLesson = false
             refreshCachedWordData()
+            considerReminderInvite()
+            considerReminderTime()
             presentNextSoftCoverIfNeeded()
         }) {
-            DailyLessonSessionView(
-                plan: DailyLessonBuilder.plan(
-                    words: store.words,
-                    profile: learningProfile,
-                    learningLanguage: languageStore.learningLanguage
-                )
+            let fullPlan = DailyLessonBuilder.plan(
+                words: store.words,
+                profile: learningProfile,
+                learningLanguage: languageStore.learningLanguage
             )
+            DailyLessonSessionView(plan: quickLesson ? fullPlan.quick() : fullPlan)
             .environmentObject(store)
             .environmentObject(languageStore)
             .environmentObject(themeStore)
             .environmentObject(badgeStore)
             .tint(themeStore.mainAccentColor)
+        }
+        .fullScreenCover(isPresented: $showUseWords, onDismiss: {
+            presentNextSoftCoverIfNeeded()
+        }) {
+            UseWordsSessionView(words: todaysLessonWords)
+                .environmentObject(store)
+                .environmentObject(languageStore)
+                .environmentObject(themeStore)
+                .tint(themeStore.mainAccentColor)
+        }
+        .task(id: languageStore.learningLanguage + languageStore.learningLevel) {
+            learningPath.use(language: languageStore.learningLanguage)
+            let known = LearningPathStore.knownWords(from: store.words, language: languageStore.learningLanguage)
+            guard known.count >= 3, network.isConnected else { return }
+            await learningPath.ensurePath(
+                learningLanguage: languageStore.learningLanguage,
+                nativeLanguage: languageStore.nativeLanguage,
+                level: languageStore.learningLevel,
+                knownWords: known
+            )
+        }
+        .fullScreenCover(isPresented: $showLearningPath, onDismiss: {
+            presentNextSoftCoverIfNeeded()
+        }) {
+            LearningPathView()
+                .environmentObject(languageStore)
+                .environmentObject(themeStore)
+                .environmentObject(store)
+                .tint(themeStore.mainAccentColor)
+        }
+        .fullScreenCover(isPresented: $showAudioLesson, onDismiss: {
+            presentNextSoftCoverIfNeeded()
+        }) {
+            AudioLessonView(words: DailyLessonBuilder.plan(
+                words: store.words,
+                profile: learningProfile,
+                learningLanguage: languageStore.learningLanguage
+            ).words)
+            .environmentObject(languageStore)
+            .environmentObject(themeStore)
+            .tint(themeStore.mainAccentColor)
+        }
+        .fullScreenCover(item: $sharedCard, onDismiss: {
+            refreshCachedWordData()
+            presentNextSoftCoverIfNeeded()
+        }) { payload in
+            SharedWordPage(payload: payload)
+                .environmentObject(store)
+                .environmentObject(languageStore)
+                .environmentObject(themeStore)
+                .tint(themeStore.mainAccentColor)
+        }
+        .fullScreenCover(item: $sharedList, onDismiss: {
+            refreshCachedWordData()
+            presentNextSoftCoverIfNeeded()
+        }) { list in
+            SharedWordListPage(list: list)
+                .environmentObject(store)
+                .environmentObject(languageStore)
+                .environmentObject(themeStore)
+                .tint(themeStore.mainAccentColor)
         }
         .fullScreenCover(isPresented: $showStory) {
             StoryView()
@@ -288,6 +402,9 @@ struct HomeView: View {
                 selectedTab = .home
                 showAddWordView = true
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .sharedCardReceived)) { _ in
+            openPendingSharedCard()
         }
         .onReceive(NotificationCenter.default.publisher(for: .sharedTextReceived)) { notification in
             let text = (notification.userInfo?["text"] as? String) ?? ""
@@ -480,7 +597,20 @@ struct HomeView: View {
                         DailyLessonCard(
                             plan: plan,
                             onStart: {
+                                quickLesson = false
                                 showDailyLesson = true
+                            },
+                            onQuickStart: {
+                                Analytics.track("lesson_quick_start")
+                                quickLesson = true
+                                showDailyLesson = true
+                            },
+                            onListen: {
+                                Analytics.track("audio_lesson_open")
+                                showAudioLesson = true
+                            },
+                            onUseWords: todaysLessonWords.isEmpty ? nil : {
+                                showUseWords = true
                             },
                             onAddWords: {
                                 Haptics.buttonPress()
@@ -488,6 +618,15 @@ struct HomeView: View {
                             },
                             onDismissDone: {
                                 dailyLessonDoneDismissedDay = todayDayString
+                            },
+                            pathLine: pathLine,
+                            onOpenPath: {
+                                Analytics.track("path_open")
+                                showLearningPath = true
+                            },
+                            celebrate: homeIsInFront && lessonCelebrationPending,
+                            onCelebrated: {
+                                dailyLessonCelebratedDay = todayDayString
                             }
                         )
                         .padding(.horizontal, 20)
@@ -499,6 +638,11 @@ struct HomeView: View {
                     onOpenCalendar: {
                         Haptics.softTap()
                         showStreakCalendar = true
+                    },
+                    celebrateToday: homeIsInFront && weekStripCelebratedDay != todayDayString,
+                    celebrationDelay: lessonCelebrationPending ? .milliseconds(1900) : .milliseconds(600),
+                    onCelebrated: {
+                        weekStripCelebratedDay = todayDayString
                     }
                 )
                 .padding(.horizontal, 20)
@@ -516,7 +660,8 @@ struct HomeView: View {
                 if showWordPacksSection {
                     let packsReady = WordPacksHome.availableCount(
                         learning: languageStore.learningLanguage,
-                        native: languageStore.nativeLanguage
+                        native: languageStore.nativeLanguage,
+                        words: store.words
                     )
                     if packsReady > 0 {
                         Button {
@@ -552,7 +697,7 @@ struct HomeView: View {
                 if !network.isConnected {
                     StatusBannerView(
                         icon: "wifi.slash",
-                        iconColor: themeStore.accentGold,
+                        iconColor: themeStore.mainText,
                         title: "You're offline",
                         subtitle: "Dictionary works. AI features wait for a connection.",
                         useCard: true
@@ -649,6 +794,7 @@ struct HomeView: View {
             if SplashGate.pendingDictionarySearch != nil {
                 selectedTab = .list
             }
+            openPendingSharedCard()
             if SplashGate.pendingScan {
                 SplashGate.pendingScan = false
                 openScanPage()
@@ -662,14 +808,14 @@ struct HomeView: View {
             refreshCachedWordData()
             challengeManager.refreshIfNeeded()
 
-            if !showAddWordView && !hasSeenFirstWords && store.words.isEmpty,
-               StarterWordBank.words(learning: languageStore.learningLanguage, native: languageStore.nativeLanguage) != nil {
+            if !showAddWordView && !hasSeenFirstWords && store.words.isEmpty {
                 enqueueSoftCover(.firstWords)
-            } else if !hasSeenCoachMarks && hasSeenFirstWords {
+            } else if !hasSeenCoachMarks && hasSeenFirstWords && !store.words.isEmpty {
                 enqueueSoftCover(.coachMarks)
             }
 
             presentPendingBadgeCelebrationIfNeeded()
+            considerWeeklyRecap()
             considerReviewPrompt()
             considerProInvite()
         }
@@ -704,7 +850,7 @@ struct HomeView: View {
     private var enrichmentLimitBanner: some View {
         StatusBannerView(
             icon: "clock",
-            iconColor: themeStore.mainAccentColor,
+            iconColor: themeStore.mainText,
             title: "Daily limit reached",
             subtitle: "New words won't get translations until tomorrow. Upgrade to Pro for unlimited."
         )
@@ -752,6 +898,57 @@ struct HomeView: View {
         cachedRecentWords = Array(store.words.sorted(by: { $0.dateAdded > $1.dateAdded }).prefix(3))
     }
 
+    private var todaysLessonWords: [StoredWord] {
+        let ids = StudyActivityStore.shared.todaysLessonWordIDs()
+        let byID = Dictionary(store.words.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return Array(ids.compactMap { byID[$0] }
+            .filter { !($0.translation ?? "").isEmpty }
+            .prefix(3))
+    }
+
+    private func considerReminderInvite() {
+        guard !hasSeenReminderInvite, !notificationsEnabled else { return }
+        guard StudyActivityStore.shared.isLessonDone() || store.words.count >= 3 else { return }
+        enqueueSoftCover(.reminderInvite)
+    }
+
+    private func considerReminderTime() {
+        guard !softCoverQueuedOrPresented(.reminderTime) else { return }
+        guard ReminderTiming.suggestion(
+            prefs: NotificationPreferences.fromDefaults(),
+            notificationsOn: notificationsEnabled
+        ) != nil else { return }
+        enqueueSoftCover(.reminderTime)
+    }
+
+    private func considerWeeklyRecap() {
+        guard !softCoverQueuedOrPresented(.weeklyRecap) else { return }
+        guard WeeklyRecap.isDue(seenWeek: weeklyRecapSeenWeek) else { return }
+        let recap = WeeklyRecap.make(words: store.words, language: languageStore.learningLanguage)
+        guard recap.daysStudied > 0 else { return }
+        enqueueSoftCover(.weeklyRecap)
+    }
+
+    private func enableDailyReminder(hour: Int, minute: Int) {
+        let defaults = UserDefaults.standard
+        defaults.set(hour, forKey: AppStorageKeys.notifDailyReminderHour)
+        defaults.set(minute, forKey: AppStorageKeys.notifDailyReminderMinute)
+        defaults.set(true, forKey: AppStorageKeys.notifDailyReminderEnabled)
+        let words = store.words
+        NotificationManager.shared.requestAuthorization { granted in
+            guard granted else { return }
+            Task { @MainActor in
+                notificationsEnabled = true
+                let lastActiveDay = UserDefaults.standard.string(forKey: AppStorageKeys.lastActiveDay) ?? ""
+                NotificationManager.shared.rescheduleAll(
+                    prefs: NotificationPreferences.fromDefaults(),
+                    allWords: words,
+                    lastActiveDate: DateFormatting.dayFormatter.date(from: lastActiveDay)
+                )
+            }
+        }
+    }
+
     private func considerStudyExtrasPrompt() {
         guard !hasSeenStudyExtrasPrompt else { return }
         guard !softCoverQueuedOrPresented(.studyExtras) else { return }
@@ -793,11 +990,29 @@ struct HomeView: View {
         proInviteShownThisSession = true
     }
 
+    private func openPendingSharedCard() {
+        if let list = SplashGate.pendingSharedList {
+            SplashGate.pendingSharedList = nil
+            selectedTab = .home
+            sharedList = list
+            return
+        }
+        guard let payload = SplashGate.pendingSharedCard else { return }
+        SplashGate.pendingSharedCard = nil
+        selectedTab = .home
+        sharedCard = payload
+    }
+
     private var hardCoverBlocking: Bool {
         showAddWordView
             || showScanFromShare
             || showWordPacks
             || showDailyLesson
+            || showUseWords
+            || sharedCard != nil
+            || sharedList != nil
+            || showAudioLesson
+            || showLearningPath
             || showPremiumFromLimit
             || showChallenges
             || showStory
@@ -830,6 +1045,12 @@ struct HomeView: View {
             hasSeenFirstWords = true
         case .coachMarks:
             hasSeenCoachMarks = true
+        case .reminderInvite:
+            hasSeenReminderInvite = true
+        case .reminderTime:
+            ReminderTiming.markOffered()
+        case .weeklyRecap:
+            weeklyRecapSeenWeek = WeekProgress.weekKey()
         case .studyExtras:
             hasSeenStudyExtrasPrompt = true
         case .suggestedIntro:
@@ -845,7 +1066,7 @@ struct HomeView: View {
         Task { @MainActor in
             try? await Task.sleep(for: advanceAfter)
             presentPendingBadgeCelebrationIfNeeded()
-            if cover == .firstWords, !hasSeenCoachMarks {
+            if cover == .firstWords, !hasSeenCoachMarks, !store.words.isEmpty {
                 enqueueSoftCover(.coachMarks)
             }
             considerStudyExtrasPrompt()
@@ -859,9 +1080,24 @@ struct HomeView: View {
     private func softCoverContent(_ cover: HomeSoftCover) -> some View {
         switch cover {
         case .firstWords:
-            FirstWordsView {
-                finishSoftCover(.firstWords)
-            }
+            FirstWordsView(
+                onDone: { finishSoftCover(.firstWords) },
+                onScan: {
+                    hasSeenFirstWords = true
+                    if presentedSoftCover == .firstWords {
+                        presentedSoftCover = nil
+                    }
+                    coachAfterScan = true
+                    openScanPage()
+                },
+                onAddOwn: {
+                    hasSeenFirstWords = true
+                    if presentedSoftCover == .firstWords {
+                        presentedSoftCover = nil
+                    }
+                    showAddWordView = true
+                }
+            )
             .environmentObject(themeStore)
             .environmentObject(store)
             .environmentObject(languageStore)
@@ -869,6 +1105,38 @@ struct HomeView: View {
             CoachMarkView(steps: coachMarkSteps) {
                 finishSoftCover(.coachMarks)
             }
+            .environmentObject(themeStore)
+        case .reminderInvite:
+            let time = ReminderInvite.suggestedTime()
+            ReminderInvitePage(
+                timeText: ReminderInvite.timeText(hour: time.hour, minute: time.minute),
+                onRemind: {
+                    enableDailyReminder(hour: time.hour, minute: time.minute)
+                    finishSoftCover(.reminderInvite)
+                },
+                onLater: { finishSoftCover(.reminderInvite) }
+            )
+            .environmentObject(themeStore)
+        case .reminderTime:
+            let prefs = NotificationPreferences.fromDefaults()
+            let time = ReminderTiming.suggestion(prefs: prefs, notificationsOn: true)
+                ?? (prefs.dailyReminderHour, prefs.dailyReminderMinute)
+            ReminderTimePage(
+                currentText: ReminderInvite.timeText(hour: prefs.dailyReminderHour, minute: prefs.dailyReminderMinute),
+                suggestedText: ReminderInvite.timeText(hour: time.hour, minute: time.minute),
+                onMove: {
+                    enableDailyReminder(hour: time.hour, minute: time.minute)
+                    Analytics.track("reminder_time_moved")
+                    finishSoftCover(.reminderTime)
+                },
+                onKeep: { finishSoftCover(.reminderTime) }
+            )
+            .environmentObject(themeStore)
+        case .weeklyRecap:
+            WeeklyRecapPage(
+                recap: WeeklyRecap.make(words: store.words, language: languageStore.learningLanguage),
+                onClose: { finishSoftCover(.weeklyRecap) }
+            )
             .environmentObject(themeStore)
         case .studyExtras:
             StudyExtrasPromptPage {

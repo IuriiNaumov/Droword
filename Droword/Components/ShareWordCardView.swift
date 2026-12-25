@@ -1,116 +1,44 @@
 import SwiftUI
 import UIKit
+import CoreImage.CIFilterBuiltins
 
 struct ShareWordCardView: View {
     let word: StoredWord
     @ObservedObject var themeStore: ThemeStore
-    var cardWidth: CGFloat = 340
+    var cardWidth: CGFloat = 320
 
-    private var primaryTextColor: Color { themeStore.mainText }
-    private var secondaryTextColor: Color { themeStore.mainText.opacity(0.8) }
-
-    private var shareExample: String? {
+    private var example: String? {
         guard let example = word.example, !example.isEmpty else { return nil }
         return example
     }
 
     var body: some View {
-        cardContent
-            .overlay(alignment: .topTrailing) {
-                if let reaction = word.reaction, !reaction.isEmpty {
-                    Text(reaction)
-                        .font(.system(size: DesignChip.emoji))
-                        .frame(width: DesignChip.circle, height: DesignChip.circle)
-                        .background(
-                            Circle()
-                                .fill(themeStore.accentBlueSoft)
-                        )
-                        .offset(x: -4, y: -18)
-                }
-            }
-            .padding(.top, word.reaction.map { !$0.isEmpty } == true ? 14 : 0)
-            .environmentObject(themeStore)
-    }
-
-    private var cardContent: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let tag = word.tag, !tag.isEmpty {
-                TagBadge(text: tag)
-                    .padding(.bottom, 2)
-            }
-
-            leadingText(word.word, font: themeStore.medium(24), color: primaryTextColor)
-                .tracking(-0.2)
+            leadingText(word.word, font: themeStore.semibold(34), color: themeStore.mainText)
+                .tracking(themeStore.isPixel ? 0 : -0.4)
 
             if let transcription = word.transcription, !transcription.isEmpty {
-                leadingText("[\(transcription)]", font: themeStore.regular(14), color: secondaryTextColor)
+                leadingText("[\(transcription)]", font: themeStore.regular(15), color: themeStore.secondaryText)
             }
 
             if !word.type.isEmpty {
-                leadingText(word.type.capitalized, font: themeStore.regular(14), color: secondaryTextColor)
-                    .padding(.bottom, 2)
+                leadingText(word.type.capitalized, font: themeStore.regular(14), color: themeStore.secondaryText)
             }
 
             if let translation = word.translation, !translation.isEmpty {
-                leadingText(translation, font: themeStore.regular(16), color: primaryTextColor)
+                leadingText(translation, font: themeStore.medium(22), color: themeStore.mainText)
+                    .padding(.top, 2)
             }
 
-            if let shareExample {
-                Text(highlightedSentence(shareExample))
+            if let example {
+                Text(highlightedSentence(example))
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if let explanation = word.explanation, !explanation.isEmpty {
-                leadingText(explanation, font: themeStore.regular(16), color: primaryTextColor)
-            }
-
-            if let breakdown = word.breakdown, !breakdown.isEmpty {
-                leadingText(breakdown, font: themeStore.regular(16), color: primaryTextColor)
-            }
-
-            if !word.collocations.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    leadingText("Common phrases", font: themeStore.medium(13), color: themeStore.secondaryText)
-                    leadingText(word.collocations.joined(separator: "  ·  "), font: themeStore.regular(15), color: primaryTextColor)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 6)
-            }
-
-            if !word.synonyms.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    leadingText("Synonyms", font: themeStore.medium(13), color: themeStore.secondaryText)
-                    leadingText(word.synonyms.joined(separator: "  ·  "), font: themeStore.regular(15), color: primaryTextColor)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 6)
-            }
-
-            if !word.antonyms.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    leadingText("Opposites", font: themeStore.medium(13), color: themeStore.secondaryText)
-                    leadingText(word.antonyms.joined(separator: "  ·  "), font: themeStore.regular(15), color: primaryTextColor)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 6)
-            }
-
-            if let comment = word.comment, !comment.isEmpty {
-                HStack(alignment: .top, spacing: 6) {
-                    Image(systemName: "brain.head.profile")
-                        .font(.system(size: 14))
-                        .foregroundStyle(themeStore.secondaryText.opacity(0.7))
-                        .padding(.top, 2)
-                    leadingText(comment, font: themeStore.regular(16), color: themeStore.secondaryText)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 4)
+                    .padding(.top, 6)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(DesignSpacing.md)
+        .padding(20)
         .frame(width: cardWidth, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
@@ -118,6 +46,7 @@ struct ShareWordCardView: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous))
         .modifier(GlassCardModifier(isGlass: themeStore.isGlass, cornerRadius: themeStore.cardRadius))
+        .environmentObject(themeStore)
     }
 
     private func leadingText(_ text: String, font: Font, color: Color) -> some View {
@@ -134,10 +63,10 @@ struct ShareWordCardView: View {
             example: sentence,
             word: word.word,
             forms: word.forms,
-            baseColor: UIColor(primaryTextColor),
+            baseColor: UIColor(themeStore.mainText),
             highlightColor: UIColor(themeStore.accentGold),
-            baseFont: themeStore.uiFont(size: 16, weight: .regular),
-            highlightFont: themeStore.uiFont(size: 16, weight: .bold)
+            baseFont: themeStore.uiFont(size: 17, weight: .regular),
+            highlightFont: themeStore.uiFont(size: 17, weight: .bold)
         )
     }
 }
@@ -149,51 +78,91 @@ struct ShareWordPosterView: View {
     var height: CGFloat? = nil
     var useThemeGradient: Bool = false
     var showsBrand: Bool = true
+    var link: URL? = nil
+    var qrLink: URL? = nil
 
-    private var storiesCardWidth: CGFloat { 310 }
-    private var storiesSideInset: CGFloat { 16 }
+    private let inset: CGFloat = 20
+
+    private var headerColor: Color { useThemeGradient ? .white : themeStore.secondaryText }
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            Group {
-                if useThemeGradient {
-                    LinearGradient(
-                        colors: [Self.gradientTop(themeStore), Self.gradientBottom(themeStore)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                } else {
-                    themeStore.appBg
-                }
+        VStack(alignment: .leading, spacing: 14) {
+            if showsBrand {
+                header
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            VStack(alignment: .leading, spacing: 16) {
-                if showsBrand {
-                    Text("Droword")
-                        .font(themeStore.medium(useThemeGradient ? 22 : 15))
-                        .foregroundStyle(useThemeGradient ? Color.white : themeStore.secondaryText)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, useThemeGradient ? 0 : DesignSpacing.md)
-                }
+            ShareWordCardView(word: word, themeStore: themeStore, cardWidth: width - inset * 2)
 
-                ShareWordCardView(
-                    word: word,
-                    themeStore: themeStore,
-                    cardWidth: useThemeGradient ? storiesCardWidth : width
-                )
+            if showsBrand {
+                footer
+            }
 
+            if height != nil {
                 Spacer(minLength: 0)
             }
-            .padding(.top, useThemeGradient ? 56 : 20)
-            .padding(.leading, useThemeGradient ? storiesSideInset : 0)
-            .padding(.trailing, useThemeGradient ? max(0, width - storiesSideInset - storiesCardWidth) : 0)
-            .padding(.bottom, useThemeGradient ? 48 : 20)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        .padding(inset)
+        .padding(.top, useThemeGradient ? 36 : 0)
         .frame(width: width, height: height, alignment: .topLeading)
+        .background {
+            if useThemeGradient {
+                LinearGradient(
+                    colors: [Self.gradientTop(themeStore), Self.gradientBottom(themeStore)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            } else {
+                themeStore.appBg
+            }
+        }
         .environmentObject(themeStore)
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            LanguageFlagView(language: word.fromLanguage, width: 24, height: 17)
+            Text(verbatim: "\(word.fromLanguage) → \(word.toLanguage)")
+                .font(themeStore.medium(14))
+                .foregroundStyle(headerColor)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Text(verbatim: "droword")
+                .font(themeStore.display(17))
+                .foregroundStyle(useThemeGradient ? Color.white : themeStore.mainAccentColor)
+        }
+    }
+
+    private var footer: some View {
+        HStack(spacing: 14) {
+            BrandMark(size: 44)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Add this word to your dictionary")
+                    .font(themeStore.semibold(16))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(link == nil ? "Free in the App Store · Droword" : "Scan the code or tap the link")
+                    .font(themeStore.regular(13))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if let link, let qr = QRCodeImage.make((qrLink ?? link).absoluteString) {
+                Image(uiImage: qr)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 64, height: 64)
+                    .padding(5)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white))
+            }
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
+                .fill(useThemeGradient ? Color.black.opacity(0.22) : themeStore.mainAccentColor)
+        )
     }
 
     static func gradientTop(_ themeStore: ThemeStore) -> Color {
@@ -217,6 +186,35 @@ struct ShareWordPosterView: View {
     }
 }
 
+private struct BrandMark: View {
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            if let icon = UIImage(named: "AppIconClassic") {
+                Image(uiImage: icon)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Color.white
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))
+    }
+}
+
+enum QRCodeImage {
+    static func make(_ text: String) -> UIImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(text.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage,
+              let cg = CIContext().createCGImage(output, from: output.extent) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+}
+
 extension ShareWordCardView {
     static func tagColor(for tag: String) -> Color {
         switch tag {
@@ -237,7 +235,7 @@ extension ShareWordCardView {
         }
     }
 
-    static func renderImage(for word: StoredWord, themeStore: ThemeStore, cardWidth: CGFloat = 360) -> UIImage? {
+    static func renderImage(for word: StoredWord, themeStore: ThemeStore, link: URL? = nil, cardWidth: CGFloat = 360) -> UIImage? {
         let posterWidth = cardWidth
         let view = ShareWordPosterView(
             word: word,
@@ -245,7 +243,9 @@ extension ShareWordCardView {
             width: posterWidth,
             height: nil,
             useThemeGradient: false,
-            showsBrand: true
+            showsBrand: true,
+            link: link,
+            qrLink: link == nil ? nil : SharedWordLink.url(for: word, compact: true)
         )
         .environmentObject(themeStore)
 
@@ -256,7 +256,7 @@ extension ShareWordCardView {
         let fitted = controller.sizeThatFits(
             in: CGSize(width: posterWidth, height: CGFloat.greatestFiniteMagnitude)
         )
-        let size = CGSize(width: posterWidth, height: max(fitted.height, 280))
+        let size = CGSize(width: posterWidth, height: fitted.height)
         controller.view.bounds = CGRect(origin: .zero, size: size)
         controller.view.layoutIfNeeded()
 
@@ -269,49 +269,24 @@ extension ShareWordCardView {
     }
 }
 
-#Preview("Card") {
-    let theme = ThemeStore()
-    return ShareWordCardView(
-        word: StoredWord(
-            word: "hola",
-            type: "interjection",
-            translation: "hello",
-            example: "¡Hola! ¿Cómo estás?",
-            transcription: "ˈola",
-            tag: "Travel",
-            fromLanguage: "Español",
-            toLanguage: "English",
-            synonyms: ["hi", "hey"],
-            reaction: "🔥"
-        ),
-        themeStore: theme
-    )
-    .padding()
-    .background(theme.appBg)
-    .environmentObject(theme)
-}
-
 #Preview("Poster") {
     let theme = ThemeStore()
+    let word = StoredWord(
+        word: "la orilla",
+        type: "noun",
+        translation: "берег",
+        example: "Caminamos por la orilla del mar al atardecer.",
+        transcription: "la oˈɾiʎa",
+        tag: "Travel",
+        fromLanguage: "Español",
+        toLanguage: "Русский",
+        reaction: "🔥"
+    )
     return ShareWordPosterView(
-        word: StoredWord(
-            word: "hola",
-            type: "interjection",
-            translation: "hello",
-            example: "¡Hola! ¿Cómo estás?",
-            explanation: "A greeting used when meeting someone.",
-            transcription: "ˈola",
-            tag: "Travel",
-            fromLanguage: "Español",
-            toLanguage: "English",
-            synonyms: ["hi", "hey"],
-            reaction: "🔥"
-        ),
+        word: word,
         themeStore: theme,
-        width: 360,
-        height: 640,
-        useThemeGradient: false,
-        showsBrand: true
+        link: SharedWordLink.url(for: word),
+        qrLink: SharedWordLink.url(for: word, compact: true)
     )
     .environmentObject(theme)
 }

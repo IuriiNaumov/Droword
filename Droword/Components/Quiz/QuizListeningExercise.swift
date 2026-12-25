@@ -82,6 +82,9 @@ struct QuizListeningExercise: View {
 
     private func play() {
         guard canSpeakWord, !isPlaying else { return }
+        if !UserDefaults.standard.bool(forKey: AppStorageKeys.isPremium) {
+            DailyLimitsManager.recordTTS(for: item.word)
+        }
         isPlaying = true
         Task {
             try? await AudioManager.shared.playAndWait(text: item.word)
@@ -112,6 +115,8 @@ struct QuizListeningExercise: View {
 
         let textColor: Color = {
             if hasAnswered && isIrrelevant { return themeStore.mainText.opacity(0.4) }
+            if hasAnswered && isThisCorrect { return themeStore.successStrong.inkTone }
+            if hasAnswered && isSelected { return themeStore.errorStrong.inkTone }
             return themeStore.mainText
         }()
 
@@ -135,13 +140,11 @@ struct QuizListeningExercise: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 if hasAnswered && isThisCorrect {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(themeStore.successStrong)
+                    StatusMark(kind: .correct, tint: themeStore.successStrong)
                         .transition(.scale.combined(with: .opacity))
                 }
                 if hasAnswered && isSelected && !isThisCorrect {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(themeStore.errorStrong)
+                    StatusMark(kind: .wrong, tint: themeStore.errorStrong)
                         .transition(.scale.combined(with: .opacity))
                 }
             }
@@ -177,6 +180,7 @@ struct QuizListeningExercise: View {
         .opacity(isIrrelevant ? 0.4 : 1.0)
         .animation(.spring(response: 0.35, dampingFraction: 0.5), value: hasAnswered)
         .accessibilityLabel(Text(option))
+        .accessibilityValue(answerValue(hasAnswered: hasAnswered, isThisCorrect: isThisCorrect, isSelected: isSelected))
     }
 }
 

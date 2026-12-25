@@ -74,13 +74,16 @@ struct WordCardView: View {
     @State private var isHoldingAudio = false
     @State private var holdStartedAt: Date?
     @State private var ignoreCardTapUntil: Date?
-    @State private var showPremiumWall = false
     @State private var showReactionPicker = false
     @State private var showEmojiKeyboard = false
     @AppStorage(AppStorageKeys.isPremium) private var isPremium: Bool = false
+    @AppStorage(DailyLimitsManager.ttsKey) private var ttsUsedToday: Int = 0
+    @State private var limitKind: DailyLimitKind?
+    @State private var voiceLimitPending = false
     @State private var showShareSheet = false
     @State private var shareImage: UIImage?
     @State private var showEditWord = false
+    @State private var conjugationWordID: ConjugationTarget?
     @ObservedObject private var network = NetworkMonitor.shared
 
     private var pickerReactions: [String] {
@@ -180,10 +183,20 @@ struct WordCardView: View {
             guard let id = storedWord?.id else { return }
             store.scheduleFormLookup(id: id)
         }
-        .fullScreenCover(isPresented: $showPremiumWall) {
-            PremiumView(asWall: true)
-                .environmentObject(themeStore)
-                .tint(themeStore.mainAccentColor)
+        .dailyLimitCover($limitKind)
+        .onChange(of: voiceLimitPending) { _, pending in
+            guard pending else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(0.6))
+                var waited = 0
+                while isPlaying, waited < 40 {
+                    try? await Task.sleep(for: .seconds(0.25))
+                    waited += 1
+                }
+                guard voiceLimitPending else { return }
+                voiceLimitPending = false
+                limitKind = .voice
+            }
         }
         .fullScreenCover(isPresented: $showReactionPicker) {
             WordCardFocusOverlay(
@@ -265,6 +278,17 @@ struct WordCardView: View {
                 .opacity(0)
             }
         }
+        .sheet(item: $conjugationWordID) { target in
+            ConjugationSheet(wordID: target.id) {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(0.4))
+                    limitKind = .aiCards
+                }
+            }
+            .environmentObject(store)
+            .environmentObject(themeStore)
+            .tint(themeStore.mainAccentColor)
+        }
         .sheet(isPresented: $showEditWord) {
             if let storedWord {
                 EditWordView(word: storedWord)
@@ -309,6 +333,14 @@ struct WordCardView: View {
         NotificationCenter.default.post(name: .copiedToClipboard, object: nil)
     }
 
+    private var conjugationAction: (() -> Void)? {
+        guard let id = storedWord?.id, onAdd == nil, VerbDetector.isVerb(type: type) else { return nil }
+        return {
+            ignoreCardTapUntil = Date().addingTimeInterval(0.45)
+            conjugationWordID = ConjugationTarget(id: id)
+        }
+    }
+
     private var cardContent: some View {
         WordCardFace(
             word: word,
@@ -323,6 +355,7 @@ struct WordCardView: View {
             collocations: collocations,
             synonyms: synonyms,
             antonyms: antonyms,
+            context: liveContext,
             isExpanded: isExpanded,
             isAdding: isAdding,
             onAdd: onAdd.map { add in
@@ -340,14 +373,22 @@ struct WordCardView: View {
                         skip()
                     }
                 }
-            }
+            },
+            onConjugation: conjugationAction
         ) {
             wavesControl
+                .accessibilityElement()
+                .accessibilityLabel(Text("Play pronunciation"))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction {
+                    guard canSpeakWord else { return }
+                    playAudio()
+                }
         }
     }
 
     private var wavesControl: some View {
-        SoundWavesView(isPlaying: isPlaying)
+        SoundWavesView(isPlaying: isPlaying, locked: voiceLocked)
             .frame(width: 28, height: 28)
             .contentShape(Rectangle())
             .opacity(canSpeakWord ? 1 : 0.35)
@@ -355,7 +396,7 @@ struct WordCardView: View {
             .highPriorityGesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { _ in
-                        guard canSpeakWord else { return }
+                        guard canSpeakWord, !voiceLocked else { return }
                         guard !isHoldingAudio else { return }
                         ignoreCardTapUntil = Date().addingTimeInterval(0.45)
                         holdStartedAt = Date()
@@ -363,12 +404,18 @@ struct WordCardView: View {
                         TTSPlayer.beginHold(
                             word: word,
                             isPremium: isPremium,
-                            onNeedsPremium: { showPremiumWall = true },
+                            onNeedsPremium: { limitKind = .voice },
+                            onUsedLastFree: { voiceLimitPending = true },
                             onPlayingChanged: { isPlaying = $0 }
                         )
                     }
                     .onEnded { _ in
                         ignoreCardTapUntil = Date().addingTimeInterval(0.45)
+                        if voiceLocked, !isHoldingAudio {
+                            Haptics.softTap()
+                            limitKind = .voice
+                            return
+                        }
                         guard isHoldingAudio else { return }
                         let elapsed = Date().timeIntervalSince(holdStartedAt ?? Date())
                         isHoldingAudio = false
@@ -381,10 +428,17 @@ struct WordCardView: View {
             )
             .accessibilityLabel(Text("Pronunciation"))
             .accessibilityHint(
-                Text(canSpeakWord
-                     ? "Tap to play, or hold to hear while pressed"
-                     : "Needs an internet connection")
+                Text(!canSpeakWord
+                     ? "Needs an internet connection"
+                     : voiceLocked
+                        ? "Free voice is used up for today"
+                        : "Tap to play, or hold to hear while pressed")
             )
+    }
+
+    private var voiceLocked: Bool {
+        _ = ttsUsedToday
+        return DailyLimitsManager.isTTSLocked(for: word, isPremium: isPremium)
     }
 
     private var canSpeakWord: Bool {
@@ -396,7 +450,8 @@ struct WordCardView: View {
         TTSPlayer.play(
             word: word,
             isPremium: isPremium,
-            onNeedsPremium: { showPremiumWall = true },
+            onNeedsPremium: { limitKind = .voice },
+            onUsedLastFree: { voiceLimitPending = true },
             onPlayingChanged: { isPlaying = $0 }
         )
     }
@@ -405,10 +460,15 @@ struct WordCardView: View {
         guard let stored = storedWord else { return }
         Haptics.softTap()
 
-        guard let image = ShareWordCardView.renderImage(for: stored, themeStore: themeStore) else { return }
+        let link = SharedWordLink.url(for: stored)
+        guard let image = ShareWordCardView.renderImage(for: stored, themeStore: themeStore, link: link) else { return }
 
         let text = "\(stored.word) — \(stored.translation ?? "")"
-        let items: [Any] = [image, text]
+        var items: [Any] = [image, text]
+        Analytics.track("word_shared")
+        if let link {
+            items.append(link)
+        }
 
         let ac = UIActivityViewController(activityItems: items, applicationActivities: nil)
         if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
@@ -420,6 +480,13 @@ struct WordCardView: View {
             }
             root.present(ac, animated: true)
         }
+    }
+
+    private var liveContext: String? {
+        if let id = storedWord?.id, let live = store.words.first(where: { $0.id == id }) {
+            return live.context
+        }
+        return storedWord?.context
     }
 
     private var resolvedForms: [String] {
@@ -489,7 +556,7 @@ private struct WordCardFocusOverlay: View {
                     .opacity(appeared ? 1 : 0)
 
                 actionMenu
-                    .frame(maxWidth: 200, alignment: .leading)
+                    .frame(maxWidth: 260, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .scaleEffect(appeared ? 1 : 0.94)
                     .opacity(appeared ? 1 : 0)
@@ -512,7 +579,7 @@ private struct WordCardFocusOverlay: View {
             }
 
             Text(word)
-                .font(themeStore.medium(24))
+                .font(themeStore.semibold(24))
                 .tracking(themeStore.isPixel ? 0 : -0.2)
                 .foregroundStyle(themeStore.mainText)
                 .lineLimit(2)
@@ -520,12 +587,12 @@ private struct WordCardFocusOverlay: View {
             if let type, !type.isEmpty {
                 Text(type.capitalized)
                     .font(themeStore.regular(14))
-                    .foregroundStyle(themeStore.mainText.opacity(0.75))
+                    .foregroundStyle(themeStore.secondaryText)
             }
 
             if let translation, !translation.isEmpty {
                 Text(translation)
-                    .font(themeStore.regular(16))
+                    .font(themeStore.medium(18))
                     .foregroundStyle(themeStore.mainText)
                     .lineLimit(2)
             }
@@ -569,13 +636,13 @@ private struct WordCardFocusOverlay: View {
                 menuRow(title: "Delete", systemImage: "trash", destructive: true, action: onDelete)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: DesignRadius.small, style: .continuous))
-        .drowordGlassEffect(in: .roundedRect(DesignRadius.small), interactive: true)
-        .shadow(color: Color.black.opacity(0.14), radius: 20, y: 10)
+        .modifier(FocusPanel(shape: .roundedRect(themeStore.cardRadius)))
     }
 
     private var menuDivider: some View {
-        Divider()
+        Rectangle()
+            .fill(themeStore.dividerColor.opacity(0.5))
+            .frame(height: 1)
             .padding(.leading, 18)
     }
 
@@ -589,14 +656,15 @@ private struct WordCardFocusOverlay: View {
             HStack(spacing: 14) {
                 Text(title)
                     .font(themeStore.regular(17))
-                    .foregroundStyle(destructive ? Color.accentRed : themeStore.mainText)
+                    .foregroundStyle(destructive ? themeStore.accentRed : themeStore.mainText)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Spacer(minLength: 0)
 
                 Image(systemName: systemImage)
                     .font(.system(size: 17, weight: .regular))
                     .symbolRenderingMode(.monochrome)
-                    .foregroundStyle(destructive ? Color.accentRed : themeStore.mainText)
+                    .foregroundStyle(destructive ? themeStore.accentRed : themeStore.mainText)
                     .frame(width: 24, alignment: .trailing)
             }
             .padding(.horizontal, 18)
@@ -604,6 +672,25 @@ private struct WordCardFocusOverlay: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableButtonStyle(scale: 0.98))
+    }
+}
+
+private struct FocusPanel: ViewModifier {
+    let shape: GlassShapeStyle
+
+    private var clip: AnyShape {
+        switch shape {
+        case .roundedRect(let radius): return AnyShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        case .capsule: return AnyShape(Capsule())
+        case .circle: return AnyShape(Circle())
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .clipShape(clip)
+            .drowordGlassEffect(in: shape, interactive: true)
+            .shadow(color: Color.black.opacity(0.14), radius: 20, y: 10)
     }
 }
 
@@ -635,7 +722,11 @@ private struct ReactionPickerBar: View {
                         .padding(4)
                         .background(
                             Circle()
-                                .fill(current == emoji ? themeStore.accentBlueSoft : Color.clear)
+                                .fill(current == emoji ? themeStore.mainAccentColor.opacity(0.16) : Color.clear)
+                        )
+                        .overlay(
+                            Circle()
+                                .strokeBorder(current == emoji ? themeStore.mainAccentColor : Color.clear, lineWidth: 2)
                         )
                 }
                 .buttonStyle(ReactionButtonStyle())
@@ -663,8 +754,7 @@ private struct ReactionPickerBar: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .clipShape(Capsule())
-        .drowordGlassEffect(in: .capsule, interactive: true)
+        .modifier(FocusPanel(shape: .capsule))
         .onAppear { appeared = true }
     }
 
@@ -721,4 +811,34 @@ private struct ReactionPickerBar: View {
     .padding()
     .environmentObject(ThemeStore())
     .environmentObject(WordsStore())
+}
+
+#Preview("Focus") {
+    WordCardFocusOverlay(
+        word: "Sabroso",
+        translation: "Вкусный",
+        type: "adjective",
+        tag: "Food",
+        reactions: WordCardView.availableReactions,
+        currentReaction: "🔥",
+        canEdit: true,
+        canShare: true,
+        canDelete: true,
+        allowsReactions: true,
+        onReaction: { _ in },
+        onCustomReaction: {},
+        onCopy: {},
+        onCopyTranslation: {},
+        onCopyAll: {},
+        onShare: {},
+        onEdit: {},
+        onDelete: {},
+        onDismiss: {}
+    )
+    .background(Color(.systemGroupedBackground))
+    .environmentObject(ThemeStore())
+}
+
+private struct ConjugationTarget: Identifiable {
+    let id: UUID
 }

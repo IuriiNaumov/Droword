@@ -30,6 +30,8 @@ struct StoredWord: Identifiable, Codable, Equatable {
     var forms: [String] = []
     var formsResolved: Bool = false
     var reaction: String? = nil
+    var context: String? = nil
+    var conjugations: [ConjugationTense]? = nil
 
     var introduced: Bool = false
 
@@ -61,7 +63,8 @@ struct StoredWord: Identifiable, Codable, Equatable {
         forms: [String] = [],
         formsResolved: Bool = false,
         reaction: String? = nil,
-        introduced: Bool = false
+        introduced: Bool = false,
+        context: String? = nil
     ) {
         self.id = id
         self.word = word
@@ -91,6 +94,7 @@ struct StoredWord: Identifiable, Codable, Equatable {
         self.formsResolved = formsResolved
         self.reaction = reaction
         self.introduced = introduced
+        self.context = context
     }
 
     init(from decoder: Decoder) throws {
@@ -130,6 +134,8 @@ struct StoredWord: Identifiable, Codable, Equatable {
         forms = try container.decodeIfPresent([String].self, forKey: .forms) ?? []
         formsResolved = try container.decodeIfPresent(Bool.self, forKey: .formsResolved) ?? false
         reaction = try container.decodeIfPresent(String.self, forKey: .reaction)
+        context = try container.decodeIfPresent(String.self, forKey: .context)
+        conjugations = try container.decodeIfPresent([ConjugationTense].self, forKey: .conjugations)
 
         introduced = try container.decodeIfPresent(Bool.self, forKey: .introduced) ?? (repetitions > 0 || intervalDays > 0)
     }
@@ -190,6 +196,7 @@ final class WordsStore: ObservableObject {
         }
         words.append(w)
         totalWordsAdded += 1
+        Analytics.track("word_added", ["total": Analytics.bucket(words.count)])
         UserDefaults.standard.set(true, forKey: AppStorageKeys.hasEverAddedWord)
         TTSPlayer.prefetch(w.word)
     }
@@ -400,20 +407,28 @@ final class WordsStore: ObservableObject {
     }
 
     private struct WidgetSnapshotWord: Codable {
+        let id: UUID
         let word: String
+        let transcription: String?
         let translation: String?
         let dueDate: Date?
         let dateAdded: Date
+        let introduced: Bool
+        let fromLanguage: String?
     }
 
     private static func makeWidgetSnapshot(from words: [StoredWord]) -> [WidgetSnapshotWord] {
 
         words.map {
             WidgetSnapshotWord(
+                id: $0.id,
                 word: $0.word,
+                transcription: $0.transcription,
                 translation: $0.translation,
                 dueDate: $0.dueDate,
-                dateAdded: $0.dateAdded
+                dateAdded: $0.dateAdded,
+                introduced: $0.introduced,
+                fromLanguage: $0.fromLanguage
             )
         }
     }

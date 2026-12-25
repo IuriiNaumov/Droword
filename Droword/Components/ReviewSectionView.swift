@@ -613,7 +613,7 @@ struct ReviewSectionView: View {
            let attrStart = AttributedString.Index(range.lowerBound, within: attr),
            let attrEnd = AttributedString.Index(range.upperBound, within: attr) {
             attr[attrStart..<attrEnd].foregroundColor = Color(red: 1.0, green: 0.549, blue: 0.259)
-            attr[attrStart..<attrEnd].font = UIFont(name: "Poppins-Bold", size: 15)
+            attr[attrStart..<attrEnd].font = UIFont(name: "Onest-Bold", size: 15)
                 ?? .systemFont(ofSize: 15, weight: .bold)
         }
         return attr

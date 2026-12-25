@@ -77,9 +77,13 @@ struct PracticeFinishBurstView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var themeStore: ThemeStore
     @State private var revealed = 0
-    @State private var litSparkles = 0
-    @State private var sparkleFade = false
+    @State private var raysOn = false
+    @State private var slam = false
+    @State private var burst = false
+    @State private var ringWave = 0
+    @State private var exiting = false
     @State private var didFinish = false
+    @State private var start = Date()
 
     private var characters: [Character] { Array(message) }
 
@@ -98,41 +102,88 @@ struct PracticeFinishBurstView: View {
         ZStack {
             accent.ignoresSafeArea()
 
+            rays
+            rings
+            finishSparkles
+            letters
+                .scaleEffect(exiting ? 1.5 : (slam ? 1 : 1.08))
+                .opacity(exiting ? 0 : 1)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { finish() }
+        .onAppear(perform: play)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(message))
+    }
+
+    private var rays: some View {
+        TimelineView(.animation(paused: reduceMotion || !raysOn)) { timeline in
+            let turn = reduceMotion ? 0 : timeline.date.timeIntervalSince(start) * 18
             ZStack {
-                finishSparkles
-                    .opacity(sparkleFade ? 0 : 1)
-                    .animation(.easeOut(duration: 0.5), value: sparkleFade)
-                letters
+                ForEach(0..<16, id: \.self) { index in
+                    FinishRay()
+                        .fill(Color.white.opacity(index.isMultiple(of: 2) ? 0.14 : 0.06))
+                        .rotationEffect(.degrees(Double(index) * 22.5))
+                }
+            }
+            .frame(width: 900, height: 900)
+            .rotationEffect(.degrees(turn))
+            .mask(RadialGradient(colors: [.black, .black.opacity(0.5), .clear], center: .center, startRadius: 40, endRadius: 420))
+        }
+        .scaleEffect(raysOn ? 1 : 0.2)
+        .opacity(raysOn ? 1 : 0)
+        .allowsHitTesting(false)
+    }
+
+    private var rings: some View {
+        ZStack {
+            ForEach(0..<3, id: \.self) { index in
+                Circle()
+                    .stroke(Color.white.opacity(0.55), lineWidth: index == 0 ? 6 : 3)
+                    .frame(width: 120, height: 120)
+                    .scaleEffect(ringWave > index ? 5.5 : 0.3)
+                    .opacity(ringWave > index ? 0 : (ringWave == index ? 0.9 : 0))
+                    .animation(.easeOut(duration: 0.9).delay(Double(index) * 0.12), value: ringWave)
             }
         }
-        .onAppear(perform: play)
+        .allowsHitTesting(false)
     }
 
     private var letters: some View {
         HStack(spacing: 0) {
             ForEach(Array(characters.enumerated()), id: \.offset) { index, character in
+                let shown = index < revealed
                 Text(character == " " ? "\u{00A0}" : String(character))
-                    .font(themeStore.display(44))
+                    .font(themeStore.display(56))
                     .foregroundStyle(.white)
-                    .scaleEffect(index < revealed ? 1 : 0.35)
-                    .offset(y: index < revealed ? 0 : 20)
-                    .opacity(index < revealed ? 1 : 0)
+                    .scaleEffect(shown ? 1 : 2.4)
+                    .rotationEffect(.degrees(shown ? 0 : (index.isMultiple(of: 2) ? -18 : 14)))
+                    .offset(y: shown ? 0 : -60)
+                    .opacity(shown ? 1 : 0)
             }
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        .shadow(color: .black.opacity(0.12), radius: 0, y: 4)
         .environment(\.layoutDirection, readsRightToLeft ? .rightToLeft : .leftToRight)
-        .animation(.bouncy(duration: 0.52, extraBounce: 0.16), value: revealed)
-        .padding(.horizontal, 28)
+        .animation(.spring(response: 0.34, dampingFraction: 0.55), value: revealed)
+        .padding(.horizontal, 24)
     }
 
     private var finishSparkles: some View {
         ZStack {
             ForEach(FinishSparkle.samples) { sparkle in
                 StickerStar(tone: sparkle.tone, size: sparkle.size)
-                    .rotationEffect(.degrees(sparkle.turn))
-                    .scaleEffect(sparkle.id < litSparkles ? 1 : 0.15)
-                    .opacity(sparkle.id < litSparkles ? 1 : 0)
-                    .offset(x: sparkle.x, y: sparkle.y)
-                    .animation(.spring(response: 0.42, dampingFraction: 0.58), value: litSparkles)
+                    .rotationEffect(.degrees(burst ? sparkle.turn : 0))
+                    .scaleEffect(burst ? 1 : 0.1)
+                    .modifier(FinishSparkleDrift(active: burst && !reduceMotion, seed: sparkle.id))
+                    .offset(
+                        x: burst ? cos(sparkle.angle) * sparkle.distance : 0,
+                        y: burst ? sin(sparkle.angle) * sparkle.distance : 0
+                    )
+                    .opacity(burst && !exiting ? 1 : 0)
+                    .animation(.spring(response: 0.6, dampingFraction: 0.62).delay(sparkle.delay), value: burst)
+                    .animation(.easeOut(duration: 0.3), value: exiting)
             }
         }
         .allowsHitTesting(false)
@@ -140,43 +191,45 @@ struct PracticeFinishBurstView: View {
 
     private func play() {
         let count = characters.count
+        start = Date()
         Task { @MainActor in
             if reduceMotion {
                 revealed = count
-                litSparkles = FinishSparkle.samples.count
-                try? await Task.sleep(for: .milliseconds(420))
+                raysOn = true
+                slam = true
+                burst = true
+                Haptics.success()
+                try? await Task.sleep(for: .milliseconds(900))
                 finish()
                 return
             }
 
-            let step = max(72, min(110, 980 / max(count, 1)))
-            async let letters: Void = revealLetters(count: count, step: step)
-            async let stars: Void = revealSparkles(letterStep: step, letterCount: count)
-            _ = await (letters, stars)
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) { raysOn = true }
+            try? await Task.sleep(for: .milliseconds(120))
 
-            try? await Task.sleep(for: .milliseconds(360))
-            sparkleFade = true
-            try? await Task.sleep(for: .milliseconds(560))
+            let step = max(55, min(95, 700 / max(count, 1)))
+            for index in 0..<count {
+                guard !didFinish else { return }
+                revealed = index + 1
+                if characters[index] != " " { Haptics.sparkleTick() }
+                try? await Task.sleep(for: .milliseconds(step))
+            }
+
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !didFinish else { return }
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.42)) { slam = true }
+            Haptics.victorySlam()
+            ringWave = 1
+            burst = true
+            try? await Task.sleep(for: .milliseconds(120))
+            ringWave = 3
+
+            try? await Task.sleep(for: .milliseconds(1250))
+            guard !didFinish else { return }
+            Haptics.splashExit()
+            withAnimation(.easeIn(duration: 0.32)) { exiting = true }
+            try? await Task.sleep(for: .milliseconds(260))
             finish()
-        }
-    }
-
-    private func revealLetters(count: Int, step: Int) async {
-        for index in 0..<count {
-            revealed = index + 1
-            try? await Task.sleep(for: .milliseconds(step))
-        }
-    }
-
-    private func revealSparkles(letterStep: Int, letterCount: Int) async {
-        let total = FinishSparkle.samples.count
-        let span = max(letterStep * max(letterCount, 1), 720)
-        let step = max(120, span / max(total, 1))
-        try? await Task.sleep(for: .milliseconds(90))
-        for index in 0..<total {
-            litSparkles = index + 1
-            Haptics.sparkleTick()
-            try? await Task.sleep(for: .milliseconds(step))
         }
     }
 
@@ -187,22 +240,64 @@ struct PracticeFinishBurstView: View {
     }
 }
 
+private struct FinishRay: Shape {
+    func path(in rect: CGRect) -> Path {
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        let radius = max(rect.width, rect.height) / 2
+        var path = Path()
+        path.move(to: center)
+        path.addArc(center: center, radius: radius, startAngle: .degrees(-5), endAngle: .degrees(5), clockwise: false)
+        path.closeSubpath()
+        return path
+    }
+}
+
+private struct FinishSparkleDrift: ViewModifier {
+    let active: Bool
+    let seed: Int
+    @State private var up = false
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: up ? -8 : 0)
+            .onChange(of: active, initial: true) { _, isActive in
+                guard isActive else { return }
+                let duration = 1.1 + Double(seed % 4) * 0.15
+                withAnimation(.easeInOut(duration: duration).repeatForever(autoreverses: true).delay(0.5)) {
+                    up = true
+                }
+            }
+    }
+}
+
 private struct FinishSparkle: Identifiable {
     let id: Int
     let tone: StickerTone
-    let x: CGFloat
-    let y: CGFloat
+    let angle: Double
+    let distance: CGFloat
     let size: CGFloat
     let delay: Double
     let turn: Double
 
-    static let samples: [FinishSparkle] = [
-        FinishSparkle(id: 0, tone: .gold, x: -132, y: -46, size: 22, delay: 0.0, turn: -12),
-        FinishSparkle(id: 1, tone: .pink, x: -156, y: 22, size: 12, delay: 0.08, turn: 10),
-        FinishSparkle(id: 2, tone: .blue, x: 8, y: -56, size: 17, delay: 0.14, turn: 6),
-        FinishSparkle(id: 3, tone: .gold, x: 138, y: -40, size: 24, delay: 0.04, turn: 12),
-        FinishSparkle(id: 4, tone: .green, x: 158, y: 18, size: 12, delay: 0.16, turn: -8),
-        FinishSparkle(id: 5, tone: .pink, x: -36, y: 52, size: 14, delay: 0.22, turn: 14),
-        FinishSparkle(id: 6, tone: .blue, x: 96, y: 50, size: 18, delay: 0.1, turn: -10)
-    ]
+    static let samples: [FinishSparkle] = {
+        let tones: [StickerTone] = [.gold, .pink, .green, .gold, .pink, .green, .gold, .pink, .gold, .green, .gold, .pink]
+        return tones.enumerated().map { index, tone in
+            let angle = Double(index) / Double(tones.count) * 2 * .pi + (index.isMultiple(of: 2) ? 0.15 : -0.1)
+            let far = index.isMultiple(of: 3)
+            return FinishSparkle(
+                id: index,
+                tone: tone,
+                angle: angle,
+                distance: far ? 185 : (index.isMultiple(of: 2) ? 150 : 125),
+                size: far ? 54 : (index.isMultiple(of: 2) ? 36 : 26),
+                delay: Double(index % 4) * 0.03,
+                turn: index.isMultiple(of: 2) ? 24 : -20
+            )
+        }
+    }()
+}
+
+#Preview("Finish burst") {
+    PracticeFinishBurstView(accent: Color("AccentBlue"), message: "Well done") {}
+        .environmentObject(ThemeStore())
 }

@@ -21,6 +21,7 @@ enum TTSPlayer {
         isPremium: Bool,
         onNeedsPremium: @escaping () -> Void,
         onNeedsNetwork: (() -> Void)? = nil,
+        onUsedLastFree: (() -> Void)? = nil,
         onPlayingChanged: @escaping (Bool) -> Void
     ) {
         guard canPlay(word: word, online: NetworkMonitor.shared.isConnected) else {
@@ -31,7 +32,7 @@ enum TTSPlayer {
             onNeedsPremium()
             return
         }
-        if !isPremium { DailyLimitsManager.recordTTS(for: word) }
+        let usedLastFree = recordUse(word: word, isPremium: isPremium)
 
         activeTask?.cancel()
         holdGeneration += 1
@@ -42,6 +43,7 @@ enum TTSPlayer {
             await MainActor.run { onPlayingChanged(true) }
             defer {
                 Task { @MainActor in
+                    if usedLastFree { onUsedLastFree?() }
                     guard generation == holdGeneration else { return }
                     onPlayingChanged(false)
                 }
@@ -67,6 +69,7 @@ enum TTSPlayer {
         isPremium: Bool,
         onNeedsPremium: @escaping () -> Void,
         onNeedsNetwork: (() -> Void)? = nil,
+        onUsedLastFree: (() -> Void)? = nil,
         onPlayingChanged: @escaping (Bool) -> Void
     ) {
         guard canPlay(word: word, online: NetworkMonitor.shared.isConnected) else {
@@ -77,7 +80,7 @@ enum TTSPlayer {
             onNeedsPremium()
             return
         }
-        if !isPremium { DailyLimitsManager.recordTTS(for: word) }
+        let usedLastFree = recordUse(word: word, isPremium: isPremium)
 
         activeTask?.cancel()
         holdGeneration += 1
@@ -88,6 +91,7 @@ enum TTSPlayer {
             await MainActor.run { onPlayingChanged(true) }
             defer {
                 Task { @MainActor in
+                    if usedLastFree { onUsedLastFree?() }
                     guard generation == holdGeneration else { return }
                     onPlayingChanged(false)
                 }
@@ -106,6 +110,13 @@ enum TTSPlayer {
                 #endif
             }
         }
+    }
+
+    private static func recordUse(word: String, isPremium: Bool) -> Bool {
+        guard !isPremium else { return false }
+        let before = DailyLimitsManager.ttsRemaining
+        DailyLimitsManager.recordTTS(for: word)
+        return before > 0 && DailyLimitsManager.ttsRemaining == 0
     }
 
     static func endHold(onPlayingChanged: @escaping (Bool) -> Void) {

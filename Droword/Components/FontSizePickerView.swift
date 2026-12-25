@@ -134,11 +134,11 @@ struct FontSizePickerView: View {
                 .foregroundStyle(themeStore.mainText.opacity(0.8))
                 .padding(.bottom, 2)
 
-            Text("Счастливая случайность")
+            Text("Happy accident", comment: "Meaning of the English word Serendipity on the font size sample card")
                 .font(themeStore.regular(16))
                 .foregroundStyle(themeStore.mainText)
 
-            Text("Finding that book was pure serendipity.")
+            Text(verbatim: "Finding that book was pure serendipity.")
                 .font(themeStore.regular(16))
                 .foregroundStyle(themeStore.mainText)
                 .italic()

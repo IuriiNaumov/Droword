@@ -1,0 +1,296 @@
+import { clipText } from "./guard";
+
+type LearnEnv = { ANTHROPIC_API_KEY: string };
+
+const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
+
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function fail(message: string, status = 502): Response {
+  return json({ error: message }, status);
+}
+
+function str(value: unknown, max: number): string {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  return trimmed.length > max ? trimmed.slice(0, max).trim() : trimmed;
+}
+
+function words(value: unknown, maxItems: number): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0 && item.length <= 60)
+    .slice(0, maxItems);
+}
+
+function lines(value: unknown, maxItems: number, maxLength: number): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => str(item, maxLength))
+    .filter((item) => item.length > 0)
+    .slice(0, maxItems);
+}
+
+function unique(values: string[]): string[] {
+  const seen = new Set<string>();
+  return values.filter((value) => {
+    const key = value.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function level(value: unknown): string {
+  const code = typeof value === "string" ? value.trim().toUpperCase() : "";
+  return LEVELS.includes(code) ? code : "A1";
+}
+
+async function askClaude(env: LearnEnv, prompt: string, maxTokens: number): Promise<any | null> {
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": env.ANTHROPIC_API_KEY,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: "claude-haiku-4-5",
+      max_tokens: maxTokens,
+      system: "You are a warm, precise language tutor. You always return strictly valid JSON without explanations.",
+      messages: [{ role: "user", content: prompt }],
+    }),
+  });
+  if (!response.ok) {
+    await response.text();
+    return null;
+  }
+  const body = await response.json<{ content?: { type: string; text?: string }[]; error?: unknown }>();
+  if (body.error) return null;
+  const text = body.content?.find((c) => c.type === "text")?.text;
+  const match = text?.match(/\{[\s\S]*\}/);
+  if (!match) return null;
+  try {
+    return JSON.parse(match[0]);
+  } catch {
+    return null;
+  }
+}
+
+type Base = { learningLanguage: string; nativeLanguage: string; level: string };
+
+async function readBase(request: Request): Promise<{ base: Base; raw: any } | Response> {
+  const raw = await request.json<any>();
+  const learningLanguage = clipText(raw?.learningLanguage, 48);
+  const nativeLanguage = clipText(raw?.nativeLanguage, 48);
+  if (!learningLanguage || !nativeLanguage) {
+    return fail("Missing required fields: learningLanguage, nativeLanguage", 400);
+  }
+  return { base: { learningLanguage, nativeLanguage, level: level(raw?.level) }, raw };
+}
+
+const KINDS = ["grammar", "phrases", "listening", "speaking"];
+
+export async function handlePath(request: Request, env: LearnEnv): Promise<Response> {
+  const read = await readBase(request);
+  if (read instanceof Response) return read;
+  const { base, raw } = read;
+  const known = words(raw?.knownWords, 40);
+  const done = words(raw?.doneTitles, 30);
+
+  const prompt = `Plan the next small steps for a learner of ${base.learningLanguage} at CEFR ${base.level}. Their native language is ${base.nativeLanguage}.
+${known.length ? `Words they already saved: ${known.join(", ")}.` : "They are just starting."}
+${done.length ? `Steps they already finished (do not repeat them): ${done.join("; ")}.` : ""}
+
+Make exactly 12 steps in the order a good ${base.level} course teaches them for ${base.learningLanguage}. Each step takes 2 minutes and teaches ONE thing.
+- Mix kinds: about 6 "grammar" (one rule or form), 3 "phrases" (useful chunks for a real situation), 2 "listening" (a short everyday dialog), 1 "speaking" (say something about yourself).
+- Start from what a ${base.level} learner needs first. A1 starts with greetings, saying who you are, the most basic verbs and articles of ${base.learningLanguage}.
+- Respect ${base.learningLanguage} specifics (for example articles and gender for French, particles for Japanese, cases for Russian or German, tones for Chinese).
+- "title": short, in ${base.nativeLanguage}, max 5 words, may include a ${base.learningLanguage} example in it (e.g. "Артикли le, la, les").
+- "goal": one line in ${base.nativeLanguage}, max 12 words: what the learner can do after the step.
+- "id": short lowercase slug in English, unique.
+
+Return ONLY valid JSON:
+{ "steps": [ { "id": "...", "kind": "grammar", "title": "...", "goal": "..." } ] }`;
+
+  const parsed = await askClaude(env, prompt, 1400);
+  if (!parsed) return fail("Upstream error");
+  const steps = Array.isArray(parsed.steps)
+    ? parsed.steps
+        .map((step: any) => ({
+          id: str(step?.id, 40).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^fix-+/, "step-"),
+          kind: KINDS.includes(step?.kind) ? step.kind : "grammar",
+          title: str(step?.title, 60),
+          goal: str(step?.goal, 120),
+        }))
+        .filter((step: { id: string; title: string }) => step.id && step.title)
+        .slice(0, 14)
+    : [];
+  if (steps.length < 4) return fail("Upstream error");
+  return json({ level: base.level, steps });
+}
+
+export async function handleStep(request: Request, env: LearnEnv): Promise<Response> {
+  const read = await readBase(request);
+  if (read instanceof Response) return read;
+  const { base, raw } = read;
+  const title = str(raw?.title, 80);
+  const goal = str(raw?.goal, 160);
+  const kind = KINDS.includes(raw?.kind) ? raw.kind : "grammar";
+  const known = words(raw?.knownWords, 30);
+  const mistakes = lines(raw?.mistakes, 6, 180);
+  if (!title) return fail("Missing required field: title", 400);
+
+  const listening = kind === "listening";
+  const prompt = `Write one 2-minute micro lesson for a learner of ${base.learningLanguage} (CEFR ${base.level}, native ${base.nativeLanguage}).
+Topic: "${title}"${goal ? ` — goal: ${goal}` : ""}.
+${known.length ? `Use these words they know wherever natural: ${known.join(", ")}.` : ""}
+${mistakes.length ? `They recently made these mistakes, so aim the lesson at them:\n- ${mistakes.join("\n- ")}` : ""}
+
+Rules:
+- "explanation": 2 to 4 short sentences in ${base.nativeLanguage}. Plain words, one idea, like a friendly tutor. No long grammar terms.
+- "examples": 3 short sentences in ${base.learningLanguage} at ${base.level} with a ${base.nativeLanguage} "translation".
+- "exercises": exactly 4. Types:
+  - "choice": "prompt" is a ${base.learningLanguage} sentence with "___" for the gap (or a question in ${base.nativeLanguage}), 3 "options", "answer" is one of them.
+  - "order": "prompt" is the ${base.nativeLanguage} meaning, "answer" is the ${base.learningLanguage} sentence (3 to 7 words), "options" is [].
+  - "type": "prompt" asks to write one word or short form, in ${base.nativeLanguage}, may quote a ${base.learningLanguage} sentence with "___"; "answer" is the exact form; "options" is [].
+  Use at least one of each type. "why": one short line in ${base.nativeLanguage} shown after answering.
+- ${listening ? `"dialog": a natural everyday dialog of 4 to 6 lines between A and B in ${base.learningLanguage} at ${base.level}, each with a ${base.nativeLanguage} "translation". The exercises must be about what was said in the dialog.` : `"dialog": [].`}
+- "words": up to 4 new useful ${base.learningLanguage} words or chunks from this lesson that a ${base.level} learner should save, with a ${base.nativeLanguage} "translation". Skip words from the known list.
+- "question": one open question in ${base.learningLanguage} the learner can answer in one sentence using the topic, plus "questionHint" in ${base.nativeLanguage}.
+- Correct spelling, accents and script for ${base.learningLanguage}.
+
+Return ONLY valid JSON:
+{ "explanation": "...", "examples": [ { "text": "...", "translation": "..." } ], "dialog": [ { "speaker": "A", "text": "...", "translation": "..." } ], "exercises": [ { "type": "choice", "prompt": "...", "options": ["..."], "answer": "...", "why": "..." } ], "words": [ { "word": "...", "translation": "..." } ], "question": "...", "questionHint": "..." }`;
+
+  const parsed = await askClaude(env, prompt, 2000);
+  if (!parsed) return fail("Upstream error");
+
+  const pairs = (value: unknown, max: number) =>
+    Array.isArray(value)
+      ? value
+          .map((item: any) => ({ text: str(item?.text, 200), translation: str(item?.translation, 200) }))
+          .filter((item) => item.text)
+          .slice(0, max)
+      : [];
+
+  const exercises = Array.isArray(parsed.exercises)
+    ? parsed.exercises
+        .map((item: any) => {
+          const type = ["choice", "order", "type"].includes(item?.type) ? item.type : "choice";
+          const answer = str(item?.answer, 160);
+          let options = Array.isArray(item?.options)
+            ? unique(item.options.map((o: unknown) => str(o, 80)).filter((o: string) => o)).slice(0, 4)
+            : [];
+          if (type === "choice" && answer && !options.includes(answer)) options = [...options.slice(0, 2), answer];
+          return { type, prompt: str(item?.prompt, 220), options: type === "choice" ? options : [], answer, why: str(item?.why, 200) };
+        })
+        .filter((item: any) => item.prompt && item.answer && (item.type !== "choice" || item.options.length >= 2))
+        .slice(0, 6)
+    : [];
+  if (exercises.length < 2) return fail("Upstream error");
+
+  return json({
+    explanation: str(parsed.explanation, 700),
+    examples: pairs(parsed.examples, 4),
+    dialog: Array.isArray(parsed.dialog)
+      ? parsed.dialog
+          .map((line: any) => ({
+            speaker: str(line?.speaker, 2) === "B" ? "B" : "A",
+            text: str(line?.text, 200),
+            translation: str(line?.translation, 200),
+          }))
+          .filter((line: { text: string }) => line.text)
+          .slice(0, 8)
+      : [],
+    exercises,
+    words: Array.isArray(parsed.words)
+      ? parsed.words
+          .map((item: any) => ({ word: str(item?.word, 60), translation: str(item?.translation, 120) }))
+          .filter((item: { word: string; translation: string }) => item.word && item.translation)
+          .slice(0, 4)
+      : [],
+    question: str(parsed.question, 200),
+    questionHint: str(parsed.questionHint, 200),
+  });
+}
+
+export async function handleCheckAnswer(request: Request, env: LearnEnv): Promise<Response> {
+  const read = await readBase(request);
+  if (read instanceof Response) return read;
+  const { base, raw } = read;
+  const question = str(raw?.question, 200);
+  const answer = str(raw?.answer, 400);
+  const topics = lines(raw?.topics, 24, 60);
+  if (!answer) return fail("Missing required field: answer", 400);
+
+  const prompt = `A learner of ${base.learningLanguage} (CEFR ${base.level}, native ${base.nativeLanguage}) answered${question ? ` the question "${question}"` : " freely"}.
+
+Answer: "${answer}"
+
+Check it like a friendly tutor:
+- "ok": true if it is understandable, natural and grammatically correct ${base.learningLanguage}. Ignore final punctuation and capitalization.
+- "corrected": the answer with the smallest fixes. If fine, copy it unchanged.
+- "note": one short warm sentence in ${base.nativeLanguage} (max 20 words): praise what works, name the main fix in plain words.
+- "mistakes": up to 3 items, one per real mistake. "label": the kind of mistake in ${base.nativeLanguage}, 1 to 3 words, stable and general (for example "Артикли", "Род существительных", "Прошедшее время", "Порядок слов", "Предлоги", "Согласование", "Орфография"). ${topics.length ? `If one of these course topics fits, reuse its wording exactly: ${topics.join("; ")}.` : ""} "fix": "wrong → right" fragment in ${base.learningLanguage}, max 8 words. Empty list when ok.
+
+Return ONLY valid JSON:
+{ "ok": true, "corrected": "...", "note": "...", "mistakes": [ { "label": "...", "fix": "..." } ] }`;
+
+  const parsed = await askClaude(env, prompt, 500);
+  if (!parsed) return fail("Upstream error");
+  const mistakes = Array.isArray(parsed.mistakes)
+    ? parsed.mistakes
+        .map((item: any) => ({ label: str(item?.label, 40), fix: str(item?.fix, 120) }))
+        .filter((item: { label: string }) => item.label)
+        .slice(0, 3)
+    : [];
+  return json({
+    ok: parsed.ok === true,
+    corrected: str(parsed.corrected, 400) || answer,
+    note: str(parsed.note, 240),
+    mistakes: parsed.ok === true ? [] : mistakes,
+  });
+}
+
+export async function handleLevelCheck(request: Request, env: LearnEnv): Promise<Response> {
+  const read = await readBase(request);
+  if (read instanceof Response) return read;
+  const { base } = read;
+
+  const prompt = `Make a quick placement check for ${base.learningLanguage}. The learner's native language is ${base.nativeLanguage}.
+
+Exactly 12 multiple-choice questions, 2 per CEFR level in this order: A1, A1, A2, A2, B1, B1, B2, B2, C1, C1, C2, C2.
+- Mix vocabulary, grammar and meaning-in-context. Each one checks something a learner at that level should know.
+- "prompt": a ${base.learningLanguage} sentence with "___" for the gap, or a short ${base.nativeLanguage} question about a ${base.learningLanguage} phrase.
+- 4 "options", exactly one correct "answer" (copied from options). Wrong options must be plausible.
+- Correct spelling, accents and script.
+
+Return ONLY valid JSON:
+{ "questions": [ { "level": "A1", "prompt": "...", "options": ["...", "...", "...", "..."], "answer": "..." } ] }`;
+
+  const parsed = await askClaude(env, prompt, 1800);
+  if (!parsed) return fail("Upstream error");
+  const questions = Array.isArray(parsed.questions)
+    ? parsed.questions
+        .map((item: any) => {
+          const answer = str(item?.answer, 120);
+          const options = Array.isArray(item?.options)
+            ? unique(item.options.map((o: unknown) => str(o, 120)).filter((o: string) => o)).slice(0, 4)
+            : [];
+          return { level: level(item?.level), prompt: str(item?.prompt, 240), options, answer };
+        })
+        .filter((item: any) => item.prompt && item.options.length >= 2 && item.options.includes(item.answer))
+        .slice(0, 12)
+    : [];
+  if (questions.length < 8) return fail("Upstream error");
+  return json({ questions });
+}

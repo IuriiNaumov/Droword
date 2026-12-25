@@ -39,7 +39,7 @@ On every UI change, match the neighbor screen, then check this table. Use `Theme
 | Rainbow row (`iconBlue`, `iconGreen`, …) | Only where that settings row already uses it |
 | Delete | `accentRed` |
 | CTA | `mainAccentColor`. Home PRO sparkle: `accentBlue` |
-| Add / Add all plus | `AddPlusIcon` — SF `plus`, 14pt bold. Do not inherit the button’s Poppins font |
+| Add / Add all plus | `AddPlusIcon` — SF `plus`, 14pt bold. Do not inherit the button’s Onest font |
 
 Do not tint row icons to match the hero. Do not darken `accentPurple` / `accentBlue` for bullets.
 

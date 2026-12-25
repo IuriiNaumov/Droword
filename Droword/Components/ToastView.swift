@@ -62,14 +62,18 @@ struct AppToastChrome: View {
             Spacer(minLength: 0)
 
             HStack(spacing: compact ? 6 : 8) {
-                Image(systemName: icon)
-                    .font(.system(size: compact ? 13 : 15, weight: .bold))
-                    .foregroundStyle(dark ? darkForeground : tint)
-                    .symbolRenderingMode(.hierarchical)
+                if !dark, let kind = StatusMark.Kind.from(systemName: icon) {
+                    StatusMark(kind: kind, tint: tint, size: compact ? 16 : 20)
+                } else {
+                    Image(systemName: icon)
+                        .font(.system(size: compact ? 13 : 15, weight: .bold))
+                        .foregroundStyle(dark ? darkForeground : tint)
+                        .symbolRenderingMode(.hierarchical)
+                }
 
                 Text(text)
                     .font(compact ? themeStore.bold(13) : themeStore.bold(14))
-                    .foregroundStyle(dark ? darkForeground : themeStore.mainText)
+                    .foregroundStyle(dark ? darkForeground : tint.inkTone)
                     .multilineTextAlignment(.leading)
                     .lineLimit(compact ? 1 : 2)
                     .fixedSize(horizontal: true, vertical: false)

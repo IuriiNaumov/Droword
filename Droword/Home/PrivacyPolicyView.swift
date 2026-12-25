@@ -10,7 +10,7 @@ struct PrivacyPolicyView: View {
                 Text("Privacy Policy")
                     .sheetTitle()
 
-                Text("Last updated: 30 October 2026")
+                Text("Last updated: 24 December 2026")
                     .font(themeStore.regular(13))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal)
@@ -42,7 +42,7 @@ struct PrivacyPolicyView: View {
                 Group {
                     policySection(
                         title: "5. Analytics and tracking",
-                        body: "The App does not include third-party analytics, advertising, or cross-app tracking SDKs. We do not collect an advertising identifier for our own use."
+                        body: "The App does not include third-party analytics, advertising, or cross-app tracking SDKs. We do not collect an advertising identifier and do not track you across other apps or websites.\n\nTo see which features get used and where people get stuck, the App sends anonymous usage events (for example “lesson finished” or “word added”) to our own server on Cloudflare. Each event carries a random install ID created on your device, the app version, the device language, and the OS version; Cloudflare adds the country from the connection. Events never contain your words, translations, name, photo, or contacts, and the install ID is not linked to your Apple ID or any account.\n\nYou can turn this off at any time in Settings → “Share anonymous usage stats”. Turning it off deletes the queued events and the install ID on your device."
                     )
 
                     policySection(

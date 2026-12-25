@@ -18,16 +18,12 @@ struct LanguageFlagView: View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
     }
 
-    private var lineWidth: CGFloat {
-        min(2, max(1, height * 0.045))
-    }
-
     var body: some View {
         flagGraphics
             .frame(width: width, height: height)
             .clipShape(stickerShape)
             .overlay {
-                stickerShape.strokeBorder(StickerTone.flagLine, lineWidth: lineWidth)
+                stickerShape.strokeBorder(Color.primary.opacity(0.1), lineWidth: 1)
             }
     }
 
@@ -101,8 +97,8 @@ struct LanguageFlagView: View {
     }
 
     private func ukFlag(w: CGFloat, h: CGFloat) -> some View {
-        let navy = Color(hex: "#012169")
-        let red = Color(hex: "#C8102E")
+        let navy = Color(hex: "#2A3A9C")
+        let red = Color(hex: "#FF5A4F")
         return ZStack {
             navy
             Path { p in
@@ -130,9 +126,9 @@ struct LanguageFlagView: View {
     }
 
     private func spainFlag(w: CGFloat, h: CGFloat) -> some View {
-        let red = Color(hex: "#AA151B")
-        let yellow = Color(hex: "#F1BF00")
-        let gold = Color(hex: "#BFA15F")
+        let red = Color(hex: "#FF5A4F")
+        let yellow = Color(hex: "#FFD43B")
+        let gold = Color(hex: "#E0A500")
         return ZStack {
             VStack(spacing: 0) {
                 red.frame(height: h * 0.25)
@@ -162,39 +158,39 @@ struct LanguageFlagView: View {
     private func russiaFlag(w: CGFloat, h: CGFloat) -> some View {
         VStack(spacing: 0) {
             Color.white
-            Color(hex: "#0039A6")
-            Color(hex: "#D52B1E")
+            Color(hex: "#3D6BFF")
+            Color(hex: "#FF5A4F")
         }
     }
 
     private func franceFlag(w: CGFloat, h: CGFloat) -> some View {
         HStack(spacing: 0) {
-            Color(hex: "#002654")
+            Color(hex: "#2A3A9C")
             Color.white
-            Color(hex: "#ED2939")
+            Color(hex: "#FF5A4F")
         }
     }
 
     private func germanyFlag(w: CGFloat, h: CGFloat) -> some View {
         VStack(spacing: 0) {
-            Color(hex: "#1C1C1E")
-            Color(hex: "#DD0000")
-            Color(hex: "#FFCE00")
+            Color(hex: "#2B2B30")
+            Color(hex: "#FF5A4F")
+            Color(hex: "#FFD43B")
         }
     }
 
     private func italyFlag(w: CGFloat, h: CGFloat) -> some View {
         HStack(spacing: 0) {
-            Color(hex: "#009246")
+            Color(hex: "#2BC46B")
             Color.white
-            Color(hex: "#CE2B37")
+            Color(hex: "#FF5A4F")
         }
     }
 
     private func portugalFlag(w: CGFloat, h: CGFloat) -> some View {
-        let green = Color(hex: "#006600")
-        let red = Color(hex: "#FF0000")
-        let yellow = Color(hex: "#FFCC00")
+        let green = Color(hex: "#179A50")
+        let red = Color(hex: "#FF5A4F")
+        let yellow = Color(hex: "#FFD43B")
         return ZStack(alignment: .leading) {
             HStack(spacing: 0) {
                 green.frame(width: w * 0.40)
@@ -214,7 +210,7 @@ struct LanguageFlagView: View {
                     }
                     .overlay {
                         RoundedRectangle(cornerRadius: 1)
-                            .fill(Color(hex: "#002654"))
+                            .fill(Color(hex: "#2A3A9C"))
                             .frame(width: h * 0.12, height: h * 0.14)
                     }
             }
@@ -223,8 +219,8 @@ struct LanguageFlagView: View {
     }
 
     private func koreaFlag(w: CGFloat, h: CGFloat) -> some View {
-        let red = Color(hex: "#CD2E3A")
-        let blue = Color(hex: "#0047A0")
+        let red = Color(hex: "#FF5A4F")
+        let blue = Color(hex: "#3D6BFF")
         let r = h * 0.24
 
         return ZStack {
@@ -275,16 +271,16 @@ struct LanguageFlagView: View {
         VStack(spacing: 1.2) {
             ForEach(0..<count, id: \.self) { _ in
                 RoundedRectangle(cornerRadius: 0.5)
-                    .fill(Color(hex: "#1C1C1E"))
+                    .fill(Color(hex: "#2B2B30"))
                     .frame(width: 7, height: 1.2)
             }
         }
     }
 
     private func chinaFlag(w: CGFloat, h: CGFloat) -> some View {
-        let gold = Color(hex: "#FFDE00")
+        let gold = Color(hex: "#FFD43B")
         return ZStack {
-            Color(hex: "#DE2910")
+            Color(hex: "#FF5A4F")
 
             FlagStarShape()
                 .fill(gold)
@@ -317,7 +313,7 @@ struct LanguageFlagView: View {
         ZStack {
             Color.white
             Circle()
-                .fill(Color(hex: "#BC002D"))
+                .fill(Color(hex: "#FF5A4F"))
                 .frame(width: h * 0.58, height: h * 0.58)
                 .position(x: w / 2, y: h / 2)
         }
@@ -325,7 +321,7 @@ struct LanguageFlagView: View {
 
     private func saudiFlag(w: CGFloat, h: CGFloat) -> some View {
         ZStack {
-            Color(hex: "#006C35")
+            Color(hex: "#179A50")
 
             VStack(spacing: 2) {
                 HStack(spacing: 2) {
@@ -346,12 +342,12 @@ struct LanguageFlagView: View {
     }
 
     private func indiaFlag(w: CGFloat, h: CGFloat) -> some View {
-        let navy = Color(hex: "#000080")
+        let navy = Color(hex: "#2A3A9C")
         return ZStack {
             VStack(spacing: 0) {
-                Color(hex: "#FF9933")
+                Color(hex: "#FF9F43")
                 Color.white
-                Color(hex: "#138808")
+                Color(hex: "#2BC46B")
             }
 
             ZStack {
@@ -374,13 +370,13 @@ struct LanguageFlagView: View {
 
     private func ukraineFlag(w: CGFloat, h: CGFloat) -> some View {
         VStack(spacing: 0) {
-            Color(hex: "#0057B7")
-            Color(hex: "#FFD700")
+            Color(hex: "#3D6BFF")
+            Color(hex: "#FFD43B")
         }
     }
 
     private func turkeyFlag(w: CGFloat, h: CGFloat) -> some View {
-        let red = Color(hex: "#E30A17")
+        let red = Color(hex: "#FF5A4F")
         return ZStack {
             red
             Circle()
@@ -400,7 +396,7 @@ struct LanguageFlagView: View {
     }
 
     private func greeceFlag(w: CGFloat, h: CGFloat) -> some View {
-        let blue = Color(hex: "#0D5EAF")
+        let blue = Color(hex: "#3D6BFF")
         let stripeH = h / 9
         return ZStack(alignment: .topLeading) {
             VStack(spacing: 0) {
@@ -421,40 +417,40 @@ struct LanguageFlagView: View {
 
     private func netherlandsFlag(w: CGFloat, h: CGFloat) -> some View {
         VStack(spacing: 0) {
-            Color(hex: "#AE1C28")
+            Color(hex: "#FF5A4F")
             Color.white
-            Color(hex: "#21468B")
+            Color(hex: "#3D6BFF")
         }
     }
 
     private func polandFlag(w: CGFloat, h: CGFloat) -> some View {
         VStack(spacing: 0) {
             Color.white
-            Color(hex: "#DC143C")
+            Color(hex: "#FF5A4F")
         }
     }
 
     private func swedenFlag(w: CGFloat, h: CGFloat) -> some View {
-        nordicCross(field: Color(hex: "#006AA7"), cross: Color(hex: "#FECC00"), w: w, h: h)
+        nordicCross(field: Color(hex: "#3D6BFF"), cross: Color(hex: "#FFD43B"), w: w, h: h)
     }
 
     private func norwayFlag(w: CGFloat, h: CGFloat) -> some View {
         let x = w * 0.36
         return ZStack {
-            Color(hex: "#BA0C2F")
+            Color(hex: "#FF5A4F")
             Rectangle().fill(.white).frame(width: h * 0.28, height: h).position(x: x, y: h / 2)
             Rectangle().fill(.white).frame(width: w, height: h * 0.28).position(x: w / 2, y: h / 2)
-            Rectangle().fill(Color(hex: "#00205B")).frame(width: h * 0.16, height: h).position(x: x, y: h / 2)
-            Rectangle().fill(Color(hex: "#00205B")).frame(width: w, height: h * 0.16).position(x: w / 2, y: h / 2)
+            Rectangle().fill(Color(hex: "#2A3A9C")).frame(width: h * 0.16, height: h).position(x: x, y: h / 2)
+            Rectangle().fill(Color(hex: "#2A3A9C")).frame(width: w, height: h * 0.16).position(x: w / 2, y: h / 2)
         }
     }
 
     private func denmarkFlag(w: CGFloat, h: CGFloat) -> some View {
-        nordicCross(field: Color(hex: "#C60C30"), cross: .white, w: w, h: h)
+        nordicCross(field: Color(hex: "#FF5A4F"), cross: .white, w: w, h: h)
     }
 
     private func finlandFlag(w: CGFloat, h: CGFloat) -> some View {
-        nordicCross(field: .white, cross: Color(hex: "#003580"), w: w, h: h)
+        nordicCross(field: .white, cross: Color(hex: "#2A3A9C"), w: w, h: h)
     }
 
     private func nordicCross(field: Color, cross: Color, w: CGFloat, h: CGFloat) -> some View {
@@ -469,9 +465,9 @@ struct LanguageFlagView: View {
 
     private func vietnamFlag(w: CGFloat, h: CGFloat) -> some View {
         ZStack {
-            Color(hex: "#DA251D")
+            Color(hex: "#FF5A4F")
             FlagStarShape()
-                .fill(Color(hex: "#FFFF00"))
+                .fill(Color(hex: "#FFD43B"))
                 .frame(width: h * 0.56, height: h * 0.56)
                 .position(x: w / 2, y: h / 2)
         }
@@ -479,14 +475,14 @@ struct LanguageFlagView: View {
 
     private func indonesiaFlag(w: CGFloat, h: CGFloat) -> some View {
         VStack(spacing: 0) {
-            Color(hex: "#CE1126")
+            Color(hex: "#FF5A4F")
             Color.white
         }
     }
 
     private func thailandFlag(w: CGFloat, h: CGFloat) -> some View {
-        let red = Color(hex: "#A51931")
-        let blue = Color(hex: "#2D2A4A")
+        let red = Color(hex: "#FF5A4F")
+        let blue = Color(hex: "#2A3A9C")
         return VStack(spacing: 0) {
             red.frame(height: h / 6)
             Color.white.frame(height: h / 6)
@@ -497,7 +493,7 @@ struct LanguageFlagView: View {
     }
 
     private func israelFlag(w: CGFloat, h: CGFloat) -> some View {
-        let blue = Color(hex: "#0038B8")
+        let blue = Color(hex: "#3D6BFF")
         return ZStack {
             Color.white
             Rectangle().fill(blue).frame(width: w, height: h * 0.11).position(x: w / 2, y: h * 0.18)
@@ -513,7 +509,7 @@ struct LanguageFlagView: View {
         ZStack(alignment: .leading) {
             VStack(spacing: 0) {
                 Color.white
-                Color(hex: "#D7141A")
+                Color(hex: "#FF5A4F")
             }
             Path { path in
                 path.move(to: .zero)
@@ -521,29 +517,29 @@ struct LanguageFlagView: View {
                 path.addLine(to: CGPoint(x: 0, y: h))
                 path.closeSubpath()
             }
-            .fill(Color(hex: "#11457E"))
+            .fill(Color(hex: "#2A3A9C"))
         }
     }
 
     private func romaniaFlag(w: CGFloat, h: CGFloat) -> some View {
         HStack(spacing: 0) {
-            Color(hex: "#002B7F")
-            Color(hex: "#FCD116")
-            Color(hex: "#CE1126")
+            Color(hex: "#2A3A9C")
+            Color(hex: "#FFD43B")
+            Color(hex: "#FF5A4F")
         }
     }
 
     private func hungaryFlag(w: CGFloat, h: CGFloat) -> some View {
         VStack(spacing: 0) {
-            Color(hex: "#CE2939")
+            Color(hex: "#FF5A4F")
             Color.white
-            Color(hex: "#477050")
+            Color(hex: "#2BC46B")
         }
     }
 
     private func fallbackFlag(w: CGFloat, h: CGFloat) -> some View {
         ZStack {
-            Color(hex: "#5B9BD5")
+            Color(hex: "#5BA8FF")
             Text(language.prefix(2).uppercased())
                 .font(.system(size: h * 0.42, weight: .bold))
                 .foregroundStyle(.white)

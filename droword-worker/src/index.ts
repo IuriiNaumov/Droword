@@ -1,9 +1,16 @@
 import { allowIP, bodyTooLarge, clipText, imageTooLarge, keysEqual, limits, takeList } from "./guard";
+import { handleShareGet } from "./share";
+import { handleEvents } from "./events";
+import { handleCheckAnswer, handleLevelCheck, handlePath, handleStep } from "./learn";
 
 export interface Env {
   ANTHROPIC_API_KEY: string;
   OPENAI_API_KEY: string;
   APP_KEY: string;
+  AZURE_SPEECH_KEY?: string;
+  AZURE_SPEECH_REGION?: string;
+  APP_STORE_URL?: string;
+  EVENTS?: { writeDataPoint(point: { blobs?: string[]; doubles?: number[]; indexes?: string[] }): void };
 }
 
 function jsonResponse(data: unknown, status = 200): Response {
@@ -763,6 +770,195 @@ async function claudeJSON(
   }
 }
 
+function ttsInstructions(name: string): string {
+  return [
+    `Voice: a native ${name} speaker reading to a language learner.`,
+    `Pronunciation: native ${name} phonetics, stress, vowels and intonation for every word, including single words and words that look like English.`,
+    `Never use an English or American accent${name === "English" ? " other than a natural native one" : ""}.`,
+    "Pace: calm and clear, like a friendly teacher.",
+  ].join("\n");
+}
+
+const AZURE_VOICES: Record<string, { locale: string; female: string; male: string }> = {
+  English: { locale: "en-US", female: "en-US-JennyNeural", male: "en-US-GuyNeural" },
+  Spanish: { locale: "es-ES", female: "es-ES-ElviraNeural", male: "es-ES-AlvaroNeural" },
+  Russian: { locale: "ru-RU", female: "ru-RU-SvetlanaNeural", male: "ru-RU-DmitryNeural" },
+  French: { locale: "fr-FR", female: "fr-FR-DeniseNeural", male: "fr-FR-HenriNeural" },
+  German: { locale: "de-DE", female: "de-DE-KatjaNeural", male: "de-DE-ConradNeural" },
+  Italian: { locale: "it-IT", female: "it-IT-ElsaNeural", male: "it-IT-DiegoNeural" },
+  Portuguese: { locale: "pt-PT", female: "pt-PT-RaquelNeural", male: "pt-PT-DuarteNeural" },
+  Korean: { locale: "ko-KR", female: "ko-KR-SunHiNeural", male: "ko-KR-InJoonNeural" },
+  Chinese: { locale: "zh-CN", female: "zh-CN-XiaoxiaoNeural", male: "zh-CN-YunxiNeural" },
+  Japanese: { locale: "ja-JP", female: "ja-JP-NanamiNeural", male: "ja-JP-KeitaNeural" },
+  Arabic: { locale: "ar-SA", female: "ar-SA-ZariyahNeural", male: "ar-SA-HamedNeural" },
+  Hindi: { locale: "hi-IN", female: "hi-IN-SwaraNeural", male: "hi-IN-MadhurNeural" },
+  Ukrainian: { locale: "uk-UA", female: "uk-UA-PolinaNeural", male: "uk-UA-OstapNeural" },
+  Turkish: { locale: "tr-TR", female: "tr-TR-EmelNeural", male: "tr-TR-AhmetNeural" },
+  Greek: { locale: "el-GR", female: "el-GR-AthinaNeural", male: "el-GR-NestorasNeural" },
+  Dutch: { locale: "nl-NL", female: "nl-NL-ColetteNeural", male: "nl-NL-MaartenNeural" },
+  Polish: { locale: "pl-PL", female: "pl-PL-ZofiaNeural", male: "pl-PL-MarekNeural" },
+  Swedish: { locale: "sv-SE", female: "sv-SE-SofieNeural", male: "sv-SE-MattiasNeural" },
+  Norwegian: { locale: "nb-NO", female: "nb-NO-PernilleNeural", male: "nb-NO-FinnNeural" },
+  Danish: { locale: "da-DK", female: "da-DK-ChristelNeural", male: "da-DK-JeppeNeural" },
+  Finnish: { locale: "fi-FI", female: "fi-FI-NooraNeural", male: "fi-FI-HarriNeural" },
+  Vietnamese: { locale: "vi-VN", female: "vi-VN-HoaiMyNeural", male: "vi-VN-NamMinhNeural" },
+  Indonesian: { locale: "id-ID", female: "id-ID-GadisNeural", male: "id-ID-ArdiNeural" },
+  Thai: { locale: "th-TH", female: "th-TH-PremwadeeNeural", male: "th-TH-NiwatNeural" },
+  Hebrew: { locale: "he-IL", female: "he-IL-HilaNeural", male: "he-IL-AvriNeural" },
+  Czech: { locale: "cs-CZ", female: "cs-CZ-VlastaNeural", male: "cs-CZ-AntoninNeural" },
+  Romanian: { locale: "ro-RO", female: "ro-RO-AlinaNeural", male: "ro-RO-EmilNeural" },
+  Hungarian: { locale: "hu-HU", female: "hu-HU-NoemiNeural", male: "hu-HU-TamasNeural" },
+};
+
+const AZURE_MALE_VOICES = new Set(["verse", "sage", "ash", "echo", "onyx", "ballad"]);
+
+function escapeXML(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+async function azureSpeech(text: string, voice: string, language: string | null | undefined, env: Env): Promise<Response | null> {
+  if (!env.AZURE_SPEECH_KEY || !env.AZURE_SPEECH_REGION) return null;
+  const male = AZURE_MALE_VOICES.has(voice);
+  const entry = language ? AZURE_VOICES[ttsLanguageName(language)] : undefined;
+  const locale = entry?.locale ?? "en-US";
+  const picked = entry && /^[A-Za-z]{2,3}-[A-Za-z]{2,4}-[A-Za-z]+Neural$/.test(voice) && voice.startsWith(`${entry.locale}-`);
+  const name = picked
+    ? voice
+    : entry
+      ? (male ? entry.male : entry.female)
+      : (male ? "en-US-AndrewMultilingualNeural" : "en-US-AvaMultilingualNeural");
+  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${locale}"><voice name="${name}"><lang xml:lang="${locale}">${escapeXML(text)}</lang></voice></speak>`;
+
+  const response = await fetch(`https://${env.AZURE_SPEECH_REGION}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+    method: "POST",
+    headers: {
+      "Ocp-Apim-Subscription-Key": env.AZURE_SPEECH_KEY,
+      "Content-Type": "application/ssml+xml",
+      "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+      "User-Agent": "droword-api",
+    },
+    body: ssml,
+  });
+  if (!response.ok) {
+    await response.text();
+    return null;
+  }
+  return new Response(response.body, { status: 200, headers: { "Content-Type": "audio/mpeg" } });
+}
+
+type AzureVoice = {
+  ShortName: string;
+  DisplayName: string;
+  Gender: string;
+  Locale: string;
+  VoiceType?: string;
+  Status?: string;
+};
+
+async function azureVoiceList(env: Env): Promise<AzureVoice[] | null> {
+  if (!env.AZURE_SPEECH_KEY || !env.AZURE_SPEECH_REGION) return null;
+  const cache = caches.default;
+  const key = new Request(`https://droword-cache.local/azure-voices/${env.AZURE_SPEECH_REGION}`);
+  const hit = await cache.match(key);
+  if (hit) return hit.json<AzureVoice[]>();
+
+  const response = await fetch(`https://${env.AZURE_SPEECH_REGION}.tts.speech.microsoft.com/cognitiveservices/voices/list`, {
+    headers: { "Ocp-Apim-Subscription-Key": env.AZURE_SPEECH_KEY },
+  });
+  if (!response.ok) {
+    await response.text();
+    return null;
+  }
+  const list = await response.json<AzureVoice[]>();
+  await cache.put(key, new Response(JSON.stringify(list), {
+    headers: { "Content-Type": "application/json", "Cache-Control": "max-age=86400" },
+  }));
+  return list;
+}
+
+async function handleVoices(request: Request, env: Env): Promise<Response> {
+  const raw = await request.json<{ language?: string }>();
+  const language = clipText(raw.language, 48);
+  const entry = language ? AZURE_VOICES[ttsLanguageName(language)] : undefined;
+  if (!entry) {
+    return jsonResponse({ voices: [], female: null, male: null });
+  }
+
+  const list = (await azureVoiceList(env)) ?? [];
+  const voices = list
+    .filter((v) =>
+      v.Locale === entry.locale &&
+      (v.VoiceType ?? "Neural") === "Neural" &&
+      (v.Status ?? "GA") === "GA" &&
+      /^[A-Za-z]{2,3}-[A-Za-z]{2,4}-[A-Za-z]+Neural$/.test(v.ShortName) &&
+      !v.ShortName.includes("Multilingual"))
+    .map((v) => ({ id: v.ShortName, name: v.DisplayName, gender: v.Gender === "Male" ? "male" : "female" }));
+
+  const rank = (id: string) => (id === entry.female ? 0 : id === entry.male ? 1 : 2);
+  voices.sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name));
+
+  return jsonResponse({ voices: voices.slice(0, 12), female: entry.female, male: entry.male });
+}
+
+async function handleTTS(request: Request, env: Env): Promise<Response> {
+  const raw = await request.json<{
+    text: string;
+    voice?: string;
+    format?: string;
+    language?: string;
+  }>();
+
+  const text = clipText(raw.text, limits.tts);
+  if (!text) {
+    return errorResponse("Missing required field: text", 400);
+  }
+
+  const voice = clipText(raw.voice, 32) ?? "coral";
+  const format = clipText(raw.format, 8) ?? "mp3";
+  const language = clipText(raw.language, 48);
+
+  const azure = await azureSpeech(text, voice, language, env);
+  if (azure) return azure;
+
+  const ttsBody: Record<string, unknown> = {
+    model: "gpt-4o-mini-tts",
+    input: text,
+    voice: voice,
+    response_format: format,
+  };
+
+  if (language) {
+    ttsBody.instructions = ttsInstructions(ttsLanguageName(language));
+  }
+
+  const openaiResponse = await fetch("https://api.openai.com/v1/audio/speech", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+      Accept: "audio/mpeg",
+    },
+    body: JSON.stringify(ttsBody),
+  });
+
+  if (!openaiResponse.ok) {
+    await openaiResponse.text();
+    return errorResponse("Upstream error", 502);
+  }
+
+  return new Response(openaiResponse.body, {
+    status: 200,
+    headers: {
+      "Content-Type": "audio/mpeg",
+    },
+  });
+}
+
 async function handleForms(request: Request, env: Env): Promise<Response> {
   const raw = await request.json<{
     word: string;
@@ -846,10 +1042,194 @@ Return ONLY valid JSON:
   }
 }
 
+async function handleCheckSentence(request: Request, env: Env): Promise<Response> {
+  const raw = await request.json<{
+    word: string;
+    translation?: string;
+    sentence: string;
+    learningLanguage: string;
+    nativeLanguage: string;
+  }>();
+
+  const word = clipText(raw.word, limits.word);
+  const translation = clipText(raw.translation ?? "", 120);
+  const sentence = clipText(raw.sentence, 300);
+  const learningLanguage = clipText(raw.learningLanguage, 48);
+  const nativeLanguage = clipText(raw.nativeLanguage, 48);
+
+  if (!word || !sentence || !learningLanguage || !nativeLanguage) {
+    return errorResponse("Missing required fields: word, sentence, learningLanguage, nativeLanguage", 400);
+  }
+
+  const prompt = `A learner of ${learningLanguage} wrote one sentence using the word "${word}"${translation ? ` (meaning: ${translation})` : ""}.
+
+Sentence: "${sentence}"
+
+Check it like a friendly tutor:
+- "usesWord": true if the sentence uses "${word}" or any grammatical form of it with the right meaning.
+- "ok": true if the sentence is natural and grammatically correct ${learningLanguage}. Ignore missing final punctuation and capitalization.
+- "corrected": the sentence with the smallest fixes that make it correct and natural. If it is already fine, copy it unchanged.
+- "note": one short, warm sentence in ${nativeLanguage} (max 18 words). Praise what works; if something was wrong, name the one main fix in plain words. No grammar jargon.
+
+Return ONLY valid JSON:
+{ "usesWord": true, "ok": true, "corrected": "...", "note": "..." }`;
+
+  const anthropicResponse = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": env.ANTHROPIC_API_KEY,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: "claude-haiku-4-5",
+      max_tokens: 300,
+      system: "You always return strictly valid JSON without explanations.",
+      messages: [{ role: "user", content: prompt }],
+    }),
+  });
+
+  if (!anthropicResponse.ok) {
+    await anthropicResponse.text();
+    return errorResponse("Upstream error", 502);
+  }
+
+  const claude = await anthropicResponse.json<{
+    content?: { type: string; text?: string }[];
+    error?: { message: string };
+  }>();
+
+  if (claude.error) {
+    return errorResponse("Upstream error", 502);
+  }
+
+  const text = claude.content?.find((c) => c.type === "text")?.text;
+  const jsonMatch = text?.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) {
+    return errorResponse("Invalid JSON from Claude", 502);
+  }
+
+  try {
+    const parsed = JSON.parse(jsonMatch[0]) as {
+      usesWord?: unknown;
+      ok?: unknown;
+      corrected?: unknown;
+      note?: unknown;
+    };
+    return jsonResponse({
+      usesWord: parsed.usesWord !== false,
+      ok: parsed.ok === true,
+      corrected: typeof parsed.corrected === "string" ? parsed.corrected.trim() : sentence,
+      note: typeof parsed.note === "string" ? parsed.note.trim() : "",
+    });
+  } catch {
+    return errorResponse("Failed to parse Claude response", 502);
+  }
+}
+
+async function handleConjugate(request: Request, env: Env): Promise<Response> {
+  const raw = await request.json<{
+    word: string;
+    translation?: string;
+    learningLanguage: string;
+    nativeLanguage: string;
+    level?: string;
+  }>();
+
+  const word = clipText(raw.word, limits.word);
+  const translation = clipText(raw.translation ?? "", 120);
+  const learningLanguage = clipText(raw.learningLanguage, 48);
+  const nativeLanguage = clipText(raw.nativeLanguage, 48);
+  const level = clipText(raw.level ?? "A2", 4);
+
+  if (!word || !learningLanguage || !nativeLanguage) {
+    return errorResponse("Missing required fields: word, learningLanguage, nativeLanguage", 400);
+  }
+
+  const prompt = `Give a learner of ${learningLanguage} (CEFR ${level}) the most useful conjugation of the verb "${word}"${translation ? ` (meaning: ${translation})` : ""}.
+
+Rules:
+- "isVerb": false if "${word}" is not a verb in ${learningLanguage}. Then "tenses" is [].
+- Pick 2 or 3 tenses or forms a ${level} learner needs most, in the order they are usually taught. A1/A2: present first, then the most common past and future. B1+: you may add the next most useful one.
+- For languages that conjugate by person, give one row per person, with the subject pronoun in ${learningLanguage} as "person" (for example yo, tú, él/ella, nosotros, vosotros, ellos/ellas).
+- For languages that do not conjugate by person (Japanese, Korean, Chinese, and similar), give the key forms instead: "person" is a short label in ${nativeLanguage} for the form (polite, past, negative, te-form, and so on), "form" is the form in ${learningLanguage} script.
+- English: give present (I / you / he, she, it ...), past, and the present perfect in the same person layout.
+- "name": the tense name in ${nativeLanguage}, short (max 4 words). "original": the tense name in ${learningLanguage}.
+- Use correct spelling and accents. No explanations.
+
+Return ONLY valid JSON:
+{ "isVerb": true, "tenses": [ { "name": "...", "original": "...", "rows": [ { "person": "...", "form": "..." } ] } ] }`;
+
+  const anthropicResponse = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": env.ANTHROPIC_API_KEY,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: "claude-haiku-4-5",
+      max_tokens: 900,
+      system: "You always return strictly valid JSON without explanations.",
+      messages: [{ role: "user", content: prompt }],
+    }),
+  });
+
+  if (!anthropicResponse.ok) {
+    await anthropicResponse.text();
+    return errorResponse("Upstream error", 502);
+  }
+
+  const claude = await anthropicResponse.json<{
+    content?: { type: string; text?: string }[];
+    error?: { message: string };
+  }>();
+
+  if (claude.error) {
+    return errorResponse("Upstream error", 502);
+  }
+
+  const text = claude.content?.find((c) => c.type === "text")?.text;
+  const jsonMatch = text?.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) {
+    return errorResponse("Invalid JSON from Claude", 502);
+  }
+
+  try {
+    const parsed = JSON.parse(jsonMatch[0]) as { isVerb?: unknown; tenses?: unknown };
+    const tenses = Array.isArray(parsed.tenses)
+      ? parsed.tenses
+          .slice(0, 4)
+          .map((tense: any) => ({
+            name: clipText(String(tense?.name ?? ""), 60) ?? "",
+            original: clipText(String(tense?.original ?? ""), 60) ?? "",
+            rows: Array.isArray(tense?.rows)
+              ? tense.rows
+                  .slice(0, 8)
+                  .map((row: any) => ({
+                    person: clipText(String(row?.person ?? ""), 40) ?? "",
+                    form: clipText(String(row?.form ?? ""), 60) ?? "",
+                  }))
+                  .filter((row: { person: string; form: string }) => row.person && row.form)
+              : [],
+          }))
+          .filter((tense: { name: string; rows: unknown[] }) => tense.name && tense.rows.length > 0)
+      : [];
+    return jsonResponse({ isVerb: parsed.isVerb !== false && tenses.length > 0, tenses });
+  } catch {
+    return errorResponse("Failed to parse Claude response", 502);
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204 });
+    }
+
+    if (request.method === "GET" || request.method === "HEAD") {
+      const shared = handleShareGet(request, env);
+      if (shared) return shared;
     }
 
     if (request.method !== "POST") {
@@ -885,12 +1265,28 @@ export default {
           return await handleSuggest(request, env);
         case "/tts":
           return await handleTTS(request, env);
+        case "/voices":
+          return await handleVoices(request, env);
         case "/extract-words":
           return await handleExtractWords(request, env);
         case "/story":
           return await handleStory(request, env);
         case "/forms":
           return await handleForms(request, env);
+        case "/conjugate":
+          return await handleConjugate(request, env);
+        case "/check-sentence":
+          return await handleCheckSentence(request, env);
+        case "/path":
+          return await handlePath(request, env);
+        case "/step":
+          return await handleStep(request, env);
+        case "/check-answer":
+          return await handleCheckAnswer(request, env);
+        case "/level-check":
+          return await handleLevelCheck(request, env);
+        case "/events":
+          return await handleEvents(request, env.EVENTS);
         default:
           return errorResponse("Not found", 404);
       }

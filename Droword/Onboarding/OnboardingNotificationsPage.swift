@@ -23,6 +23,7 @@ struct NotificationPreferencesForm: View {
     @AppStorage(AppStorageKeys.notifVocabStartMinute) private var vocabStartMinute: Int = 0
     @AppStorage(AppStorageKeys.notifVocabEndHour) private var vocabEndHour: Int = 18
     @AppStorage(AppStorageKeys.notifVocabEndMinute) private var vocabEndMinute: Int = 0
+    @AppStorage(AppStorageKeys.notifQuizEnabled) private var quizEnabled: Bool = true
 
     @State private var rescheduleTask: Task<Void, Never>?
 
@@ -117,6 +118,23 @@ struct NotificationPreferencesForm: View {
                 .clipShape(RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous))
                 .animation(.easeInOut(duration: 0.25), value: dailyReminderEnabled)
 
+                sectionHeader("Quick quiz")
+
+                VStack(alignment: .leading, spacing: 6) {
+                    toggleRow(
+                        icon: "questionmark.bubble",
+                        title: "Quiz me in notifications",
+                        isOn: $quizEnabled
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous))
+
+                    Text("Once a day I ask one word. Press and hold the notification to see the answer and mark it, without opening the app.")
+                        .font(themeStore.regular(12))
+                        .foregroundStyle(themeStore.secondaryText)
+                        .padding(.horizontal, 20)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 sectionHeader("Vocabulary")
 
                 if vocabEnabled {
@@ -202,6 +220,7 @@ struct NotificationPreferencesForm: View {
         .onChange(of: dailyReminderHour) { _, _ in triggerReschedule() }
         .onChange(of: dailyReminderMinute) { _, _ in triggerReschedule() }
         .onChange(of: vocabEnabled) { _, _ in triggerReschedule() }
+        .onChange(of: quizEnabled) { _, _ in triggerReschedule() }
         .onChange(of: vocabShowTranscription) { _, _ in triggerReschedule() }
         .onChange(of: vocabShowTranslation) { _, _ in triggerReschedule() }
         .onChange(of: vocabIncludeMastered) { _, _ in triggerReschedule() }

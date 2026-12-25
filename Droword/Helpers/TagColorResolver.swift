@@ -6,7 +6,7 @@ private var _tagColorCacheRevision: Int = -1
 extension ThemeStore {
     func colorForTag(_ tag: String) -> Color {
         switch tag {
-        case "Travel": return accentBlue
+        case "Travel": return iconBlue
         case "Movie": return accentPink
         case "Street": return accentPurple
         case "Social media": return accentGold

@@ -7,6 +7,12 @@ struct OnboardingLanguagePage: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
                 VStack(spacing: 24) {
+                    OnboardingHeader(
+                        title: "Pick your languages",
+                        subtitle: "The one you speak and the one you want to learn."
+                    )
+                    .padding(.horizontal, 20)
+
                     LanguagePairHero(
                         nativeName: languageStore.nativeLanguage,
                         learningName: languageStore.learningLanguage,
@@ -49,15 +55,10 @@ struct OnboardingLevelPage: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("What's your level?")
-                            .font(themeStore.display(32))
-                            .foregroundStyle(themeStore.mainText)
-                        Text("We'll match examples to how much you already know.")
-                            .font(themeStore.regular(15))
-                            .foregroundStyle(themeStore.secondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    OnboardingHeader(
+                        title: "What's your level?",
+                        subtitle: "I'll pick words and examples that fit. You can change this later."
+                    )
                     .padding(.horizontal, 20)
 
                     LanguageLevelPicker(showTitle: false)
@@ -65,6 +66,27 @@ struct OnboardingLevelPage: View {
                 .padding(.top, 54)
                 .padding(.bottom, 12)
         }
+    }
+}
+
+struct OnboardingHeader: View {
+    @EnvironmentObject private var themeStore: ThemeStore
+
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(themeStore.display(32))
+                .foregroundStyle(themeStore.mainText)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(subtitle)
+                .font(themeStore.regular(16))
+                .foregroundStyle(themeStore.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

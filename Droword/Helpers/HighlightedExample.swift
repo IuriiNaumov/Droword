@@ -10,9 +10,9 @@ enum HighlightedExample {
         baseFont: UIFont? = nil,
         highlightFont: UIFont? = nil
     ) -> AttributedString {
-        let regular = baseFont ?? UIFont(name: "Poppins-Regular", size: 16)
+        let regular = baseFont ?? UIFont(name: "Onest-Regular", size: 16)
             ?? .systemFont(ofSize: 16)
-        let bold = highlightFont ?? UIFont(name: "Poppins-Bold", size: regular.pointSize)
+        let bold = highlightFont ?? UIFont(name: "Onest-Bold", size: regular.pointSize)
             ?? .systemFont(ofSize: regular.pointSize, weight: .bold)
         let gold = highlightColor ?? UIColor(Color("AccentGold"))
 

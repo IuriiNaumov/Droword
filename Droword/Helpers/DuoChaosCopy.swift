@@ -113,18 +113,18 @@ enum DuoChaosCopy {
             "pt-PT": "Quase"
         ],
         [
-            "en": "Try again",
-            "ru": "Попробуй еще раз",
-            "de": "Noch einmal",
-            "es": "Inténtalo otra vez",
-            "fr": "Réessaie",
-            "ja": "もう一回",
-            "ko": "다시 해보자",
-            "ar": "جرّب مرة تانية",
-            "it": "Riprova",
-            "zh-Hans": "再试一次",
-            "zh-Hant": "再試一次",
-            "pt-PT": "Tenta outra vez"
+            "en": "Counted. Mind the spelling",
+            "ru": "Засчитано. Глянь на написание",
+            "de": "Zählt. Achte auf die Schreibweise",
+            "es": "Vale. Ojo con la ortografía",
+            "fr": "Validé. Attention à l'orthographe",
+            "ja": "正解！つづりに注意",
+            "ko": "정답 처리! 철자만 조심",
+            "ar": "محسوبة. انتبه للإملاء",
+            "it": "Valida. Occhio all'ortografia",
+            "zh-Hans": "算你对，注意拼写",
+            "zh-Hant": "算你對，注意拼寫",
+            "pt-PT": "Conta. Atenção à ortografia"
         ],
         [
             "en": "So close",
@@ -141,18 +141,18 @@ enum DuoChaosCopy {
             "pt-PT": "Tão perto"
         ],
         [
-            "en": "One more go",
-            "ru": "Ещё разок",
-            "de": "Noch ein Versuch",
-            "es": "Una más",
-            "fr": "Encore un essai",
-            "ja": "もう一回いける",
-            "ko": "한 번 더",
-            "ar": "مرة كمان",
-            "it": "Ancora una",
-            "zh-Hans": "再来一次",
-            "zh-Hant": "再來一次",
-            "pt-PT": "Mais uma"
+            "en": "Typo, but I'll count it",
+            "ru": "Опечатка, но засчитаю",
+            "de": "Tippfehler, aber zählt",
+            "es": "Errata, pero cuenta",
+            "fr": "Une coquille, mais ça compte",
+            "ja": "タイプミスだけどOK",
+            "ko": "오타지만 인정",
+            "ar": "غلطة إملائية، بس محسوبة",
+            "it": "Refuso, ma vale",
+            "zh-Hans": "有错字，但算对",
+            "zh-Hant": "有錯字，但算對",
+            "pt-PT": "Gralha, mas conta"
         ],
         ])
     }

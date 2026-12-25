@@ -141,7 +141,7 @@ struct StickerIcon: View {
         ZStack {
             solid(.badge, tone)
             shine(.badgeShine, tone.highlight, width: 5)
-            shine(mark, StickerTone.paper.face, width: 12)
+            shine(mark, tone.side, width: 12)
         }
     }
 

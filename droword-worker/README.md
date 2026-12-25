@@ -9,6 +9,16 @@ Cloudflare Worker, проксирующий запросы к Anthropic Claude �
 | POST | `/translate` | Перевод слова через Claude |
 | POST | `/suggest` | Подсказки слов через Claude |
 | POST | `/tts` | Озвучка через OpenAI TTS |
+| GET | `/w/<token>` | Веб-карточка слова, которым поделились (кнопки «Добавить в мой словарь» и App Store) |
+| GET | `/l/<token>` | Веб-список до 20 слов, которыми поделились (кнопка «Добавить в мой словарь» → `droword://list/<token>`) |
+| GET | `/.well-known/apple-app-site-association` | Универсальные ссылки `/w/*` и `/l/*` для `587TJ8A7UX.com.droword` |
+| POST | `/events` | Анонимные события приложения → Cloudflare Analytics Engine (binding `EVENTS`, dataset `droword_events`; без привязки ответ `stored: 0`) |
+| POST | `/check-sentence` | Проверка предложения ученика со словом: `usesWord`, `ok`, `corrected`, `note` |
+| POST | `/conjugate` | Спряжение глагола: `isVerb`, `tenses[{name, original, rows[{person, form}]}]` (20/мин, 150/день на IP) |
+| POST | `/path` | Путь из 12 шагов под язык и уровень (`steps[{id, kind, title, goal}]`, 6/мин, 30/день) |
+| POST | `/step` | Мини-урок шага: объяснение, примеры, диалог, 4 упражнения, слова, вопрос (10/мин, 80/день) |
+| POST | `/check-answer` | Проверка свободного ответа: `ok`, `corrected`, `note`, `mistakes[{label, fix}]` (12/мин, 80/день) |
+| POST | `/level-check` | 12 вопросов A1–C2 для проверки уровня (4/мин, 10/день) |
 
 ## Установка
 
@@ -31,6 +41,8 @@ Worker будет доступен на `http://localhost:8787`.
 ANTHROPIC_API_KEY=sk-ant-...
 OPENAI_API_KEY=sk-proj-...
 APP_KEY=...
+AZURE_SPEECH_KEY=...
+AZURE_SPEECH_REGION=swedencentral
 ```
 
 ## Деплой
@@ -47,6 +59,8 @@ npx wrangler login
 npx wrangler secret put ANTHROPIC_API_KEY
 npx wrangler secret put OPENAI_API_KEY
 npx wrangler secret put APP_KEY
+npx wrangler secret put AZURE_SPEECH_KEY
+npx wrangler secret put AZURE_SPEECH_REGION
 ```
 
 ### 3. Задеплой

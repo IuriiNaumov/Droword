@@ -79,7 +79,7 @@ FRAMES = [
 
 
 def font(size: int, cyrillic: bool = False) -> ImageFont.FreeTypeFont:
-    paths = [Path("/Library/Fonts/SF-Compact-Display-Black.otf"), Path("/System/Library/Fonts/Supplemental/Arial Black.ttf")] if cyrillic else [FONTS / "Poppins-Black.ttf"]
+    paths = [Path("/Library/Fonts/SF-Compact-Display-Black.otf"), Path("/System/Library/Fonts/Supplemental/Arial Black.ttf")] if cyrillic else [FONTS / "Onest-Black.ttf"]
     for path in paths:
         if path.exists():
             return ImageFont.truetype(str(path), size=size)

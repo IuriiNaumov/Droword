@@ -16,6 +16,7 @@ struct AddWordView: View {
     @State private var showOfflineToast = false
     @State private var showDuplicateAlert = false
     @State private var showErrorToast = false
+    @State private var limitKind: DailyLimitKind?
     @State private var offeredLanguage: String?
     @State private var pendingTranslation: TranslationResult?
     @State private var showScanWords = false
@@ -63,7 +64,7 @@ struct AddWordView: View {
                         commentSection
                         Group {
                             if didAppear {
-                                TagsView(selectedTag: $selectedTag, showManagementControls: false)
+                                TagsView(selectedTag: $selectedTag, showManagementControls: false, wraps: true)
                                     .environmentObject(store)
                             } else {
                                 Color.clear.frame(height: 1)
@@ -103,6 +104,7 @@ struct AddWordView: View {
             }
             .disabled(isAdding)
             .background(themeStore.appBg.ignoresSafeArea())
+            .toolbarBackground(.hidden, for: .navigationBar)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -188,6 +190,7 @@ struct AddWordView: View {
                 )
                 .environmentObject(themeStore)
             }
+            .dailyLimitCover($limitKind, onClose: { dismiss() })
         }
         .overlay(alignment: .top) {
             if showOfflineToast {
@@ -218,6 +221,11 @@ struct AddWordView: View {
 
             if !didAppear { didAppear = true }
         }
+        .task {
+            guard word.isEmpty else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            if focusedField == nil { focusedField = .word }
+        }
         .onChange(of: isAdding) { _, adding in
             if adding {
                 Haptics.startHeartbeat()
@@ -240,9 +248,7 @@ struct AddWordView: View {
 
     private var wordSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Word or phrase *")
-                .font(themeStore.regular(18))
-                .foregroundStyle(themeStore.secondaryText)
+            FormFieldLabel(title: "Word or phrase *")
 
             ZStack(alignment: .topLeading) {
                 if word.isEmpty {
@@ -267,7 +273,7 @@ struct AddWordView: View {
             }
             .background(
                 RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
-                    .fill(themeStore.isPixel ? themeStore.cardBg : themeStore.dividerColor.opacity(0.55))
+                    .fill(themeStore.fieldFill)
             )
             .pixelFrame(themeStore)
         }
@@ -275,9 +281,7 @@ struct AddWordView: View {
 
     private var translationSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Translation")
-                .font(themeStore.regular(18))
-                .foregroundStyle(themeStore.secondaryText)
+            FormFieldLabel(title: "Translation")
 
             FormTextField(
                 title: translationPlaceholder,
@@ -294,9 +298,7 @@ struct AddWordView: View {
 
     private var commentSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Memory hint")
-                .font(themeStore.regular(18))
-                .foregroundStyle(themeStore.secondaryText.opacity(0.9))
+            FormFieldLabel(title: "Memory hint")
 
             FormTextField(
                 title: commentPlaceholder,
@@ -322,9 +324,8 @@ struct AddWordView: View {
         let canUseAI = isPremium || DailyLimitsManager.canTranslate
 
         guard canUseAI else {
-            addWordOffline(trimmedWord, showToast: false)
-            showErrorToast = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { dismiss() }
+            addWordOffline(trimmedWord, closes: false)
+            limitKind = .aiCards
             return
         }
 
@@ -459,7 +460,7 @@ struct AddWordView: View {
         dismiss()
     }
 
-    private func addWordOffline(_ trimmedWord: String, showToast: Bool = false) {
+    private func addWordOffline(_ trimmedWord: String, showToast: Bool = false, closes: Bool = true) {
         let trimmedTranslation = translation.trimmingCharacters(in: .whitespacesAndNewlines)
         let newWord = StoredWord(
             word: trimmedWord,
@@ -474,6 +475,7 @@ struct AddWordView: View {
         )
         store.add(newWord)
         if selectedTag != nil { DailyChallengeManager.shared.recordTaggedWordAdded() }
+        guard closes else { return }
         if showToast {
             showOfflineToast = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { dismiss() }

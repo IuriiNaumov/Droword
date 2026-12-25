@@ -5,18 +5,16 @@ struct WordPack: Identifiable {
     let icon: String
     let titleKey: LocalizedStringKey
     let descriptionKey: LocalizedStringKey
-    let wordCount: Int = 20
 }
 
-struct WordPackTracker {
-    static func isCompleted(packID: String, learning: String, native: String) -> Bool {
-        let key = "wordPack_\(packID)_\(learning)_\(native)_completed"
-        return UserDefaults.standard.bool(forKey: key)
+enum WordPackProgress {
+    static func dictionaryKeys(_ words: [StoredWord]) -> Set<String> {
+        Set(words.map { $0.word.lowercased() })
     }
 
-    static func markCompleted(packID: String, learning: String, native: String) {
-        let key = "wordPack_\(packID)_\(learning)_\(native)_completed"
-        UserDefaults.standard.set(true, forKey: key)
+    static func remainingCount(packID: String, learning: String, native: String, saved: Set<String>) -> Int? {
+        guard let words = WordPacksData.words(packID: packID, learning: learning, native: native) else { return nil }
+        return words.filter { !saved.contains($0.word.lowercased()) }.count
     }
 }
 

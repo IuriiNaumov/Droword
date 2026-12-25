@@ -31,6 +31,8 @@ struct StickerSurface<S: Shape>: View {
                 shape.fill(colors.side).offset(x: 4 * step, y: 4 * step)
                 shape.fill(colors.face)
                 shape.stroke(colors.line, style: StrokeStyle(lineWidth: 3.5 * step, lineJoin: .miter))
+            case .flat:
+                shape.fill(colors.face)
             }
         }
     }
