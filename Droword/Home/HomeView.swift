@@ -681,7 +681,7 @@ struct HomeView: View {
                 }
 
                 if network.isConnected,
-                   suggested.isLoading || !suggested.suggestedWords.isEmpty || suggested.lastError != nil {
+                   suggested.hasContent(for: languageStore.learningLanguage) {
                     SuggestedWordsView()
                         .environmentObject(suggested)
                         .padding(.horizontal, 20)
@@ -746,6 +746,12 @@ struct HomeView: View {
                     .padding(.top, 4)
                 } else {
                     let empty = DuoChaosCopy.homeEmpty(hasWords: hasEverAddedWord)
+                    Text("Recently added")
+                        .zoomerTitle(22)
+                        .environmentObject(themeStore)
+                        .padding(.horizontal, 36)
+                        .padding(.top, 4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     PracticeEmptyContent(
                         icon: "text.badge.plus",
                         title: hasEverAddedWord
@@ -814,6 +820,7 @@ struct HomeView: View {
             considerProInvite()
         }
         .onChange(of: store.revision) { _, _ in refreshCachedWordData() }
+        .onChange(of: languageStore.learningLanguage) { _, _ in refreshCachedWordData() }
         .onChange(of: badgeStore.quizCompletions) { _, _ in presentPendingBadgeCelebrationIfNeeded() }
         .onChange(of: badgeStore.suggestedWordsAccepted) { _, _ in presentPendingBadgeCelebrationIfNeeded() }
         .onChange(of: badgeStore.dailyGoalCompletions) { _, _ in presentPendingBadgeCelebrationIfNeeded() }
@@ -889,7 +896,11 @@ struct HomeView: View {
     }
 
     private func refreshCachedWordData() {
-        cachedRecentWords = Array(store.words.sorted(by: { $0.dateAdded > $1.dateAdded }).prefix(3))
+        let language = languageStore.learningLanguage
+        cachedRecentWords = Array(store.words
+            .filter { $0.fromLanguage == language }
+            .sorted(by: { $0.dateAdded > $1.dateAdded })
+            .prefix(3))
     }
 
     private var todaysLessonWords: [StoredWord] {

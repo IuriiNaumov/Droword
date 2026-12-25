@@ -10,6 +10,9 @@ final class SuggestedWordsStore: ObservableObject {
     @Published var topic: String? = nil {
         didSet { saveToDisk() }
     }
+    @Published var language: String? = nil {
+        didSet { saveToDisk() }
+    }
     @Published var isLoading = false
     @Published var lastError: String? = nil
 
@@ -53,6 +56,7 @@ final class SuggestedWordsStore: ObservableObject {
                 preferredTopics: LearningProfileStore.shared.preferredTopicLabels,
                 learningGoal: LearningProfileStore.shared.goal.localizedTitle
             )
+            self.language = currentLanguage
             self.topic = result.topic
             self.suggestedWords = result.suggestions
             if !result.suggestions.isEmpty {
@@ -69,7 +73,22 @@ final class SuggestedWordsStore: ObservableObject {
         }
     }
 
+    static let visibleLimit = 3
+
+    func words(for learningLanguage: String) -> [SuggestedWord] {
+        guard language == learningLanguage else { return [] }
+        return Array(suggestedWords.prefix(Self.visibleLimit))
+    }
+
+    func hasContent(for learningLanguage: String) -> Bool {
+        isLoading || lastError != nil || !words(for: learningLanguage).isEmpty
+    }
+
     func accept(_ word: SuggestedWord, store: WordsStore, languageStore: LanguageStore) async {
+        guard language == languageStore.learningLanguage else {
+            suggestedWords.removeAll { $0.id == word.id }
+            return
+        }
         if word.hasFullCard {
             store.add(storedWord(from: word, languageStore: languageStore))
             suggestedWords.removeAll { $0.id == word.id }
@@ -139,10 +158,11 @@ final class SuggestedWordsStore: ObservableObject {
     private struct DiskData: Codable {
         let topic: String?
         let words: [SuggestedWord]
+        var language: String? = nil
     }
 
     private func saveToDisk() {
-        let data = DiskData(topic: topic, words: suggestedWords)
+        let data = DiskData(topic: topic, words: suggestedWords, language: language)
         do {
             let encoded = try JSONEncoder().encode(data)
             try encoded.write(to: Self.fileURL, options: .atomic)
@@ -160,6 +180,7 @@ final class SuggestedWordsStore: ObservableObject {
             let decoded = try JSONDecoder().decode(DiskData.self, from: data)
             self.suggestedWords = decoded.words
             self.topic = decoded.topic
+            self.language = decoded.language
         } catch {
             #if DEBUG
             print("⚠️ Failed to load suggested words: \(error)")

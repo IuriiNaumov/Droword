@@ -399,7 +399,7 @@ struct DailyLessonCard: View {
 #Preview {
     DailyLessonCard(plan: DailyLessonPlan(
         title: "Today's lesson",
-        subtitle: "8 words · 3 due · Mixed",
+        subtitle: "3 new · 5 to review",
         words: [],
         minutes: 4,
         styleLabel: "Mixed",

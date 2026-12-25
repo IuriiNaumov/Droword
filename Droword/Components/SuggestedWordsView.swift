@@ -9,16 +9,22 @@ struct SuggestedWordsView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var addingWordID: UUID?
+    @State private var expandedID: UUID?
     @State private var dealt: Set<UUID> = []
     @State private var titleBurst = 0
     @State private var acceptBurst = 0
 
+    private var words: [SuggestedWord] {
+        suggested.words(for: languageStore.learningLanguage)
+    }
+
     var body: some View {
-        if suggested.isLoading || !suggested.suggestedWords.isEmpty || suggested.lastError != nil {
+        if suggested.hasContent(for: languageStore.learningLanguage) {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Suggestions")
                     .font(themeStore.display(24))
                     .foregroundStyle(themeStore.mainText)
+                    .accessibilityAddTraits(.isHeader)
                     .overlay {
                         StarBurst(trigger: titleBurst, radius: 70, starSize: 16)
                     }
@@ -33,80 +39,181 @@ struct SuggestedWordsView: View {
                         subtitle: LocalizedStringKey(lastError),
                         useCard: true
                     )
-                    .padding(.horizontal, 16)
                 }
 
                 if suggested.isLoading {
                     SuggestedWordsSkeletonView()
                         .transition(.opacity.combined(with: .scale))
-                } else {
-                    VStack(spacing: 16) {
-                        ForEach(Array(suggested.suggestedWords.enumerated()), id: \.element.id) { index, word in
+                } else if !words.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(Array(words.enumerated()), id: \.element.id) { index, word in
                             let isDealt = dealt.contains(word.id)
-                            SelectableWordCard(
-                                word: word.word.displayCapitalized,
-                                translation: word.translation.displayCapitalized,
-                                type: word.type,
-                                transcription: word.transcription,
-                                example: word.example,
-                                explanation: word.explanation,
-                                breakdown: word.breakdown,
-                                collocations: word.collocations,
-                                synonyms: word.synonyms,
-                                antonyms: word.antonyms,
-                                forms: word.forms,
-                                isAdding: addingWordID == word.id,
-                                onAdd: {
-                                    guard addingWordID == nil else { return }
-                                    Haptics.softTap()
-                                    addingWordID = word.id
-                                    Task {
-                                        await suggested.accept(word, store: store, languageStore: languageStore)
-                                        badgeStore.recordSuggestedWordAccepted()
-                                        addingWordID = nil
-                                        Haptics.quizMatch()
-                                        acceptBurst += 1
-                                    }
-                                },
-                                onSkip: {
-                                    suggested.skip(word)
-                                }
-                            )
-                            .compositingGroup()
-                            .shadow(color: themeStore.accentPurple.opacity(0.35), radius: 14)
-                            .shadow(color: themeStore.accentPurple.opacity(0.15), radius: 28, y: 6)
-                            .opacity(isDealt ? 1 : 0)
-                            .offset(y: isDealt ? 0 : 60)
-                            .rotationEffect(.degrees(isDealt ? 0 : (index.isMultiple(of: 2) ? -5 : 5)))
-                            .scaleEffect(isDealt ? 1 : 0.88)
-                            .transition(.scale.combined(with: .opacity))
+                            if index > 0 {
+                                Rectangle()
+                                    .fill(themeStore.dividerColor)
+                                    .frame(height: 1)
+                                    .padding(.leading, DesignSpacing.md)
+                            }
+                            row(word)
+                                .opacity(isDealt ? 1 : 0)
+                                .offset(y: isDealt ? 0 : 24)
+                                .scaleEffect(isDealt ? 1 : 0.94)
                         }
                     }
+                    .background(
+                        RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
+                            .fill(themeStore.isGlass ? Color.clear : themeStore.cardBg)
+                    )
+                    .modifier(GlassCardModifier(isGlass: themeStore.isGlass, cornerRadius: themeStore.cardRadius))
                     .overlay(alignment: .top) {
                         StarBurst(trigger: acceptBurst, radius: 110, starSize: 20, ringColor: themeStore.mainAccentColor)
-                            .padding(.top, 40)
+                            .padding(.top, 30)
                     }
                 }
             }
             .padding(.bottom, 8)
             .animation(.easeInOut(duration: 0.3), value: suggested.isLoading)
+            .animation(.spring(response: 0.35, dampingFraction: 0.85), value: words.map(\.id))
             .transition(.opacity.combined(with: .slide))
             .onAppear {
                 if !suggested.isLoading {
-                    dealt = Set(suggested.suggestedWords.map(\.id))
+                    dealt = Set(words.map(\.id))
                 }
             }
             .onChange(of: suggested.isLoading) { _, loading in
                 if !loading { dealCards() }
             }
-            .onChange(of: suggested.suggestedWords.map(\.id)) { _, _ in
+            .onChange(of: words.map(\.id)) { _, _ in
                 if !suggested.isLoading { dealCards() }
             }
         }
     }
 
+    private func row(_ word: SuggestedWord) -> some View {
+        let expanded = expandedID == word.id
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Button {
+                    Haptics.softTap()
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                        expandedID = expanded ? nil : word.id
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: word.word.displayCapitalized)
+                                .font(themeStore.semibold(17))
+                                .foregroundStyle(themeStore.mainText)
+                            Text(verbatim: word.translation.displayCapitalized)
+                                .font(themeStore.regular(14))
+                                .foregroundStyle(themeStore.secondaryText)
+                                .lineLimit(expanded ? nil : 1)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(themeStore.secondaryText.opacity(0.45))
+                            .rotationEffect(.degrees(expanded ? 180 : 0))
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text(expanded ? "Hide details" : "Show details"))
+
+                WordSpeakButton(text: word.word, language: suggested.language)
+
+                addButton(word)
+            }
+
+            if expanded {
+                details(word)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .padding(.leading, DesignSpacing.md)
+        .padding(.trailing, 8)
+        .padding(.vertical, 10)
+    }
+
+    private func addButton(_ word: SuggestedWord) -> some View {
+        Button {
+            guard addingWordID == nil else { return }
+            Haptics.softTap()
+            addingWordID = word.id
+            Task {
+                await suggested.accept(word, store: store, languageStore: languageStore)
+                badgeStore.recordSuggestedWordAccepted()
+                addingWordID = nil
+                if expandedID == word.id { expandedID = nil }
+                Haptics.quizMatch()
+                acceptBurst += 1
+            }
+        } label: {
+            ZStack {
+                Circle()
+                    .fill(themeStore.mainAccentColor)
+                    .frame(width: 36, height: 36)
+                if addingWordID == word.id {
+                    ProgressView()
+                        .tint(.white)
+                } else {
+                    AddPlusIcon(size: 15)
+                        .foregroundStyle(.white)
+                }
+            }
+            .frame(width: 44, height: 44)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(addingWordID != nil)
+        .accessibilityLabel(Text("Add \(word.word.displayCapitalized)"))
+    }
+
+    @ViewBuilder
+    private func details(_ word: SuggestedWord) -> some View {
+        let meta = [word.transcription, word.type.map(WordTypeLabel.display)]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        VStack(alignment: .leading, spacing: 8) {
+            if !meta.isEmpty {
+                Text(verbatim: meta.joined(separator: " · "))
+                    .font(themeStore.regular(14))
+                    .foregroundStyle(themeStore.secondaryText)
+            }
+            if let example = word.example, !example.isEmpty {
+                Text(verbatim: example)
+                    .font(themeStore.regular(16))
+                    .foregroundStyle(themeStore.mainText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let explanation = word.explanation, !explanation.isEmpty {
+                Text(verbatim: explanation)
+                    .font(themeStore.regular(15))
+                    .foregroundStyle(themeStore.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Button {
+                Haptics.softTap()
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                    expandedID = nil
+                    suggested.skip(word)
+                }
+            } label: {
+                Text("Skip")
+                    .font(themeStore.medium(15))
+                    .foregroundStyle(themeStore.secondaryText)
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.trailing, 8)
+        .padding(.bottom, 4)
+    }
+
     private func dealCards() {
-        let ids = suggested.suggestedWords.map(\.id).filter { !dealt.contains($0) }
+        let ids = words.map(\.id).filter { !dealt.contains($0) }
         guard !ids.isEmpty else { return }
         guard !reduceMotion else {
             dealt.formUnion(ids)
@@ -165,6 +272,7 @@ extension Color {
     let mockStore = WordsStore()
     let suggested: SuggestedWordsStore = {
         let s = SuggestedWordsStore()
+        s.language = LanguageStore().learningLanguage
         s.suggestedWords = [
             SuggestedWord(
                 word: "cabeza",

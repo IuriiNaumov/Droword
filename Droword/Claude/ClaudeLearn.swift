@@ -32,12 +32,14 @@ struct PathStep: Codable, Equatable, Hashable, Identifiable {
 struct StepContent: Codable, Equatable {
     struct Example: Codable, Equatable, Hashable {
         let text: String
+        var reading: String? = nil
         let translation: String
     }
 
     struct Line: Codable, Equatable, Hashable {
         let speaker: String
         let text: String
+        var reading: String? = nil
         let translation: String
     }
 
@@ -57,6 +59,7 @@ struct StepContent: Codable, Equatable {
 
     struct NewWord: Codable, Equatable, Hashable {
         let word: String
+        var reading: String? = nil
         let translation: String
     }
 
@@ -66,6 +69,7 @@ struct StepContent: Codable, Equatable {
     let exercises: [Exercise]
     let words: [NewWord]
     let question: String
+    var questionReading: String? = nil
     let questionHint: String
 }
 

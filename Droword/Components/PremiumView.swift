@@ -120,6 +120,20 @@ struct PremiumView: View {
             .accessibilityHidden(selectedFeature != nil)
             .overlay {
                 if selectedFeature != nil {
+                    GeometryReader { geo in
+                        VStack(spacing: 0) {
+                            themeStore.appBg
+                                .frame(height: geo.safeAreaInsets.top)
+                            Spacer(minLength: 0)
+                        }
+                        .ignoresSafeArea()
+                    }
+                    .allowsHitTesting(false)
+                    .transition(.identity)
+                }
+            }
+            .overlay {
+                if selectedFeature != nil {
                     Color.black.opacity(0.35)
                         .ignoresSafeArea()
                         .onTapGesture { setFeature(nil) }
@@ -219,7 +233,8 @@ struct PremiumView: View {
             .padding(.bottom, 24)
             .iPadContentWidth(600)
         }
-        .solidTopEdge(selectedFeature == nil ? themeStore.appBg : themeStore.appBg.mix(with: .black, by: 0.35))
+        .toolbarBackground(themeStore.appBg, for: .navigationBar)
+        .toolbarBackground(selectedFeature == nil ? .visible : .hidden, for: .navigationBar)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if showsPurchase {
                 pinnedCTA

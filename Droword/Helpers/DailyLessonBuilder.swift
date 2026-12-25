@@ -102,10 +102,8 @@ enum DailyLessonBuilder {
                 canStart: selected.count >= minWords,
                 eligibleCount: eligibleCount,
                 snapshot: snapshot,
-                style: profile.style,
-                topics: topicLabels,
                 wordCount: selected.count,
-                dueCount: dueCount,
+                newCount: selected.filter { !$0.introduced }.count,
                 nextReviewCount: next.count
             ),
             words: selected,
@@ -224,10 +222,8 @@ enum DailyLessonBuilder {
         canStart: Bool,
         eligibleCount: Int,
         snapshot: LessonSnapshot?,
-        style: LearningStyle,
-        topics: [String],
         wordCount: Int,
-        dueCount: Int,
+        newCount: Int,
         nextReviewCount: Int
     ) -> String {
         if done {
@@ -243,12 +239,7 @@ enum DailyLessonBuilder {
             }
             return String(localized: "Add \(need) more words to unlock today's lesson.")
         }
-        return lessonSubtitle(
-            style: style,
-            topics: topics,
-            wordCount: wordCount,
-            dueCount: dueCount
-        )
+        return lessonSubtitle(newCount: newCount, reviewCount: max(0, wordCount - newCount))
     }
 
     private static func lessonTitle(goal: LearningGoal) -> String {
@@ -262,24 +253,17 @@ enum DailyLessonBuilder {
         }
     }
 
-    private static func lessonSubtitle(
-        style: LearningStyle,
-        topics: [String],
-        wordCount: Int,
-        dueCount: Int
-    ) -> String {
-        var parts: [String] = []
-        if wordCount > 0 {
-            parts.append(String(localized: "\(wordCount) words"))
+    static func lessonSubtitle(newCount: Int, reviewCount: Int) -> String {
+        switch (newCount, reviewCount) {
+        case (0, 0):
+            return ""
+        case (0, _):
+            return String(localized: "\(reviewCount) words to review")
+        case (_, 0):
+            return String(localized: "\(newCount) new words")
+        default:
+            return String(localized: "\(newCount) new · \(reviewCount) to review")
         }
-        if dueCount > 0 {
-            parts.append(String(localized: "\(dueCount) due"))
-        }
-        parts.append(style.localizedTitle)
-        if !topics.isEmpty {
-            parts.append(topics.joined(separator: " · "))
-        }
-        return parts.joined(separator: " · ")
     }
 
     private static func doneSubtitle(

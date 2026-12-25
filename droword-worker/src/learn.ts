@@ -55,6 +55,10 @@ function level(value: unknown): string {
 }
 
 async function askClaude(env: LearnEnv, prompt: string, maxTokens: number): Promise<any | null> {
+  return (await askOnce(env, prompt, maxTokens)) ?? (await askOnce(env, prompt, maxTokens));
+}
+
+async function askOnce(env: LearnEnv, prompt: string, maxTokens: number): Promise<any | null> {
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -99,14 +103,44 @@ async function readBase(request: Request): Promise<{ base: Base; raw: any } | Re
 
 const KINDS = ["grammar", "phrases", "listening", "speaking"];
 
+function script(name: string): string {
+  const char = name.trim().codePointAt(0) ?? 0;
+  if (char < 0x0250) return "latin";
+  if (char >= 0x0370 && char < 0x0400) return "greek";
+  if (char >= 0x0400 && char < 0x0530) return "cyrillic";
+  if (char >= 0x0590 && char < 0x0600) return "hebrew";
+  if (char >= 0x0600 && char < 0x0700) return "arabic";
+  if (char >= 0x0900 && char < 0x0980) return "devanagari";
+  if (char >= 0x0e00 && char < 0x0e80) return "thai";
+  if (char >= 0xac00 && char < 0xd7b0) return "hangul";
+  return "cjk";
+}
+
+function needsReading(base: Base): boolean {
+  const learning = script(base.learningLanguage);
+  if (learning === "latin") return false;
+  return learning !== script(base.nativeLanguage) || learning === "cjk";
+}
+
+function readingRule(base: Base): string {
+  return `a "reading" in Latin letters for every ${base.learningLanguage} text (${
+    base.learningLanguage === "中文" ? "pinyin with tone marks" : base.learningLanguage === "日本語" ? "Hepburn romaji" : "standard romanization"
+  })`;
+}
+
+function isBeginner(base: Base): boolean {
+  return base.level === "A1" || base.level === "A2";
+}
+
 export async function handlePath(request: Request, env: LearnEnv): Promise<Response> {
   const read = await readBase(request);
   if (read instanceof Response) return read;
   const { base, raw } = read;
   const known = words(raw?.knownWords, 40);
   const done = words(raw?.doneTitles, 30);
+  const scriptFirst = needsReading(base) && base.level === "A1" && known.length < 10 && done.length === 0;
 
-  const prompt = `Plan the next small steps for a learner of ${base.learningLanguage} at CEFR ${base.level}. Their native language is ${base.nativeLanguage}.
+  const prompt = `Plan the next small steps for a learner of ${base.learningLanguage} at CEFR ${base.level}. Their native language is ${base.nativeLanguage}.${scriptFirst ? `\nThey cannot read the ${base.learningLanguage} writing system yet, so step 1 MUST teach its first letters or characters and how they sound.` : ""}
 ${known.length ? `Words they already saved: ${known.join(", ")}.` : "They are just starting."}
 ${done.length ? `Steps they already finished (do not repeat them): ${done.join("; ")}.` : ""}
 
@@ -114,6 +148,7 @@ Make exactly 12 steps in the order a good ${base.level} course teaches them for 
 - Mix kinds: about 6 "grammar" (one rule or form), 3 "phrases" (useful chunks for a real situation), 2 "listening" (a short everyday dialog), 1 "speaking" (say something about yourself).
 - Start from what a ${base.level} learner needs first. A1 starts with greetings, saying who you are, the most basic verbs and articles of ${base.learningLanguage}.
 - Respect ${base.learningLanguage} specifics (for example articles and gender for French, particles for Japanese, cases for Russian or German, tones for Chinese).
+${scriptFirst ? `- Step 1 must be "grammar": the first letters or characters of the ${base.learningLanguage} writing system and how they sound.\n` : ""}- Every step teaches something different. Use the standard language, not regional dialect forms. Never repeat the same form twice in a title.
 - "title": short, in ${base.nativeLanguage}, max 5 words, may include a ${base.learningLanguage} example in it (e.g. "Артикли le, la, les").
 - "goal": one line in ${base.nativeLanguage}, max 12 words: what the learner can do after the step.
 - "id": short lowercase slug in English, unique.
@@ -150,6 +185,8 @@ export async function handleStep(request: Request, env: LearnEnv): Promise<Respo
   if (!title) return fail("Missing required field: title", 400);
 
   const listening = kind === "listening";
+  const reading = needsReading(base);
+  const noTyping = reading && isBeginner(base);
   const prompt = `Write one 2-minute micro lesson for a learner of ${base.learningLanguage} (CEFR ${base.level}, native ${base.nativeLanguage}).
 Topic: "${title}"${goal ? ` — goal: ${goal}` : ""}.
 ${known.length ? `Use these words they know wherever natural: ${known.join(", ")}.` : ""}
@@ -157,27 +194,27 @@ ${mistakes.length ? `They recently made these mistakes, so aim the lesson at the
 
 Rules:
 - "explanation": 2 to 4 short sentences in ${base.nativeLanguage}. Plain words, one idea, like a friendly tutor. No long grammar terms.
-- "examples": 3 short sentences in ${base.learningLanguage} at ${base.level} with a ${base.nativeLanguage} "translation".
-- "exercises": exactly 4. Types:
+- "examples": 3 short sentences in ${base.learningLanguage} at ${base.level} with a ${base.nativeLanguage} "translation".${reading ? `\n- Give ${readingRule(base)}: in examples, dialog lines and words. The learner cannot read the script yet.` : ""}
+- "exercises": exactly 4, each about something taught in this lesson. Types:
   - "choice": "prompt" is a ${base.learningLanguage} sentence with "___" for the gap (or a question in ${base.nativeLanguage}), 3 "options", "answer" is one of them.
   - "order": "prompt" is the ${base.nativeLanguage} meaning, "answer" is the ${base.learningLanguage} sentence (3 to 7 words), "options" is [].
   - "type": "prompt" asks to write one word or short form, in ${base.nativeLanguage}, may quote a ${base.learningLanguage} sentence with "___"; "answer" is the exact form; "options" is [].
-  Use at least one of each type. "why": one short line in ${base.nativeLanguage} shown after answering.
+  ${noTyping ? `Use only "choice" and "order" (the learner has no ${base.learningLanguage} keyboard yet). Choice options are ${base.learningLanguage} text, never only romanization.` : `Use at least one of each type.`} "why": one short line in ${base.nativeLanguage} shown after answering. The answer must follow from the prompt alone.
 - ${listening ? `"dialog": a natural everyday dialog of 4 to 6 lines between A and B in ${base.learningLanguage} at ${base.level}, each with a ${base.nativeLanguage} "translation". The exercises must be about what was said in the dialog.` : `"dialog": [].`}
 - "words": up to 4 new useful ${base.learningLanguage} words or chunks from this lesson that a ${base.level} learner should save, with a ${base.nativeLanguage} "translation". Skip words from the known list.
-- "question": one open question in ${base.learningLanguage} the learner can answer in one sentence using the topic, plus "questionHint" in ${base.nativeLanguage}.
+- "question": one open question in ${base.learningLanguage} the learner can answer in one sentence using the topic, plus "questionHint" in ${base.nativeLanguage}.${noTyping ? ` Say in the hint that answering in Latin letters is fine.${reading ? ` Add "questionReading" in Latin letters.` : ""}` : reading ? ` Add "questionReading" in Latin letters.` : ""}
 - Correct spelling, accents and script for ${base.learningLanguage}.
 
 Return ONLY valid JSON:
-{ "explanation": "...", "examples": [ { "text": "...", "translation": "..." } ], "dialog": [ { "speaker": "A", "text": "...", "translation": "..." } ], "exercises": [ { "type": "choice", "prompt": "...", "options": ["..."], "answer": "...", "why": "..." } ], "words": [ { "word": "...", "translation": "..." } ], "question": "...", "questionHint": "..." }`;
+{ "explanation": "...", "examples": [ { "text": "...",${reading ? ' "reading": "...",' : ""} "translation": "..." } ], "dialog": [ { "speaker": "A", "text": "...",${reading ? ' "reading": "...",' : ""} "translation": "..." } ], "exercises": [ { "type": "choice", "prompt": "...", "options": ["..."], "answer": "...", "why": "..." } ], "words": [ { "word": "...",${reading ? ' "reading": "...",' : ""} "translation": "..." } ], "question": "...",${reading ? ' "questionReading": "...",' : ""} "questionHint": "..." }`;
 
-  const parsed = await askClaude(env, prompt, 2000);
+  const parsed = await askClaude(env, prompt, reading ? 2800 : 2200);
   if (!parsed) return fail("Upstream error");
 
   const pairs = (value: unknown, max: number) =>
     Array.isArray(value)
       ? value
-          .map((item: any) => ({ text: str(item?.text, 200), translation: str(item?.translation, 200) }))
+          .map((item: any) => ({ text: str(item?.text, 200), reading: str(item?.reading, 240), translation: str(item?.translation, 200) }))
           .filter((item) => item.text)
           .slice(0, max)
       : [];
@@ -194,6 +231,8 @@ Return ONLY valid JSON:
           return { type, prompt: str(item?.prompt, 220), options: type === "choice" ? options : [], answer, why: str(item?.why, 200) };
         })
         .filter((item: any) => item.prompt && item.answer && (item.type !== "choice" || item.options.length >= 2))
+        .filter((item: any) => item.type !== "order" || orderable(item.answer))
+        .filter((item: any) => item.type !== "type" || (!noTyping && item.answer.length <= 30))
         .slice(0, 6)
     : [];
   if (exercises.length < 2) return fail("Upstream error");
@@ -201,26 +240,41 @@ Return ONLY valid JSON:
   return json({
     explanation: str(parsed.explanation, 700),
     examples: pairs(parsed.examples, 4),
-    dialog: Array.isArray(parsed.dialog)
-      ? parsed.dialog
-          .map((line: any) => ({
-            speaker: str(line?.speaker, 2) === "B" ? "B" : "A",
-            text: str(line?.text, 200),
-            translation: str(line?.translation, 200),
-          }))
-          .filter((line: { text: string }) => line.text)
-          .slice(0, 8)
-      : [],
+    dialog: alternate(
+      Array.isArray(parsed.dialog)
+        ? parsed.dialog
+            .map((line: any) => ({
+              speaker: str(line?.speaker, 2) === "B" ? "B" : "A",
+              text: str(line?.text, 200),
+              reading: str(line?.reading, 240),
+              translation: str(line?.translation, 200),
+            }))
+            .filter((line: { text: string }) => line.text)
+            .slice(0, 8)
+        : []
+    ),
     exercises,
     words: Array.isArray(parsed.words)
       ? parsed.words
-          .map((item: any) => ({ word: str(item?.word, 60), translation: str(item?.translation, 120) }))
+          .map((item: any) => ({ word: str(item?.word, 60), reading: str(item?.reading, 80), translation: str(item?.translation, 120) }))
           .filter((item: { word: string; translation: string }) => item.word && item.translation)
           .slice(0, 4)
       : [],
     question: str(parsed.question, 200),
+    questionReading: str(parsed.questionReading, 240),
     questionHint: str(parsed.questionHint, 200),
   });
+}
+
+function orderable(answer: string): boolean {
+  const parts = answer.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return true;
+  return [...answer.replace(/[\p{P}\s]/gu, "")].length >= 4;
+}
+
+function alternate<T extends { speaker: string }>(lines: T[]): T[] {
+  if (lines.length < 2 || lines.some((line) => line.speaker !== lines[0].speaker)) return lines;
+  return lines.map((line, index) => ({ ...line, speaker: index % 2 === 0 ? "A" : "B" }));
 }
 
 export async function handleCheckAnswer(request: Request, env: LearnEnv): Promise<Response> {
@@ -237,7 +291,7 @@ export async function handleCheckAnswer(request: Request, env: LearnEnv): Promis
 Answer: "${answer}"
 
 Check it like a friendly tutor:
-- "ok": true if it is understandable, natural and grammatically correct ${base.learningLanguage}. Ignore final punctuation and capitalization.
+- "ok": true if it is understandable, natural and grammatically correct ${base.learningLanguage}. Ignore final punctuation and capitalization.${needsReading(base) && isBeginner(base) ? ` The learner may write in Latin letters (romanization) instead of the ${base.learningLanguage} script; judge it the same way and put the answer in the real script in "corrected".` : ""}
 - "corrected": the answer with the smallest fixes. If fine, copy it unchanged.
 - "note": one short warm sentence in ${base.nativeLanguage} (max 20 words): praise what works, name the main fix in plain words.
 - "mistakes": up to 3 items, one per real mistake. "label": the kind of mistake in ${base.nativeLanguage}, 1 to 3 words, stable and general (for example "Артикли", "Род существительных", "Прошедшее время", "Порядок слов", "Предлоги", "Согласование", "Орфография"). ${topics.length ? `If one of these course topics fits, reuse its wording exactly: ${topics.join("; ")}.` : ""} "fix": "wrong → right" fragment in ${base.learningLanguage}, max 8 words. Empty list when ok.

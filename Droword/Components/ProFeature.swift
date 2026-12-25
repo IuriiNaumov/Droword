@@ -34,8 +34,7 @@ enum ProFeature: String, CaseIterable, Identifiable {
     func titleText(accent: Color) -> Text {
         guard self == .pathSteps else { return Text(title) }
         let base = AttributedString(String(localized: "Your path") + " ")
-        var tail = AttributedString(String(localized: "no limit"))
-        tail.foregroundColor = accent
+        let tail = AttributedString(String(localized: "no limit"))
         return Text(base + tail)
     }
 

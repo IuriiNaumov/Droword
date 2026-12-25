@@ -180,12 +180,24 @@ struct PathStepView: View {
                 .cleanCard(themeStore: themeStore)
             }
             ForEach(Array(content.examples.enumerated()), id: \.offset) { _, example in
-                exampleRow(text: example.text, translation: example.translation)
+                exampleRow(text: example.text, reading: example.reading, translation: example.translation)
             }
         }
     }
 
-    private func exampleRow(text: String, translation: String, speaker: String? = nil) -> some View {
+    private func readingText(_ reading: String?) -> some View {
+        Group {
+            if let reading, !reading.isEmpty {
+                Text(verbatim: reading)
+                    .font(themeStore.regular(14))
+                    .foregroundStyle(themeStore.secondaryText)
+                    .italic()
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func exampleRow(text: String, reading: String? = nil, translation: String, speaker: String? = nil) -> some View {
         HStack(alignment: .top, spacing: 12) {
             if let speaker {
                 Text(verbatim: speaker)
@@ -200,6 +212,7 @@ struct PathStepView: View {
                     .font(themeStore.medium(17))
                     .foregroundStyle(Color("AccentGold"))
                     .fixedSize(horizontal: false, vertical: true)
+                readingText(reading)
                 if !translation.isEmpty {
                     Text(verbatim: translation)
                         .font(themeStore.regular(14))
@@ -264,6 +277,7 @@ struct PathStepView: View {
                 } label: {
                     exampleRow(
                         text: line.text,
+                        reading: line.reading,
                         translation: shownTranslations.contains(index) ? line.translation : "",
                         speaker: line.speaker
                     )
@@ -446,6 +460,7 @@ struct PathStepView: View {
                         .font(themeStore.semibold(20))
                         .foregroundStyle(themeStore.mainText)
                         .fixedSize(horizontal: false, vertical: true)
+                    readingText(content.questionReading)
                     if !content.questionHint.isEmpty {
                         Text(verbatim: content.questionHint)
                             .font(themeStore.regular(14))
@@ -593,6 +608,7 @@ struct PathStepView: View {
                 Text(verbatim: word.word)
                     .font(themeStore.semibold(17))
                     .foregroundStyle(themeStore.mainText)
+                readingText(word.reading)
                 Text(verbatim: word.translation)
                     .font(themeStore.regular(14))
                     .foregroundStyle(themeStore.secondaryText)
