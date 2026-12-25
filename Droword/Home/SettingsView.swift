@@ -31,7 +31,7 @@ struct SettingsView: View {
     }
 
     private var displayName: String {
-        storedUserName.isEmpty ? "User" : storedUserName
+        storedUserName.isEmpty ? String(localized: "Hi there!") : storedUserName
     }
 
     private var trialDaysRemaining: Int? {
@@ -244,6 +244,15 @@ struct SettingsView: View {
             OnboardingReplayView()
                 .environmentObject(themeStore)
         }
+        .task {
+            guard AppLanguage.openLanguagePair else { return }
+            try? await Task.sleep(for: .milliseconds(80))
+            guard AppLanguage.openLanguagePair, path.isEmpty else { return }
+            AppLanguage.openLanguagePair = false
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { path.append(SettingsDestination.language) }
+        }
         .onAppear {
             avatarImage = loadAvatarFromDisk()
         }
@@ -282,17 +291,21 @@ struct SettingsView: View {
                     DisclosureChevron()
                 } else {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Get Droword PRO")
+                        Text("Droword PRO")
                             .font(themeStore.bold(16))
                             .foregroundStyle(themeStore.mainText)
-                        Text("Unlock unlimited AI features")
+                            .lineLimit(1)
+                        Text("Your level grows faster")
                             .font(themeStore.regular(12))
                             .foregroundStyle(themeStore.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    Spacer()
+                    Spacer(minLength: 8)
 
                     Text("Upgrade")
+                        .lineLimit(1)
+                        .fixedSize()
                         .font(themeStore.bold(13))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)

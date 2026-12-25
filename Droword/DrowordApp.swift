@@ -20,6 +20,16 @@ class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
            await NotificationManager.shared.handleQuizAction(response) {
             return
         }
+        if response.notification.request.content.userInfo[NotificationManager.pathInfoKey] as? Bool == true {
+            Analytics.track("path_notification_open")
+            await MainActor.run {
+                SplashGate.skip = true
+                SplashGate.pendingLearningPath = true
+                NotificationCenter.default.post(name: .skipSplash, object: nil)
+                NotificationCenter.default.post(name: .openLearningPath, object: nil)
+            }
+            return
+        }
         guard let word = response.notification.request.content.userInfo[NotificationManager.wordInfoKey] as? String,
               !word.isEmpty else { return }
         await MainActor.run {
@@ -44,6 +54,7 @@ struct DrowordApp: App {
     @AppStorage(AppStorageKeys.hasUsedTrial) private var hasUsedTrial: Bool = false
     @AppStorage(AppStorageKeys.trialStartDate) private var trialStartDate: String = ""
     @Environment(\.scenePhase) private var scenePhase
+    @State private var languageCode = AppLanguage.code
 
     private let notificationDelegate = NotificationDelegate()
     @State private var enrichmentService: WordEnrichmentService?
@@ -54,6 +65,8 @@ struct DrowordApp: App {
     }
 
     init() {
+        UITestSeed.applyIfNeeded()
+        AppLanguage.bootstrap()
         migrateNotificationSettings()
         configureNavigationBarTint()
         setupNotifications()
@@ -107,6 +120,14 @@ struct DrowordApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .id(languageCode)
+                .environment(\.locale, AppLanguage.locale)
+                .environment(\.layoutDirection, AppLanguage.layoutDirection)
+                .onReceive(NotificationCenter.default.publisher(for: .appLanguageChanged)) { _ in
+                    SplashGate.skip = true
+                    languageCode = AppLanguage.code
+                    scheduleSmartNotifications()
+                }
                 .preferredColorScheme(appearance.colorScheme)
                 .tint(themeStore.mainAccentColor)
                 .animation(.easeInOut(duration: 0.4), value: themeStore.palette)
@@ -159,6 +180,9 @@ struct DrowordApp: App {
                         DailyChallengeManager.shared.updateStudyMinutes(todayMins)
                         studyTimeTracker.pauseSession()
                         store.flushPendingSave()
+                        if newPhase == .background {
+                            scheduleSmartNotifications()
+                        }
                         SpotlightIndexer.update(words: store.words)
                         WatchBridge.shared.push(words: store.words, language: languageStore.learningLanguage)
                         Analytics.flushNow()
@@ -373,6 +397,7 @@ extension Notification.Name {
     static let openScan = Notification.Name("openScan")
     static let skipSplash = Notification.Name("skipSplash")
     static let openDictionarySearch = Notification.Name("openDictionarySearch")
+    static let openLearningPath = Notification.Name("openLearningPath")
 }
 
 enum SplashGate {
@@ -380,6 +405,7 @@ enum SplashGate {
     static var pendingAddWord: String?
     static var pendingScan = false
     static var pendingDictionarySearch: String?
+    static var pendingLearningPath = false
     static var pendingSharedCard: SharedWordPayload?
     static var pendingSharedList: SharedWordListPayload?
 }

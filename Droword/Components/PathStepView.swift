@@ -12,7 +12,7 @@ struct PathStepView: View {
     let step: PathStep
     var onClose: () -> Void
 
-    private enum Phase: Equatable {
+    private enum Phase: Hashable {
         case loading
         case failed
         case limit
@@ -46,20 +46,29 @@ struct PathStepView: View {
     @State private var shownTranslations: Set<Int> = []
     @State private var addedWords: Set<String> = []
     @State private var burst = 0
+    @State private var playingText: String?
+    @AppStorage(DailyLimitsManager.ttsKey) private var ttsUsedToday: Int = 0
 
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
                 header
                 body(for: phase)
+                    .id(phase)
+                    .transition(.asymmetric(
+                        insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.12)),
+                        removal: .identity
+                    ))
             }
             .padding(.horizontal, DesignSpacing.screenInset)
             .padding(.top, 8)
             .padding(.bottom, 24)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .solidTopEdge(themeStore.appBg)
         .background(themeStore.appBg.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) { footer }
         .task { await load() }
@@ -82,12 +91,28 @@ struct PathStepView: View {
                     .foregroundStyle(themeStore.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if case .exercise(let index) = phase {
-                ProgressView(value: Double(index), total: Double(max(exercises.count, 1)))
+            if let progress = progressValue {
+                ProgressView(value: progress, total: Double(max(exercises.count, 1)))
                     .tint(themeStore.mainAccentColor)
                     .padding(.top, 6)
             }
         }
+    }
+
+    private var progressValue: Double? {
+        switch phase {
+        case .exercise(let index): return Double(index)
+        case .question: return Double(exercises.count)
+        default: return nil
+        }
+    }
+
+    private var scoreTotal: Int {
+        exercises.count + (check == nil ? 0 : 1)
+    }
+
+    private var scoreRight: Int {
+        correctCount + (check?.ok == true ? 1 : 0)
     }
 
     private var stepLabel: String {
@@ -191,17 +216,30 @@ struct PathStepView: View {
     }
 
     private func speakButton(_ text: String) -> some View {
-        Button {
+        let locked: Bool = {
+            _ = ttsUsedToday
+            return DailyLimitsManager.isTTSLocked(for: text, isPremium: isPremium)
+        }()
+        return Button {
+            guard !locked else {
+                Haptics.warning()
+                return
+            }
             TTSPlayer.play(
                 word: text,
                 isPremium: isPremium,
                 onNeedsPremium: { Haptics.warning() },
-                onPlayingChanged: { _ in }
+                onPlayingChanged: { playing in
+                    if playing {
+                        playingText = text
+                    } else if playingText == text {
+                        playingText = nil
+                    }
+                }
             )
         } label: {
-            Image(systemName: "speaker.wave.2")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(themeStore.mainText)
+            SoundWavesView(isPlaying: playingText == text, locked: locked)
+                .frame(width: 28, height: 28)
                 .frame(width: 36, height: 36)
                 .contentShape(Rectangle())
         }
@@ -320,11 +358,11 @@ struct PathStepView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
-                    .fill(tint.map { $0.opacity(0.14) } ?? themeStore.controlFace)
+                    .fill(tint.map { $0.opacity(0.18) } ?? themeStore.controlFace)
             )
         }
         .buttonStyle(.plain)
-        .disabled(answered)
+        .allowsHitTesting(!answered)
         .accessibilityValue(answerValue(hasAnswered: answered, isThisCorrect: isAnswer, isSelected: isPicked))
     }
 
@@ -505,8 +543,8 @@ struct PathStepView: View {
                 Text("Step done")
                     .font(themeStore.display(28))
                     .foregroundStyle(themeStore.mainText)
-                if !exercises.isEmpty {
-                    Text("\(correctCount) of \(exercises.count) right")
+                if scoreTotal > 0 {
+                    Text("\(scoreRight) of \(scoreTotal) right")
                         .font(themeStore.regular(16))
                         .foregroundStyle(themeStore.secondaryText)
                 }
@@ -772,8 +810,20 @@ struct PathStepView: View {
             }
         } else {
             Haptics.quizWrong()
+            logExerciseMistake(item)
         }
         withAnimation(.easeOut(duration: 0.2)) { answered = true }
+    }
+
+    private func logExerciseMistake(_ item: StepContent.Exercise) {
+        let given: String
+        switch item.type {
+        case .choice: given = choice ?? ""
+        case .type: given = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        case .order: given = picked.map(\.text).joined(separator: " ")
+        }
+        guard !given.isEmpty else { return }
+        path.log([AnswerCheck.Mistake(label: step.title, fix: "\(given) → \(item.answer)")])
     }
 
     private func checkAnswer(_ content: StepContent) async {

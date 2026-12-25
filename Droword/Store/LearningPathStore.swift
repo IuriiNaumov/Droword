@@ -33,6 +33,35 @@ struct LearningPathState: Codable, Equatable {
     var checks: [LevelResult] = []
     var finishedTitles: [String] = []
     var lastStepDay: String? = nil
+    var native: String? = nil
+}
+
+struct PathReminder: Equatable {
+    let number: Int
+    let title: String
+}
+
+extension LearningPathState {
+    func reminder(dayOffset: Int, now: Date = Date()) -> PathReminder? {
+        guard let nextIndex = steps.firstIndex(where: { done[$0.id] == nil }) else { return nil }
+        let doneToday = lastStepDay == LearningPathStore.dayKey(now)
+        if doneToday, dayOffset == 0 { return nil }
+        return PathReminder(number: nextIndex + 1, title: steps[nextIndex].title)
+    }
+
+    func topWeakLabel(now: Date = Date()) -> String? {
+        let cutoff = now.addingTimeInterval(-30 * 24 * 3600)
+        let open = mistakes.filter { !$0.resolved && $0.date >= cutoff }
+        let counts = Dictionary(grouping: open, by: \.label).mapValues(\.count)
+        guard let best = counts.max(by: { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key }),
+              best.value >= 2 else { return nil }
+        return best.key
+    }
+
+    static func load(language: String, defaults: UserDefaults = .standard) -> LearningPathState? {
+        guard let data = defaults.data(forKey: AppStorageKeys.learningPath(for: language)) else { return nil }
+        return try? JSONDecoder().decode(LearningPathState.self, from: data)
+    }
 }
 
 @MainActor
@@ -102,14 +131,19 @@ final class LearningPathStore: ObservableObject {
         isPremium || !stepDoneToday(now: now)
     }
 
-    func needsPath(level: String) -> Bool {
-        state.steps.isEmpty || state.level != level || nextStep == nil
+    func needsPath(level: String, native: String? = nil) -> Bool {
+        let nativeChanged = native != nil && state.native != nil && state.native != native
+        return state.steps.isEmpty || state.level != level || nextStep == nil || nativeChanged
     }
 
     func ensurePath(learningLanguage: String, nativeLanguage: String, level: String, knownWords: [String]) async {
         use(language: learningLanguage)
-        let key = learningLanguage + "|" + level
-        guard needsPath(level: level), loadingKey != key else { return }
+        if state.native == nil, !state.steps.isEmpty {
+            state.native = nativeLanguage
+            save()
+        }
+        let key = learningLanguage + "|" + level + "|" + nativeLanguage
+        guard needsPath(level: level, native: nativeLanguage), loadingKey != key else { return }
         loadingKey = key
         isLoadingPath = true
         pathFailed = false
@@ -128,7 +162,7 @@ final class LearningPathStore: ObservableObject {
                 doneTitles: Array(state.finishedTitles.suffix(30))
             )
             guard language == learningLanguage, loadingKey == key else { return }
-            replacePath(steps, level: level)
+            replacePath(steps, level: level, native: nativeLanguage)
         } catch is CancellationError {
         } catch {
             if loadingKey == key, (error as? URLError)?.code != .cancelled {
@@ -137,7 +171,10 @@ final class LearningPathStore: ObservableObject {
         }
     }
 
-    func replacePath(_ steps: [PathStep], level: String) {
+    func replacePath(_ steps: [PathStep], level: String, native: String? = nil) {
+        if let native, state.native != nil, state.native != native {
+            state.contents = [:]
+        }
         var seen = Set<String>()
         let unique = steps
             .map { step in
@@ -151,6 +188,7 @@ final class LearningPathStore: ObservableObject {
         state.done = state.done.filter { keep.contains($0.key) }
         state.steps = unique
         state.level = level
+        if let native { state.native = native }
         save()
     }
 
@@ -279,7 +317,7 @@ final class LearningPathStore: ObservableObject {
         return estimate
     }
 
-    static func dayKey(_ date: Date) -> String {
+    nonisolated static func dayKey(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -292,6 +330,10 @@ final class LearningPathStore: ObservableObject {
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let first = trimmed.first else { return trimmed }
         return first.uppercased() + trimmed.dropFirst()
+    }
+
+    static func showsOnHome(hasPath: Bool, online: Bool) -> Bool {
+        hasPath || online
     }
 
     static func knownWords(from words: [StoredWord], language: String) -> [String] {

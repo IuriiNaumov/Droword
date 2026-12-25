@@ -1,41 +1,6 @@
 import SwiftUI
 import UIKit
 
-struct ReadingStoryCard: View {
-    @EnvironmentObject private var themeStore: ThemeStore
-    var onTap: () -> Void
-
-    var body: some View {
-        Button { onTap() } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "book.pages")
-                    .font(.system(size: 20, weight: .regular))
-                    .foregroundStyle(themeStore.mainText)
-                    .frame(width: 28, height: 28)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Reading")
-                        .font(themeStore.bold(16))
-                        .foregroundStyle(themeStore.mainText)
-                    Text(DuoChaosCopy.readingSubtitle())
-                        .font(themeStore.regular(13))
-                        .foregroundStyle(themeStore.secondaryText)
-                }
-                Spacer()
-                DisclosureChevron()
-            }
-            .padding(DesignSpacing.md)
-            .background(
-                RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
-                    .fill(themeStore.isGlass ? Color.clear : themeStore.cardBg)
-            )
-            .modifier(GlassCardModifier(isGlass: themeStore.isGlass, cornerRadius: themeStore.cardRadius))
-        }
-        .buttonStyle(PressableButtonStyle())
-        .accessibilityLabel(Text("Reading practice"))
-    }
-}
-
 struct StoryView: View {
     @EnvironmentObject private var store: WordsStore
     @EnvironmentObject private var languageStore: LanguageStore
@@ -786,12 +751,6 @@ private struct StoryReviewSession: View {
     private static func folded(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
     }
-}
-
-#Preview("Card") {
-    ReadingStoryCard(onTap: {})
-        .padding()
-        .environmentObject(ThemeStore())
 }
 
 #Preview("Story") {

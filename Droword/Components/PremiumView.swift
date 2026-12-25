@@ -58,6 +58,9 @@ struct PremiumView: View {
     }
 
     private var featureRows: [FeatureRow] { [
+        FeatureRow(feature: .pathSteps, free: "1 / day", pro: "Unlimited"),
+        FeatureRow(feature: .mistakeDrills, free: "AI cards", pro: "Unlimited"),
+        FeatureRow(feature: .levelCheck, free: "Monthly", pro: "Any time"),
         FeatureRow(feature: .translations, free: "\(DailyLimitsManager.maxFreeTranslations) / day", pro: "Unlimited"),
         FeatureRow(feature: .voice, free: "\(DailyLimitsManager.maxFreeTTS) / day", pro: "Unlimited"),
         FeatureRow(feature: .suggestions, free: "\(DailyLimitsManager.maxFreeSuggestionFetches) / day", pro: "Unlimited"),
@@ -83,6 +86,8 @@ struct PremiumView: View {
                         .toolbar {
                             ToolbarItem(placement: .navigationBarLeading) {
                                 CloseButton()
+                                    .opacity(selectedFeature == nil ? 1 : 0.4)
+                                    .allowsHitTesting(selectedFeature == nil)
                             }
                         }
                 }
@@ -91,6 +96,8 @@ struct PremiumView: View {
                     .toolbar {
                         ToolbarItem(placement: .navigationBarLeading) {
                             SettingsBackButton()
+                                .opacity(selectedFeature == nil ? 1 : 0.4)
+                                .allowsHitTesting(selectedFeature == nil)
                         }
                     }
                     .navigationBarBackButtonHidden(true)
@@ -212,6 +219,7 @@ struct PremiumView: View {
             .padding(.bottom, 24)
             .iPadContentWidth(600)
         }
+        .solidTopEdge(selectedFeature == nil ? themeStore.appBg : themeStore.appBg.mix(with: .black, by: 0.35))
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if showsPurchase {
                 pinnedCTA
@@ -271,7 +279,7 @@ struct PremiumView: View {
                         .font(themeStore.regular(15))
                         .foregroundStyle(themeStore.secondaryText)
                 } else {
-                    Text("Unlimited AI, themes, and extras")
+                    Text("Your level grows faster")
                         .font(themeStore.regular(15))
                         .foregroundStyle(themeStore.secondaryText)
                 }
@@ -280,12 +288,12 @@ struct PremiumView: View {
                     .scaleEffect(appeared ? 1.0 : 0.92)
                     .opacity(appeared ? 1.0 : 0)
 
-                Text("Add without a daily cap")
+                Text("Your level grows faster")
                     .font(themeStore.display(28))
                     .foregroundStyle(themeStore.mainText)
                     .multilineTextAlignment(.center)
 
-                Text("Unlimited AI cards, scans, voice, and stories")
+                Text("Unlimited path steps, drills on your mistakes, and AI cards")
                     .font(themeStore.regular(15))
                     .foregroundStyle(themeStore.secondaryText)
                     .multilineTextAlignment(.center)
@@ -321,7 +329,7 @@ struct PremiumView: View {
                     setFeature(row.feature)
                 } label: {
                     HStack(spacing: 0) {
-                        Text(row.feature.title)
+                        row.feature.titleText(accent: themeStore.mainAccentColor)
                             .font(themeStore.regular(15))
                             .foregroundStyle(themeStore.mainText)
                             .multilineTextAlignment(.leading)
@@ -364,6 +372,16 @@ struct PremiumView: View {
 
     private var proActiveFeatures: some View {
         VStack(spacing: 12) {
+            proFeatureCard(
+                titlePrefix: "Grow",
+                titleAccent: "faster",
+                rows: [
+                    (.pathSteps, "Your path", "As many 2-minute steps as you want"),
+                    (.mistakeDrills, "Mistake drills", "Fix what keeps tripping you up"),
+                    (.levelCheck, "Level check", "Check your level any time")
+                ]
+            )
+
             proFeatureCard(
                 titlePrefix: "Unlimited",
                 titleAccent: "AI",
@@ -419,7 +437,7 @@ struct PremiumView: View {
                             .frame(width: 28, height: 28)
 
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(row.title)
+                            (row.feature == .pathSteps ? row.feature.titleText(accent: themeStore.mainAccentColor) : Text(row.title))
                                 .font(themeStore.medium(16))
                                 .foregroundStyle(themeStore.mainText)
                             Text(row.subtitle)

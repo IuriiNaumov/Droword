@@ -4,27 +4,28 @@ enum TTSPlayer {
     private static var activeTask: Task<Void, Never>?
     private static var holdGeneration = 0
 
-    static func canPlay(word: String, online: Bool) -> Bool {
-        online || AudioManager.shared.hasCachedAudio(for: word)
+    static func canPlay(word: String, online: Bool, language: String? = nil) -> Bool {
+        online || AudioManager.shared.hasCachedAudio(for: word, language: language)
     }
 
-    static func prefetch(_ word: String) {
+    static func prefetch(_ word: String, language: String? = nil) {
         let text = word.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         Task { @MainActor in
-            AudioManager.shared.prefetch(text: text)
+            AudioManager.shared.prefetch(text: text, language: language)
         }
     }
 
     static func play(
         word: String,
+        language: String? = nil,
         isPremium: Bool,
         onNeedsPremium: @escaping () -> Void,
         onNeedsNetwork: (() -> Void)? = nil,
         onUsedLastFree: (() -> Void)? = nil,
         onPlayingChanged: @escaping (Bool) -> Void
     ) {
-        guard canPlay(word: word, online: NetworkMonitor.shared.isConnected) else {
+        guard canPlay(word: word, online: NetworkMonitor.shared.isConnected, language: language) else {
             onNeedsNetwork?()
             return
         }
@@ -50,7 +51,7 @@ enum TTSPlayer {
             }
             do {
                 try await withTaskCancellationHandler {
-                    try await AudioManager.shared.playAndWait(text: word)
+                    try await AudioManager.shared.playAndWait(text: word, language: language)
                 } onCancel: {
                     Task { @MainActor in
                         AudioManager.shared.stopPlayback()
@@ -66,13 +67,14 @@ enum TTSPlayer {
 
     static func beginHold(
         word: String,
+        language: String? = nil,
         isPremium: Bool,
         onNeedsPremium: @escaping () -> Void,
         onNeedsNetwork: (() -> Void)? = nil,
         onUsedLastFree: (() -> Void)? = nil,
         onPlayingChanged: @escaping (Bool) -> Void
     ) {
-        guard canPlay(word: word, online: NetworkMonitor.shared.isConnected) else {
+        guard canPlay(word: word, online: NetworkMonitor.shared.isConnected, language: language) else {
             onNeedsNetwork?()
             return
         }
@@ -98,7 +100,7 @@ enum TTSPlayer {
             }
             do {
                 try await withTaskCancellationHandler {
-                    try await AudioManager.shared.playAndWait(text: word)
+                    try await AudioManager.shared.playAndWait(text: word, language: language)
                 } onCancel: {
                     Task { @MainActor in
                         AudioManager.shared.stopPlayback()

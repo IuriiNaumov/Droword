@@ -1,45 +1,5 @@
 import SwiftUI
 
-struct WordPacksButton: View {
-    @EnvironmentObject private var themeStore: ThemeStore
-    @EnvironmentObject private var languageStore: LanguageStore
-
-    let availableCount: Int
-
-    var body: some View {
-        HStack(spacing: 14) {
-                Image(systemName: "rectangle.stack")
-                .font(.system(size: 20, weight: .regular))
-                .symbolRenderingMode(.monochrome)
-                .symbolVariant(.none)
-                .foregroundStyle(themeStore.mainText)
-                .frame(width: 28, height: 28)
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 8) {
-                    Text("Word Packs")
-                        .font(themeStore.bold(16))
-                        .foregroundStyle(themeStore.mainText)
-                }
-
-                Text(RussianPlural.packsReady(availableCount))
-                    .font(themeStore.regular(13))
-                    .foregroundStyle(themeStore.secondaryText)
-            }
-
-            Spacer()
-
-            DisclosureChevron()
-        }
-        .padding(DesignSpacing.md)
-        .background(
-            RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
-                .fill(themeStore.isGlass ? Color.clear : themeStore.cardBg)
-        )
-        .modifier(GlassCardModifier(isGlass: themeStore.isGlass, cornerRadius: themeStore.cardRadius))
-    }
-}
-
 struct WordPacksDetailView: View {
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var languageStore: LanguageStore
@@ -197,13 +157,6 @@ enum WordPacksHome {
             (WordPackProgress.remainingCount(packID: $0.id, learning: learning, native: native, saved: saved) ?? 0) > 0
         }.count
     }
-}
-
-#Preview("Button") {
-    WordPacksButton(availableCount: 3)
-        .padding()
-        .environmentObject(ThemeStore())
-        .environmentObject(LanguageStore())
 }
 
 #Preview("Detail") {

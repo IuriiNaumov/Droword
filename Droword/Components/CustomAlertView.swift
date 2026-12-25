@@ -85,6 +85,7 @@ struct CustomAlertView: View {
                             .duo3DStyle(primaryFill)
                     }
                     .buttonStyle(Duo3DButtonStyle())
+                    .accessibilityIdentifier("alert.primary")
 
                     if let secondary = secondaryButton {
                         Button {
@@ -95,6 +96,7 @@ struct CustomAlertView: View {
                                 .duo3DSecondaryStyle()
                         }
                         .buttonStyle(Duo3DButtonStyle())
+                        .accessibilityIdentifier("alert.secondary")
                     }
                 }
                 .opacity(buttonOpacity)

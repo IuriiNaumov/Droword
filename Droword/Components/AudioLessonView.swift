@@ -18,6 +18,7 @@ final class AudioLessonPlayer: ObservableObject {
         let word: String
         let translation: String
         let nativeLanguage: String
+        var language: String? = nil
     }
 
     @Published private(set) var items: [Item] = []
@@ -67,7 +68,7 @@ final class AudioLessonPlayer: ObservableObject {
     private func run() async {
         for item in items {
             guard !Task.isCancelled else { return }
-            _ = try? await AudioManager.shared.fetchTTS(for: item.word)
+            _ = try? await AudioManager.shared.fetchTTS(for: item.word, language: item.language)
             prepared += 1
         }
         guard !Task.isCancelled else { return }
@@ -84,7 +85,7 @@ final class AudioLessonPlayer: ObservableObject {
 
             phase = .word
             await waitWhilePaused()
-            try? await AudioManager.shared.playAndWait(text: item.word)
+            try? await AudioManager.shared.playAndWait(text: item.word, language: item.language)
 
             phase = .thinking
             await sleep(Self.thinkSeconds)
@@ -94,7 +95,7 @@ final class AudioLessonPlayer: ObservableObject {
             await speak(item.translation, language: item.nativeLanguage)
             await sleep(0.7)
             await waitWhilePaused()
-            try? await AudioManager.shared.playAndWait(text: item.word)
+            try? await AudioManager.shared.playAndWait(text: item.word, language: item.language)
             await sleep(1.4)
 
             guard !Task.isCancelled else { return }
@@ -403,7 +404,7 @@ struct AudioLessonView: View {
                 }
                 DailyLimitsManager.recordTTS(for: word.word)
             }
-            items.append(.init(word: word.word, translation: translation, nativeLanguage: languageStore.nativeLanguage))
+            items.append(.init(word: word.word, translation: translation, nativeLanguage: languageStore.nativeLanguage, language: word.fromLanguage))
         }
         skippedForLimit = skipped
         player.start(items: items)

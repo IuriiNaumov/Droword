@@ -5,19 +5,10 @@ struct DailyLessonSessionView: View {
     @EnvironmentObject private var languageStore: LanguageStore
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var badgeStore: BadgeStore
-    @ObservedObject private var path = LearningPathStore.shared
-    @AppStorage(AppStorageKeys.isPremium) private var isPremium: Bool = false
-    @Environment(\.dismiss) private var dismiss
 
     let plan: DailyLessonPlan
     @State private var quizComplete = false
     @State private var trickyDone = false
-    @State private var activeStep: PathStep?
-
-    private var offeredStep: PathStep? {
-        guard !path.stepDoneToday() || isPremium else { return nil }
-        return path.nextStep
-    }
 
     private var trickyWords: [StoredWord] {
         Array(plan.words.filter(WordMastery.isLeech).prefix(2))
@@ -31,10 +22,7 @@ struct DailyLessonSessionView: View {
                         .sheetTitle()
                 }
 
-                if let activeStep {
-                    PathStepView(step: activeStep) { dismiss() }
-                        .transition(.opacity)
-                } else if plan.canStart, !trickyDone, !trickyWords.isEmpty {
+                if plan.canStart, !trickyDone, !trickyWords.isEmpty {
                     TrickyWordsIntro(words: trickyWords) {
                         withAnimation(.easeInOut(duration: 0.25)) { trickyDone = true }
                     }
@@ -45,13 +33,7 @@ struct DailyLessonSessionView: View {
                         persistSession: false,
                         presetWords: plan.words,
                         recordsLesson: true,
-                        onCompleteChange: { quizComplete = $0 },
-                        nextStep: offeredStep,
-                        onNextStep: {
-                            guard let step = offeredStep else { return }
-                            Analytics.track("path_step_from_lesson")
-                            withAnimation(.easeInOut(duration: 0.25)) { activeStep = step }
-                        }
+                        onCompleteChange: { quizComplete = $0 }
                     )
                 } else {
                     PracticeEmptyContent(
@@ -74,25 +56,6 @@ struct DailyLessonSessionView: View {
                 ToolbarItem(placement: .navigationBarLeading) {
                     CloseButton()
                 }
-            }
-        }
-        .task {
-            let known = LearningPathStore.knownWords(from: store.words, language: languageStore.learningLanguage)
-            await path.ensurePath(
-                learningLanguage: languageStore.learningLanguage,
-                nativeLanguage: languageStore.nativeLanguage,
-                level: languageStore.learningLevel,
-                knownWords: known
-            )
-            if known.count >= 3, NetworkMonitor.shared.isConnected,
-               let step = offeredStep, path.cachedContent(for: step) == nil {
-                _ = try? await path.content(
-                    for: step,
-                    learningLanguage: languageStore.learningLanguage,
-                    nativeLanguage: languageStore.nativeLanguage,
-                    level: languageStore.learningLevel,
-                    knownWords: known
-                )
             }
         }
         .onAppear {

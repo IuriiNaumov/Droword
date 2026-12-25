@@ -243,7 +243,7 @@ private struct CurvedPage: Shape {
     }
 }
 
-private struct StoryShimmer: ViewModifier {
+struct StoryShimmer: ViewModifier {
     let active: Bool
     @State private var phase: CGFloat = 0
 
@@ -274,7 +274,7 @@ private struct StoryShimmer: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     func storyShimmer(active: Bool) -> some View {
         modifier(StoryShimmer(active: active))
     }

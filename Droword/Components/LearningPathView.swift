@@ -46,6 +46,7 @@ struct LearningPathView: View {
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
             }
+            .solidTopEdge(themeStore.appBg)
             .background(themeStore.appBg.ignoresSafeArea())
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -161,33 +162,7 @@ struct LearningPathView: View {
                         Haptics.buttonPress()
                         openStep = path.fixStep(for: topic)
                     } label: {
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(verbatim: topic.label)
-                                    .font(themeStore.semibold(17))
-                                    .foregroundStyle(themeStore.mainText)
-                                if let fix = topic.fixes.first {
-                                    Text(verbatim: fix)
-                                        .font(themeStore.regular(14))
-                                        .foregroundStyle(themeStore.secondaryText)
-                                        .lineLimit(2)
-                                }
-                            }
-                            Spacer(minLength: 0)
-                            Text("\(topic.count) mistakes")
-                                .font(themeStore.medium(13))
-                                .foregroundStyle(themeStore.errorStrong.inkTone)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(Capsule().fill(themeStore.errorStrong.opacity(0.12)))
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(themeStore.mainText)
-                                .accessibilityHidden(true)
-                        }
-                        .padding(DesignSpacing.md)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .cleanCard(themeStore: themeStore)
+                        WeakTopicRow(label: topic.label, fix: topic.fixes.first, count: topic.count)
                     }
                     .buttonStyle(.plain)
                 }
@@ -217,34 +192,7 @@ struct LearningPathView: View {
     private func roadRow(_ step: PathStep, number: Int) -> some View {
         let done = path.isDone(step)
         let current = path.nextStep?.id == step.id
-        return HStack(alignment: .top, spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(done ? themeStore.mainAccentColor : (current ? themeStore.mainAccentColor.opacity(0.15) : themeStore.controlFace))
-                    .frame(width: 30, height: 30)
-                if done {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(.white)
-                } else {
-                    Text(verbatim: "\(number)")
-                        .font(themeStore.semibold(13))
-                        .foregroundStyle(current ? themeStore.mainAccentColor : themeStore.secondaryText)
-                }
-            }
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: step.title)
-                    .font(current ? themeStore.semibold(16) : themeStore.regular(16))
-                    .foregroundStyle(themeStore.mainText)
-                Text(kindLabel(step.kind))
-                    .font(themeStore.regular(13))
-                    .foregroundStyle(themeStore.secondaryText)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 8)
-        .opacity(done || current ? 1 : 0.55)
+        return PathRoadRow(number: number, title: step.title, kind: step.kind, done: done, current: current)
         .contentShape(Rectangle())
         .onTapGesture {
             guard done else { return }
@@ -254,14 +202,6 @@ struct LearningPathView: View {
         .accessibilityValue(done ? Text("Done") : (current ? Text("Next") : Text(verbatim: "")))
     }
 
-    private func kindLabel(_ kind: PathStep.Kind) -> String {
-        switch kind {
-        case .grammar: return String(localized: "Grammar")
-        case .phrases: return String(localized: "Phrases")
-        case .listening: return String(localized: "Listening")
-        case .speaking: return String(localized: "Speaking")
-        }
-    }
 
     private var failedCard: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -286,7 +226,7 @@ struct LearningPathView: View {
                 .font(themeStore.semibold(20))
                 .foregroundStyle(themeStore.mainText)
             if let last {
-                Text("Last check: \(last.level), \(last.date.formatted(date: .abbreviated, time: .omitted))")
+                Text("Last check: \(last.level), \(last.date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(AppLanguage.locale)))")
                     .font(themeStore.regular(15))
                     .foregroundStyle(themeStore.secondaryText)
                 if path.state.checks.count > 1 {
@@ -301,7 +241,7 @@ struct LearningPathView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !due, !isPremium, let last {
-                Text("Next free check: \(last.date.addingTimeInterval(LearningPathStore.levelCheckInterval).formatted(date: .abbreviated, time: .omitted))")
+                Text("Next free check: \(last.date.addingTimeInterval(LearningPathStore.levelCheckInterval).formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(AppLanguage.locale)))")
                     .font(themeStore.regular(14))
                     .foregroundStyle(themeStore.secondaryText)
             } else if wordCount < LearningPathStore.levelCheckMinWords, !isPremium {
@@ -323,6 +263,94 @@ struct LearningPathView: View {
             }
             .buttonStyle(Duo3DButtonStyle())
             }
+        }
+        .padding(DesignSpacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cleanCard(themeStore: themeStore)
+    }
+}
+
+struct PathRoadRow: View {
+    @EnvironmentObject private var themeStore: ThemeStore
+
+    let number: Int
+    let title: String
+    let kind: PathStep.Kind
+    let done: Bool
+    let current: Bool
+
+    static func kindLabel(_ kind: PathStep.Kind) -> String {
+        switch kind {
+        case .grammar: return String(localized: "Grammar")
+        case .phrases: return String(localized: "Phrases")
+        case .listening: return String(localized: "Listening")
+        case .speaking: return String(localized: "Speaking")
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            ZStack {
+                Circle()
+                    .fill(done ? themeStore.mainAccentColor : (current ? themeStore.mainAccentColor.opacity(0.15) : themeStore.controlFace))
+                    .frame(width: 30, height: 30)
+                if done {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.white)
+                } else {
+                    Text(verbatim: "\(number)")
+                        .font(themeStore.semibold(13))
+                        .foregroundStyle(current ? themeStore.mainAccentColor : themeStore.secondaryText)
+                }
+            }
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: title)
+                    .font(current ? themeStore.semibold(16) : themeStore.regular(16))
+                    .foregroundStyle(themeStore.mainText)
+                Text(Self.kindLabel(kind))
+                    .font(themeStore.regular(13))
+                    .foregroundStyle(themeStore.secondaryText)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 8)
+        .opacity(done || current ? 1 : 0.55)
+    }
+}
+
+struct WeakTopicRow: View {
+    @EnvironmentObject private var themeStore: ThemeStore
+
+    let label: String
+    let fix: String?
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: label)
+                    .font(themeStore.semibold(17))
+                    .foregroundStyle(themeStore.mainText)
+                if let fix {
+                    Text(verbatim: fix)
+                        .font(themeStore.regular(14))
+                        .foregroundStyle(themeStore.secondaryText)
+                        .lineLimit(2)
+                }
+            }
+            Spacer(minLength: 0)
+            Text("\(count) mistakes")
+                .font(themeStore.medium(13))
+                .foregroundStyle(themeStore.errorStrong.inkTone)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(themeStore.errorStrong.opacity(0.12)))
+            Image(systemName: "chevron.right")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(themeStore.mainText)
+                .accessibilityHidden(true)
         }
         .padding(DesignSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)

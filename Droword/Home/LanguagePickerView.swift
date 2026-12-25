@@ -11,6 +11,18 @@ struct LanguageSelectionView: View {
     }
 
     @State private var pending: PendingChange?
+    @State private var interfaceOffer: String?
+
+    private var nativeBinding: Binding<String> {
+        Binding(
+            get: { languageStore.nativeLanguage },
+            set: { newValue in
+                guard newValue != languageStore.nativeLanguage else { return }
+                languageStore.nativeLanguage = newValue
+                offerInterface(for: newValue)
+            }
+        )
+    }
 
     private var learningBinding: Binding<String> {
         Binding(
@@ -61,10 +73,11 @@ struct LanguageSelectionView: View {
                     .background(Capsule().fill(selectedLanguageColor.opacity(0.14)))
 
                 LanguageCubePicker(
-                    selectedLanguage: $languageStore.nativeLanguage,
+                    selectedLanguage: nativeBinding,
                     title: "I speak",
                     languages: LanguageCatalog.availableLanguages,
-                    blockedLanguage: languageStore.learningLanguage
+                    blockedLanguage: languageStore.learningLanguage,
+                    identifier: "native"
                 )
 
                 LanguageCubePicker(
@@ -102,6 +115,42 @@ struct LanguageSelectionView: View {
             )
             .environmentObject(themeStore)
         }
+        .fullScreenCover(isPresented: interfaceOfferPresented) {
+            if let native = interfaceOffer {
+                CustomAlertView(
+                    icon: "globe",
+                    iconColor: themeStore.accentPurple,
+                    title: "Switch the app to \(native) too?",
+                    message: "Translations and hints already follow the language you speak. The app menus can stay as they are.",
+                    primaryButton: .init(title: "Switch the app", style: .primary) {
+                        interfaceOffer = nil
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                            AppLanguage.follow(native: native)
+                        }
+                    },
+                    secondaryButton: .init(title: "Only the language I speak", style: .cancel) {
+                        interfaceOffer = nil
+                    }
+                )
+                .environmentObject(themeStore)
+            }
+        }
+    }
+
+    private var interfaceOfferPresented: Binding<Bool> {
+        Binding(
+            get: { interfaceOffer != nil },
+            set: { isPresented in
+                if !isPresented { interfaceOffer = nil }
+            }
+        )
+    }
+
+    private func offerInterface(for native: String) {
+        guard AppLanguage.offersSwitch(toNative: native) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            interfaceOffer = native
+        }
     }
 
     private var languageAlertPresented: Binding<Bool> {
@@ -125,6 +174,7 @@ struct LanguageSelectionView: View {
                 languageStore.nativeLanguage = newNative
                 languageStore.learningLanguage = newLearning
             }
+            offerInterface(for: newNative)
         } else {
             pending = .swap(native: newNative, learning: newLearning)
         }
@@ -137,6 +187,9 @@ struct LanguageSelectionView: View {
         case .swap(let native, let learning):
             languageStore.nativeLanguage = native
             languageStore.learningLanguage = learning
+            pending = nil
+            offerInterface(for: native)
+            return
         case .none:
             break
         }

@@ -45,6 +45,9 @@ struct OnboardingLanguagePage: View {
                 .padding(.top, 54)
                 .padding(.bottom, 12)
         }
+        .onChange(of: languageStore.nativeLanguage) { _, native in
+            AppLanguage.follow(native: native)
+        }
     }
 }
 

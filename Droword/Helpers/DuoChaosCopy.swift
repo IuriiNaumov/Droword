@@ -3,19 +3,7 @@ import Foundation
 enum DuoChaosCopy {
 
     private static var languageCode: String {
-        let preferred = Locale.preferredLanguages.first ?? Locale.current.identifier
-        let id = preferred.replacingOccurrences(of: "_", with: "-")
-        let lower = id.lowercased()
-        if lower.hasPrefix("zh-hant") || lower.hasPrefix("zh-tw") || lower.hasPrefix("zh-hk") || lower.hasPrefix("zh-mo") {
-            return "zh-Hant"
-        }
-        if lower.hasPrefix("zh") {
-            return "zh-Hans"
-        }
-        if lower.hasPrefix("pt") {
-            return "pt-PT"
-        }
-        return String(id.prefix(2))
+        AppLanguage.code
     }
 
     private static func t(_ table: [String: String]) -> String {
@@ -189,18 +177,18 @@ enum DuoChaosCopy {
             "pt-PT": "Tenta de novo"
         ],
         [
-            "en": "Almost had it",
-            "ru": "Почти угадал",
-            "de": "Fast richtig",
-            "es": "Casi aciertas",
-            "fr": "Tu y étais presque",
-            "ja": "おしい",
-            "ko": "거의 맞았어",
-            "ar": "كنت قريب",
-            "it": "C'eri quasi",
-            "zh-Hans": "差一点就对了",
-            "zh-Hant": "差一點就對了",
-            "pt-PT": "Quase tinhas"
+            "en": "Here's how it goes",
+            "ru": "Вот как правильно",
+            "de": "So geht's richtig",
+            "es": "Así es como va",
+            "fr": "Voilà la bonne réponse",
+            "ja": "正解はこれ",
+            "ko": "정답은 이거야",
+            "ar": "هكذا الصحيح",
+            "it": "Ecco come si dice",
+            "zh-Hans": "正确答案是这个",
+            "zh-Hant": "正確答案是這個",
+            "pt-PT": "É assim que se diz"
         ],
         [
             "en": "Don't give up",

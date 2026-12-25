@@ -34,6 +34,9 @@ struct ProFeatureScene: View {
 
     var body: some View {
         switch feature {
+        case .pathSteps: pathScene
+        case .mistakeDrills: mistakesScene
+        case .levelCheck: levelScene
         case .translations: translations
         case .voice: voice
         case .suggestions: suggestions
@@ -43,6 +46,109 @@ struct ProFeatureScene: View {
         case .seasonal: seasonal
         case .icons: EmptyView()
         }
+    }
+
+    private static var pathSamples: [(title: String, kind: PathStep.Kind)] { [
+        (String(localized: "Hello and goodbye"), .phrases),
+        ("Le, la, les", .grammar),
+        (String(localized: "Être and avoir"), .grammar),
+        (String(localized: "Ordering at a café"), .listening),
+        ("Passé composé", .grammar),
+        (String(localized: "Asking the way"), .phrases),
+        (String(localized: "Talk about your weekend"), .speaking)
+    ] }
+
+    private func pathHeader(_ done: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Your path")
+                .font(themeStore.display(32))
+                .foregroundStyle(themeStore.mainText)
+            Text(verbatim: "Français · A2")
+                .font(themeStore.regular(16))
+                .foregroundStyle(themeStore.secondaryText)
+            ProgressView(value: Double(done), total: 12)
+                .tint(themeStore.mainAccentColor)
+                .padding(.top, 6)
+            Text("\(done) of \(12) steps")
+                .font(themeStore.regular(14))
+                .foregroundStyle(themeStore.secondaryText)
+        }
+        .padding(.top, 40)
+    }
+
+    private var pathScene: some View {
+        let time = local(5)
+        let advanced = still || time >= 2.2
+        let done = advanced ? 4 : 3
+        return VStack(alignment: .leading, spacing: 20) {
+            pathHeader(done)
+            VStack(spacing: 0) {
+                ForEach(Array(Self.pathSamples.enumerated()), id: \.offset) { index, sample in
+                    PathRoadRow(
+                        number: index + 1,
+                        title: sample.title,
+                        kind: sample.kind,
+                        done: index < done,
+                        current: index == done
+                    )
+                    .overlay(alignment: .leading) {
+                        if index == 3 {
+                            touch(time, at: 1.5).offset(x: -12)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, DesignSpacing.screenInset)
+    }
+
+    private var mistakesScene: some View {
+        let time = local(5)
+        let fixed = !still && time >= 2.4
+        return VStack(alignment: .leading, spacing: 20) {
+            pathHeader(5)
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Work on it")
+                    .font(themeStore.semibold(20))
+                    .foregroundStyle(themeStore.mainText)
+                if !fixed {
+                    WeakTopicRow(label: String(localized: "Articles"), fix: "le plage → la plage", count: 3)
+                        .overlay { touch(time, at: 1.6) }
+                        .transition(.opacity)
+                }
+                WeakTopicRow(label: "Passé composé", fix: "j'ai allé → je suis allé", count: 2)
+                WeakTopicRow(label: String(localized: "Word order"), fix: "je aime → j'aime", count: 2)
+            }
+        }
+        .padding(.horizontal, DesignSpacing.screenInset)
+    }
+
+    private var levelScene: some View {
+        let time = local(5)
+        let levels = ["A1", "A2", "B1"]
+        let shown = still ? 2 : min(2, Int(time / 1.2))
+        return VStack(alignment: .leading, spacing: 20) {
+            pathHeader(8)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Level check")
+                    .font(themeStore.semibold(20))
+                    .foregroundStyle(themeStore.mainText)
+                Text(verbatim: levels[shown])
+                    .font(themeStore.display(64))
+                    .foregroundStyle(themeStore.mainAccentColor)
+                    .frame(maxWidth: .infinity)
+                Text(verbatim: levels.prefix(shown + 1).joined(separator: " → "))
+                    .font(themeStore.medium(17))
+                    .foregroundStyle(themeStore.mainText)
+                    .frame(maxWidth: .infinity)
+                Text("Check my level")
+                    .duo3DStyle(themeStore.mainAccentColor)
+                    .overlay { touch(time, at: 0.2) }
+            }
+            .padding(DesignSpacing.md)
+            .cleanCard(themeStore: themeStore)
+        }
+        .padding(.horizontal, DesignSpacing.screenInset)
     }
 
     private func local(_ period: Double) -> Double {

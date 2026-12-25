@@ -53,10 +53,11 @@ enum LevelGoal {
         ("A1", 250), ("A2", 500), ("B1", 1000), ("B2", 2000), ("C1", 4000), ("C2", 8000)
     ]
 
-    static func next(after known: Int) -> Step? {
+    static func next(after known: Int, above level: String? = nil) -> Step? {
+        let floor = level.flatMap { current in ladder.firstIndex { $0.level == current } } ?? -1
         var previous = 0
-        for rung in ladder {
-            if known < rung.words {
+        for (index, rung) in ladder.enumerated() {
+            if known < rung.words, index > floor {
                 return Step(level: rung.level, target: rung.words, previous: previous)
             }
             previous = rung.words
@@ -80,6 +81,14 @@ enum WeekProgress {
 
     static func studiedDays(in days: [Date], activity: StudyActivityStore) -> Int {
         days.filter { activity.studied(on: $0) }.count
+    }
+
+    static func addedDays(_ words: [StoredWord], calendar: Calendar = .current) -> Set<Date> {
+        Set(words.map { calendar.startOfDay(for: $0.dateAdded) })
+    }
+
+    static func isActive(_ day: Date, studied: Bool, addedDays: Set<Date>, calendar: Calendar = .current) -> Bool {
+        studied || addedDays.contains(calendar.startOfDay(for: day))
     }
 
     static func knownBaseline(currentKnown: Int, language: String, now: Date = Date()) -> Int {

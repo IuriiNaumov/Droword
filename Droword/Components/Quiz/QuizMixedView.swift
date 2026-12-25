@@ -16,8 +16,6 @@ struct QuizMixedView: View {
     var recordsLesson: Bool = false
     var onClose: (() -> Void)? = nil
     var onCompleteChange: ((Bool) -> Void)? = nil
-    var nextStep: PathStep? = nil
-    var onNextStep: (() -> Void)? = nil
 
     @State private var hasAnswered = false
     @State private var isCorrect = false
@@ -79,8 +77,6 @@ struct QuizMixedView: View {
                     },
                     moments: completionMoments,
                     isLesson: recordsLesson,
-                    nextStep: nextStep,
-                    onNextStep: onNextStep,
                     onClose: {
                         if presetWords.isEmpty {
                             startSession()

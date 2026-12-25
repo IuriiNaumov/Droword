@@ -49,6 +49,17 @@
                ReferencedContainer = "container:Droword.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "69F50F9E30DE172600A16E30"
+               BuildableName = "DrowordUITests.xctest"
+               BlueprintName = "DrowordUITests"
+               ReferencedContainer = "container:Droword.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

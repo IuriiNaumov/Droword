@@ -177,7 +177,7 @@ struct WordCardView: View {
             showEmojiKeyboard = false
         }
         .onAppear {
-            TTSPlayer.prefetch(word)
+            TTSPlayer.prefetch(word, language: storedWord?.fromLanguage)
         }
         .task(id: storedWord?.id) {
             guard let id = storedWord?.id else { return }
@@ -325,7 +325,7 @@ struct WordCardView: View {
         var parts: [String] = [word]
         if let transcription = transcription, !transcription.isEmpty { parts.append(transcription) }
         if let translation = translation, !translation.isEmpty { parts.append(translation) }
-        if let type = type, !type.isEmpty { parts.append(type.capitalized) }
+        if let type = type, !type.isEmpty { parts.append(WordTypeLabel.display(type).capitalized) }
         if let example = example, !example.isEmpty { parts.append(example) }
         if let explanation = explanation, !explanation.isEmpty { parts.append(explanation) }
         if let comment = comment, !comment.isEmpty { parts.append(comment) }
@@ -403,6 +403,7 @@ struct WordCardView: View {
                         isHoldingAudio = true
                         TTSPlayer.beginHold(
                             word: word,
+                            language: storedWord?.fromLanguage,
                             isPremium: isPremium,
                             onNeedsPremium: { limitKind = .voice },
                             onUsedLastFree: { voiceLimitPending = true },
@@ -442,13 +443,14 @@ struct WordCardView: View {
     }
 
     private var canSpeakWord: Bool {
-        TTSPlayer.canPlay(word: word, online: network.isConnected)
+        TTSPlayer.canPlay(word: word, online: network.isConnected, language: storedWord?.fromLanguage)
     }
 
     private func playAudio() {
         guard canSpeakWord else { return }
         TTSPlayer.play(
             word: word,
+            language: storedWord?.fromLanguage,
             isPremium: isPremium,
             onNeedsPremium: { limitKind = .voice },
             onUsedLastFree: { voiceLimitPending = true },
@@ -585,7 +587,7 @@ private struct WordCardFocusOverlay: View {
                 .lineLimit(2)
 
             if let type, !type.isEmpty {
-                Text(type.capitalized)
+                Text(WordTypeLabel.display(type).capitalized)
                     .font(themeStore.regular(14))
                     .foregroundStyle(themeStore.secondaryText)
             }

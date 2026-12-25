@@ -104,6 +104,17 @@ struct LearningPathTests {
         #expect(!second.hasPath)
     }
 
+    @Test func aNewNativeLanguageNeedsANewPath() {
+        let path = store()
+        path.replacePath(path.state.steps, level: "A1", native: "Русский")
+        path.seed(StepContent(explanation: "", examples: [], dialog: [], exercises: [], words: [], question: "", questionHint: ""), for: path.state.steps[0])
+        #expect(!path.needsPath(level: "A1", native: "Русский"))
+        #expect(path.needsPath(level: "A1", native: "English"))
+        path.replacePath(path.state.steps, level: "A1", native: "English")
+        #expect(path.state.contents.isEmpty)
+        #expect(path.state.native == "English")
+    }
+
     @Test func generatedFixIdsDoNotBlockThePath() {
         let path = store()
         path.replacePath([PathStep(id: "fix-word-order", kind: .grammar, title: "Word order", goal: "")], level: "A1")
@@ -130,5 +141,55 @@ struct LearningPathTests {
         let japanese = PathStepView.tokens("私は学生です")
         #expect(japanese.count > 1)
         #expect(japanese.joined() == "私は学生です")
+    }
+}
+
+@MainActor
+struct PathReminderTests {
+    private func state(doneToday: Bool, now: Date) -> LearningPathState {
+        var state = LearningPathState()
+        state.steps = [
+            PathStep(id: "a", kind: .phrases, title: "Bonjour", goal: ""),
+            PathStep(id: "b", kind: .grammar, title: "Passé composé", goal: "")
+        ]
+        state.done = ["a": now]
+        state.lastStepDay = doneToday ? LearningPathStore.dayKey(now) : "2000-01-01"
+        return state
+    }
+
+    @Test func remindsAboutTheRealNextStep() {
+        let now = TestWords.date("2026-12-24 09:00")
+        let open = state(doneToday: false, now: now)
+        #expect(open.reminder(dayOffset: 0, now: now) == PathReminder(number: 2, title: "Passé composé"))
+        #expect(open.reminder(dayOffset: 3, now: now)?.number == 2)
+
+        let doneToday = state(doneToday: true, now: now)
+        #expect(doneToday.reminder(dayOffset: 0, now: now) == nil)
+        #expect(doneToday.reminder(dayOffset: 1, now: now)?.title == "Passé composé")
+    }
+
+    @Test func weakTopicNeedsTwoMistakes() {
+        let now = TestWords.date("2026-12-24 09:00")
+        var state = LearningPathState()
+        state.mistakes = [MistakeEntry(label: "Articles", fix: "", date: now)]
+        #expect(state.topWeakLabel(now: now) == nil)
+        state.mistakes.append(MistakeEntry(label: "Articles", fix: "", date: now))
+        #expect(state.topWeakLabel(now: now) == "Articles")
+    }
+
+    @Test func dailyCopyUsesThePath() {
+        let path = NotificationCopy.PathInfo(number: 4, title: "Passé composé")
+        let message = NotificationCopy.daily(dueCount: 3, word: nil, hour: 9, day: 0, path: path)
+        #expect(message.opensPath)
+        #expect((message.title + message.body).contains("Passé composé"))
+        #expect((message.title + message.body).contains("4"))
+        let quizDay = NotificationCopy.daily(
+            dueCount: 3,
+            word: .init(text: "la plage", meaning: "пляж"),
+            hour: 9,
+            day: 2,
+            path: path
+        )
+        #expect(!quizDay.opensPath)
     }
 }

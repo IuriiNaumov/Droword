@@ -71,7 +71,7 @@ struct WordCardFace<Waves: View>: View {
             }
 
             if let type, !type.isEmpty, isExpanded {
-                Text(type.capitalized)
+                Text(WordTypeLabel.display(type).capitalized)
                     .font(themeStore.regular(14))
                     .foregroundStyle(themeStore.secondaryText)
                     .padding(.bottom, 2)

@@ -2,7 +2,8 @@ import SwiftUI
 
 struct OnboardingView: View {
     @Binding var isCompleted: Bool
-    @State private var page: Int = 0
+    static var resumePage = 0
+    @State private var page: Int = OnboardingView.resumePage
 
     @EnvironmentObject private var languageStore: LanguageStore
     @EnvironmentObject private var themeStore: ThemeStore
@@ -63,6 +64,7 @@ struct OnboardingView: View {
                     .tabViewStyle(.page(indexDisplayMode: .never))
                     .animation(.easeOut(duration: 0.25), value: page)
                     .onChange(of: page) {
+                        OnboardingView.resumePage = page
                         retriggerStagedAnimation()
                     }
                     .gesture(

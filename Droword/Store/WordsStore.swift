@@ -198,7 +198,7 @@ final class WordsStore: ObservableObject {
         totalWordsAdded += 1
         Analytics.track("word_added", ["total": Analytics.bucket(words.count)])
         UserDefaults.standard.set(true, forKey: AppStorageKeys.hasEverAddedWord)
-        TTSPlayer.prefetch(w.word)
+        TTSPlayer.prefetch(w.word, language: w.fromLanguage)
     }
 
     func remove(_ word: StoredWord) {

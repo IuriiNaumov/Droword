@@ -10,8 +10,6 @@ struct DailyLessonCard: View {
     var onUseWords: (() -> Void)? = nil
     var onAddWords: (() -> Void)? = nil
     var onDismissDone: (() -> Void)? = nil
-    var pathLine: String? = nil
-    var onOpenPath: (() -> Void)? = nil
     var celebrate: Bool = false
     var onCelebrated: (() -> Void)? = nil
 
@@ -201,6 +199,7 @@ struct DailyLessonCard: View {
                         .duo3DStyle(themeStore.mainAccentColor)
                     }
                     .buttonStyle(Duo3DButtonStyle())
+                    .accessibilityIdentifier("lesson.start")
 
                     if plan.canStart, let onListen {
                         Button {
@@ -255,34 +254,6 @@ struct DailyLessonCard: View {
                     .duo3DSecondaryStyle()
                 }
                 .buttonStyle(Duo3DButtonStyle())
-            }
-
-            if let pathLine, let onOpenPath, plan.canStart || plan.isDone {
-                Button {
-                    Haptics.softTap()
-                    onOpenPath()
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "map")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(themeStore.mainText)
-                            .accessibilityHidden(true)
-                        Text(verbatim: pathLine)
-                            .font(themeStore.medium(14))
-                            .foregroundStyle(themeStore.mainText)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(themeStore.secondaryText)
-                            .accessibilityHidden(true)
-                    }
-                    .padding(.top, 2)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(Text("Your path"))
             }
         }
         .padding(DesignSpacing.md)

@@ -39,12 +39,13 @@ struct StreakCalendarView: View {
     @State private var cachedMonthData: MonthData? = nil
     @State private var cachedEarliestDate: Date? = nil
 
-    private static let weekdaySymbols: [String] = {
-        let cal = Calendar.current
+    private static var weekdaySymbols: [String] {
+        var cal = Calendar.current
+        cal.locale = AppLanguage.locale
         let symbols = cal.veryShortStandaloneWeekdaySymbols
         let first = cal.firstWeekday - 1
         return Array(symbols[first...] + symbols[..<first])
-    }()
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -249,17 +250,19 @@ struct StreakCalendarView: View {
         return themeStore.mainText
     }
 
-    private static let monthTitleFormatter: DateFormatter = {
+    private static var monthTitleFormatter: DateFormatter {
         let f = DateFormatter()
+        f.locale = AppLanguage.locale
         f.setLocalizedDateFormatFromTemplate("LLLLyyyy")
         return f
-    }()
+    }
 
-    private static let selectedDayFormatter: DateFormatter = {
+    private static var selectedDayFormatter: DateFormatter {
         let f = DateFormatter()
+        f.locale = AppLanguage.locale
         f.setLocalizedDateFormatFromTemplate("EEEEdMMMM")
         return f
-    }()
+    }
 
     private func selectedDayCard(day: DayActivity) -> some View {
         VStack(alignment: .leading, spacing: 12) {

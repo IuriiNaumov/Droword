@@ -22,7 +22,7 @@ struct ShareWordCardView: View {
             }
 
             if !word.type.isEmpty {
-                leadingText(word.type.capitalized, font: themeStore.regular(14), color: themeStore.secondaryText)
+                leadingText(WordTypeLabel.display(word.type).capitalized, font: themeStore.regular(14), color: themeStore.secondaryText)
             }
 
             if let translation = word.translation, !translation.isEmpty {

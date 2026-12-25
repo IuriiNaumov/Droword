@@ -128,6 +128,7 @@ final class NotificationManager {
     private static let recentWordIDsKey = "notif.recentWordIDs"
     private static let dailyReminderDays = 7
     static let wordInfoKey = "word"
+    static let pathInfoKey = "path"
 
     func requestAuthorization(completion: ((Bool) -> Void)? = nil) {
         let center = UNUserNotificationCenter.current()
@@ -180,6 +181,10 @@ final class NotificationManager {
             .filter { !($0.translation ?? "").isEmpty }
             .shuffled(using: &rng)
 
+        let learning = UserDefaults.standard.string(forKey: "learningLanguage") ?? ""
+        let pathState = learning.isEmpty ? nil : LearningPathState.load(language: learning)
+        let weakTopic = pathState?.topWeakLabel(now: now)
+
         var scheduled = 0
         for dayOffset in 0...Self.dailyReminderDays {
             guard scheduled < Self.dailyReminderDays,
@@ -198,14 +203,19 @@ final class NotificationManager {
                 dueCount: dueCount,
                 word: sample.map { NotificationCopy.SampleWord(text: $0.word, meaning: $0.translation) },
                 hour: prefs.dailyReminderHour,
-                day: era + dayOffset
+                day: era + dayOffset,
+                path: pathState?.reminder(dayOffset: dayOffset, now: now).map {
+                    NotificationCopy.PathInfo(number: $0.number, title: $0.title, weakTopic: weakTopic)
+                }
             )
 
             let content = UNMutableNotificationContent()
             content.title = copy.title
             content.body = copy.body
             content.sound = .default
-            if let word = copy.word {
+            if copy.opensPath {
+                content.userInfo = [Self.pathInfoKey: true]
+            } else if let word = copy.word {
                 content.userInfo = [Self.wordInfoKey: word]
             }
 

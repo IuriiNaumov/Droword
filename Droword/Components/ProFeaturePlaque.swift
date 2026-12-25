@@ -97,6 +97,9 @@ struct ProFeaturePlaque: View {
 
     private func tint(_ feature: ProFeature) -> StickerTone {
         switch feature {
+        case .pathSteps: return .purple
+        case .mistakeDrills: return .red
+        case .levelCheck: return .gold
         case .translations: return .blue
         case .voice: return .pink
         case .suggestions: return .gold
@@ -134,7 +137,7 @@ struct ProFeaturePlaque: View {
             .frame(width: width, height: topHeight)
 
             VStack(spacing: 8) {
-                Text(feature.title)
+                feature.titleText(accent: themeStore.mainAccentColor)
                     .font(themeStore.display(24))
                     .tracking(-0.4)
                     .foregroundStyle(themeStore.mainText)

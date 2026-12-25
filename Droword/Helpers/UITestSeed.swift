@@ -1,0 +1,114 @@
+import Foundation
+
+enum UITestSeed {
+    static let flag = "-uiTesting"
+    static let learning = "Français"
+    static let native = "English"
+
+    static var isActive: Bool {
+        ProcessInfo.processInfo.arguments.contains(flag)
+    }
+
+    static func applyIfNeeded() {
+        guard isActive else { return }
+        SplashGate.skip = true
+        seedDefaults()
+        seedWords()
+        seedPath()
+    }
+
+    private static func seedDefaults() {
+        let defaults = UserDefaults.standard
+        let shared = UserDefaults(suiteName: appGroupID)
+        for store in [defaults, shared].compactMap({ $0 }) {
+            store.set(native, forKey: "nativeLanguage")
+            store.set(learning, forKey: "learningLanguage")
+        }
+        if let levels = try? JSONEncoder().encode([learning: "A1"]) {
+            defaults.set(levels, forKey: "learningLevelsByLanguage")
+        }
+        let flags = [
+            AppStorageKeys.hasCompletedOnboarding,
+            AppStorageKeys.hasSeenFirstWords,
+            AppStorageKeys.hasSeenCoachMarks,
+            AppStorageKeys.hasSeenStudyExtrasPrompt,
+            AppStorageKeys.hasSeenReminderInvite,
+            AppStorageKeys.hasSeenSuggestedIntro,
+            AppStorageKeys.hasRequestedReview,
+            AppStorageKeys.hasSeenReviewPaywall,
+            AppStorageKeys.hasSeenPerfectQuizPaywall,
+            AppStorageKeys.hasSeenReactionHint,
+            AppStorageKeys.hasEverAddedWord
+        ]
+        for key in flags { defaults.set(true, forKey: key) }
+        WordsICloudSync.isEnabled = false
+        defaults.removeObject(forKey: AppStorageKeys.appLanguage)
+        defaults.set(false, forKey: AppStorageKeys.notifGlobalEnabled)
+        defaults.set(false, forKey: AppStorageKeys.analyticsEnabled)
+        defaults.set(false, forKey: AppStorageKeys.seasonalEffectsEnabled)
+        defaults.set(DateFormatting.todayString, forKey: AppStorageKeys.lastProPromptDate)
+        defaults.set(DateFormatting.todayString, forKey: AppStorageKeys.reminderTimeOfferedDay)
+        defaults.set(WeekProgress.weekKey(), forKey: AppStorageKeys.weeklyRecapSeenWeek)
+        defaults.set(DateFormatting.todayString, forKey: AppStorageKeys.dailyLessonCelebratedDay)
+        defaults.set(DateFormatting.todayString, forKey: AppStorageKeys.weekStripCelebratedDay)
+        defaults.set(50, forKey: AppStorageKeys.lastCelebratedWordCount)
+        defaults.removeObject(forKey: AppStorageKeys.dailyLessonDoneDismissedDay)
+    }
+
+    private static func seedWords() {
+        let pairs = [
+            ("la plage", "beach"), ("le pain", "bread"), ("la maison", "house"), ("le chat", "cat"),
+            ("la pomme", "apple"), ("le livre", "book"), ("la voiture", "car"), ("le jardin", "garden")
+        ]
+        let due = Date().addingTimeInterval(-3600)
+        let words = pairs.enumerated().map { index, pair in
+            StoredWord(
+                word: pair.0,
+                type: "noun",
+                translation: pair.1,
+                example: "J'aime \(pair.0).",
+                dateAdded: Date().addingTimeInterval(TimeInterval(-86400 - index * 60)),
+                fromLanguage: learning,
+                toLanguage: native,
+                intervalDays: 1,
+                repetitions: 1,
+                dueDate: due,
+                formsResolved: true,
+                introduced: true
+            )
+        }
+        let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)
+            ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        if let data = try? JSONEncoder().encode(words) {
+            try? data.write(to: container.appendingPathComponent("words.json"), options: .atomic)
+        }
+    }
+
+    static let firstStep = PathStep(id: "articles", kind: .grammar, title: "Le, la, les", goal: "Pick the right article")
+
+    private static func seedPath() {
+        var state = LearningPathState()
+        state.level = "A1"
+        state.native = native
+        state.steps = [
+            firstStep,
+            PathStep(id: "etre", kind: .grammar, title: "Être", goal: ""),
+            PathStep(id: "cafe", kind: .phrases, title: "Au café", goal: "")
+        ]
+        state.contents[firstStep.id] = StepContent(
+            explanation: "Le is for masculine words, la for feminine ones.",
+            examples: [.init(text: "la plage", translation: "the beach")],
+            dialog: [],
+            exercises: [
+                .init(type: .choice, prompt: "the beach", options: ["la plage", "le plage"], answer: "la plage", why: "Plage is feminine."),
+                .init(type: .choice, prompt: "the bread", options: ["le pain", "la pain"], answer: "le pain", why: "Pain is masculine.")
+            ],
+            words: [],
+            question: "Qu'est-ce que tu aimes ?",
+            questionHint: "J'aime…"
+        )
+        if let data = try? JSONEncoder().encode(state) {
+            UserDefaults.standard.set(data, forKey: AppStorageKeys.learningPath(for: learning))
+        }
+    }
+}

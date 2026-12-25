@@ -6,6 +6,7 @@ struct LanguageCubePicker: View {
     var title: LocalizedStringKey
     var languages: [LanguageOption]
     var blockedLanguage: String? = nil
+    var identifier: String? = nil
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
 
@@ -28,6 +29,7 @@ struct LanguageCubePicker: View {
                             selectedLanguage = lang.name
                         }
                     }
+                    .accessibilityIdentifier(identifier.map { "\($0).\(lang.name)" } ?? "")
                 }
             }
             .padding(.horizontal, 20)

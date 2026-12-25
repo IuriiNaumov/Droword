@@ -5,7 +5,118 @@ enum NotificationCopy {
         let title: String
         let body: String
         var word: String? = nil
+        var opensPath = false
     }
+
+    private static let pathPairs: [Pair] = [
+        (
+            L("Step {N} is waiting",
+              ru: "Шаг {N} ждёт",
+              de: "Schritt {N} wartet",
+              es: "El paso {N} te espera",
+              fr: "L’étape {N} t’attend",
+              ja: "ステップ{N}が待ってるよ",
+              ko: "{N}단계가 기다려요",
+              ar: "الخطوة {N} بانتظارك",
+              it: "Il passo {N} ti aspetta",
+              zhHans: "第 {N} 步在等你",
+              zhHant: "第 {N} 步在等你",
+              pt: "O passo {N} está à tua espera"),
+            L("Today: {STEP}. Two minutes, I'll time it.",
+              ru: "Сегодня: {STEP}. Две минуты, я засеку.",
+              de: "Heute: {STEP}. Zwei Minuten, ich stoppe mit.",
+              es: "Hoy: {STEP}. Dos minutos, yo cronometro.",
+              fr: "Aujourd’hui : {STEP}. Deux minutes, je chronomètre.",
+              ja: "今日は「{STEP}」。2分だけ、タイマーは任せて。",
+              ko: "오늘은 {STEP}. 딱 2분, 시간은 제가 잴게요.",
+              ar: "اليوم: {STEP}. دقيقتان فقط، وأنا أحسب الوقت.",
+              it: "Oggi: {STEP}. Due minuti, cronometro io.",
+              zhHans: "今天：{STEP}。两分钟，我来计时。",
+              zhHant: "今天：{STEP}。兩分鐘，我來計時。",
+              pt: "Hoje: {STEP}. Dois minutos, eu cronometro.")
+        ),
+        (
+            L("Today, step {N}: {STEP}",
+              ru: "Сегодня шаг {N}: {STEP}",
+              de: "Heute Schritt {N}: {STEP}",
+              es: "Hoy, paso {N}: {STEP}",
+              fr: "Aujourd’hui, étape {N} : {STEP}",
+              ja: "今日はステップ{N}：{STEP}",
+              ko: "오늘은 {N}단계: {STEP}",
+              ar: "اليوم الخطوة {N}: {STEP}",
+              it: "Oggi passo {N}: {STEP}",
+              zhHans: "今天第 {N} 步：{STEP}",
+              zhHant: "今天第 {N} 步：{STEP}",
+              pt: "Hoje, passo {N}: {STEP}"),
+            L("Two minutes. I've already laid out the examples.",
+              ru: "Две минуты. Примеры я уже разложил.",
+              de: "Zwei Minuten. Die Beispiele liegen schon bereit.",
+              es: "Dos minutos. Ya dejé los ejemplos listos.",
+              fr: "Deux minutes. J’ai déjà préparé les exemples.",
+              ja: "2分だけ。例文はもう並べておいたよ。",
+              ko: "2분이면 돼요. 예문은 벌써 준비해 뒀어요.",
+              ar: "دقيقتان. جهّزت الأمثلة مسبقًا.",
+              it: "Due minuti. Gli esempi li ho già preparati.",
+              zhHans: "两分钟。例句我已经摆好了。",
+              zhHant: "兩分鐘。例句我已經擺好了。",
+              pt: "Dois minutos. Já deixei os exemplos prontos.")
+        ),
+        (
+            L("A tiny step for today",
+              ru: "Маленький шаг на сегодня",
+              de: "Ein kleiner Schritt für heute",
+              es: "Un pasito para hoy",
+              fr: "Un petit pas pour aujourd’hui",
+              ja: "今日の小さな一歩",
+              ko: "오늘의 작은 한 걸음",
+              ar: "خطوة صغيرة لليوم",
+              it: "Un piccolo passo per oggi",
+              zhHans: "今天的一小步",
+              zhHant: "今天的一小步",
+              pt: "Um passinho para hoje"),
+            L("Step {N}: {STEP}. Just two minutes, honest.",
+              ru: "Шаг {N}: {STEP}. Всего две минуты, честно.",
+              de: "Schritt {N}: {STEP}. Nur zwei Minuten, ehrlich.",
+              es: "Paso {N}: {STEP}. Solo dos minutos, de verdad.",
+              fr: "Étape {N} : {STEP}. Deux minutes, promis.",
+              ja: "ステップ{N}：{STEP}。ほんとに2分だけ。",
+              ko: "{N}단계: {STEP}. 진짜 2분이면 끝나요.",
+              ar: "الخطوة {N}: {STEP}. دقيقتان فقط، صدقًا.",
+              it: "Passo {N}: {STEP}. Solo due minuti, giuro.",
+              zhHans: "第 {N} 步：{STEP}。真的只要两分钟。",
+              zhHant: "第 {N} 步：{STEP}。真的只要兩分鐘。",
+              pt: "Passo {N}: {STEP}. Só dois minutos, a sério.")
+        )
+    ]
+
+    private static let weakPairs: [Pair] = [
+        (
+            L("{TOPIC} again?",
+              ru: "{TOPIC} опять шалят?",
+              de: "Schon wieder {TOPIC}?",
+              es: "¿Otra vez {TOPIC}?",
+              fr: "Encore {TOPIC} ?",
+              ja: "また「{TOPIC}」？",
+              ko: "또 {TOPIC}?",
+              ar: "{TOPIC} مرة أخرى؟",
+              it: "Di nuovo {TOPIC}?",
+              zhHans: "又是「{TOPIC}」？",
+              zhHant: "又是「{TOPIC}」？",
+              pt: "Outra vez {TOPIC}?"),
+            L("I made a two-minute drill out of your mistakes. Let's sort it out.",
+              ru: "Я собрал из твоих ошибок тренировку на две минуты. Давай разберёмся.",
+              de: "Ich hab aus deinen Fehlern eine Zwei-Minuten-Übung gebaut. Lass uns das klären.",
+              es: "Hice una práctica de dos minutos con tus errores. Vamos a arreglarlo.",
+              fr: "J’ai fait un exercice de deux minutes avec tes erreurs. On règle ça.",
+              ja: "ミスから2分の練習を作ったよ。片づけちゃおう。",
+              ko: "실수로 2분짜리 연습을 만들었어요. 같이 정리해 봐요.",
+              ar: "صنعت من أخطائك تدريبًا لدقيقتين. لنصلحها معًا.",
+              it: "Ho fatto un esercizio di due minuti con i tuoi errori. Sistemiamolo.",
+              zhHans: "我用你的错误做了个两分钟的小练习。一起搞定它。",
+              zhHant: "我用你的錯誤做了個兩分鐘的小練習。一起搞定它。",
+              pt: "Fiz um treino de dois minutos com os teus erros. Vamos resolver isto.")
+        )
+    ]
 
     struct SampleWord {
         let text: String
@@ -29,19 +140,7 @@ enum NotificationCopy {
     private typealias Pair = (title: Table, body: Table)
 
     private static var languageCode: String {
-        let preferred = Locale.preferredLanguages.first ?? Locale.current.identifier
-        let id = preferred.replacingOccurrences(of: "_", with: "-")
-        let lower = id.lowercased()
-        if lower.hasPrefix("zh-hant") || lower.hasPrefix("zh-tw") || lower.hasPrefix("zh-hk") || lower.hasPrefix("zh-mo") {
-            return "zh-Hant"
-        }
-        if lower.hasPrefix("zh") {
-            return "zh-Hans"
-        }
-        if lower.hasPrefix("pt") {
-            return "pt-PT"
-        }
-        return String(id.prefix(2))
+        AppLanguage.code
     }
 
     private static func t(_ table: Table) -> String {
@@ -130,8 +229,31 @@ enum NotificationCopy {
         return first
     }
 
-    static func daily(dueCount: Int, word: SampleWord?, hour: Int, day: Int) -> Message {
+    struct PathInfo {
+        let number: Int
+        let title: String
+        var weakTopic: String? = nil
+    }
+
+    static func daily(dueCount: Int, word: SampleWord?, hour: Int, day: Int, path: PathInfo? = nil) -> Message {
         let variant = day % 4
+        if let path, variant != 2 {
+            if variant == 1, let topic = path.weakTopic {
+                let pair = weakPairs[(day / 4) % weakPairs.count]
+                return Message(
+                    title: t(pair.title).replacingOccurrences(of: "{TOPIC}", with: topic),
+                    body: t(pair.body).replacingOccurrences(of: "{TOPIC}", with: topic),
+                    opensPath: true
+                )
+            }
+            let pair = pathPairs[day % pathPairs.count]
+            func step(_ text: String) -> String {
+                text
+                    .replacingOccurrences(of: "{N}", with: "\(path.number)")
+                    .replacingOccurrences(of: "{STEP}", with: path.title)
+            }
+            return Message(title: step(t(pair.title)), body: step(t(pair.body)), opensPath: true)
+        }
         if variant == 2, let word, let meaning = shortMeaning(word.meaning) {
             let pair = quizPairs[(day / 4) % quizPairs.count]
             return Message(

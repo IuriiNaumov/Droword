@@ -6,7 +6,7 @@ struct HomeStreakStrip: View {
     @EnvironmentObject private var languageStore: LanguageStore
     @ObservedObject private var activity = StudyActivityStore.shared
 
-    var onOpenCalendar: () -> Void
+    var onOpenCalendar: (() -> Void)? = nil
     var celebrateToday: Bool = false
     var celebrationDelay: Duration = .milliseconds(600)
     var onCelebrated: (() -> Void)? = nil
@@ -21,7 +21,16 @@ struct HomeStreakStrip: View {
 
     private var days: [Date] { WeekProgress.weekDays() }
 
-    private var studiedThisWeek: Int { WeekProgress.studiedDays(in: days, activity: activity) }
+    private var addedDays: Set<Date> { WeekProgress.addedDays(store.words) }
+
+    private func isActive(_ day: Date, added: Set<Date>) -> Bool {
+        WeekProgress.isActive(day, studied: activity.studied(on: day), addedDays: added)
+    }
+
+    private var studiedThisWeek: Int {
+        let added = addedDays
+        return days.filter { isActive($0, added: added) }.count
+    }
 
     private var knownCount: Int {
         WordMastery.knownCount(in: store.words, language: languageStore.learningLanguage)
@@ -44,7 +53,7 @@ struct HomeStreakStrip: View {
 
             HStack(spacing: 8) {
                 ForEach(days, id: \.self) { day in
-                    let studied = activity.studied(on: day)
+                    let studied = isActive(day, added: addedDays)
                     let isToday = Calendar.current.isDateInToday(day)
                     let isFuture = day > Date() && !isToday
                     let fill: CGFloat = isToday ? todayFill : 1
@@ -109,7 +118,7 @@ struct HomeStreakStrip: View {
                 }
                 .accessibilityElement(children: .combine)
 
-                if let step = LevelGoal.next(after: knownCount) {
+                if let step = LevelGoal.next(after: knownCount, above: languageStore.learningLevel) {
                     VStack(alignment: .leading, spacing: 6) {
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
@@ -140,11 +149,11 @@ struct HomeStreakStrip: View {
                 .fill(themeStore.isGlass ? Color.clear : themeStore.cardBg)
         )
         .modifier(GlassCardModifier(isGlass: themeStore.isGlass, cornerRadius: themeStore.cardRadius))
-        .onTapGesture { onOpenCalendar() }
+        .onTapGesture { onOpenCalendar?() }
         .onAppear {
             activity.ensureMigrated(from: store.words)
         }
-        .onChange(of: celebrateToday && activity.studied(on: Date()), initial: true) { _, ready in
+        .onChange(of: celebrateToday && isActive(Date(), added: addedDays), initial: true) { _, ready in
             if ready {
                 playTodayFill()
             } else if celebrating {
@@ -218,13 +227,14 @@ struct HomeStreakStrip: View {
 
     private static func weekday(_ date: Date) -> String {
         let formatter = DateFormatter()
+        formatter.locale = AppLanguage.locale
         formatter.dateFormat = "EEEEE"
         return formatter.string(from: date)
     }
 }
 
 #Preview {
-    HomeStreakStrip(onOpenCalendar: {})
+    HomeStreakStrip()
         .padding()
         .environmentObject(WordsStore())
         .environmentObject(ThemeStore())

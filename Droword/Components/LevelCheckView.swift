@@ -33,9 +33,11 @@ struct LevelCheckView: View {
                 .padding(.horizontal, DesignSpacing.screenInset)
                 .padding(.top, 8)
                 .padding(.bottom, 24)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
             }
+            .solidTopEdge(themeStore.appBg)
             .background(themeStore.appBg.ignoresSafeArea())
             .safeAreaInset(edge: .bottom) { footer }
             .toolbar {
@@ -51,12 +53,9 @@ struct LevelCheckView: View {
     private var content: some View {
         switch phase {
         case .loading:
-            HStack(spacing: 10) {
-                ProgressView()
-                Text("Picking questions for you…")
-                    .font(themeStore.regular(15))
-                    .foregroundStyle(themeStore.secondaryText)
-            }
+            LevelCheckLoadingView()
+                .frame(minHeight: 420)
+                .accessibilityIdentifier("levelcheck.loading")
         case .failed:
             Text("Couldn't load the check. Check your connection and try again.")
                 .font(themeStore.regular(16))

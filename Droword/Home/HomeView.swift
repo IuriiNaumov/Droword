@@ -49,7 +49,6 @@ struct HomeView: View {
     @AppStorage(AppStorageKeys.homeQuietedV1) private var homeQuietedV1: Bool = false
     @AppStorage(AppStorageKeys.dailyLessonDoneDismissedDay) private var dailyLessonDoneDismissedDay: String = ""
     @AppStorage(AppStorageKeys.dailyLessonCelebratedDay) private var dailyLessonCelebratedDay: String = ""
-    @AppStorage(AppStorageKeys.weekStripCelebratedDay) private var weekStripCelebratedDay: String = ""
     @AppStorage(AppStorageKeys.weeklyRecapSeenWeek) private var weeklyRecapSeenWeek: String = ""
 
     @State private var softCoverQueue: [HomeSoftCover] = []
@@ -121,11 +120,49 @@ struct HomeView: View {
         !lessonReadyToStart && !StudyActivityStore.shared.isLessonDone()
     }
 
+    private func openPendingLearningPath() {
+        guard SplashGate.pendingLearningPath else { return }
+        guard !showDailyLesson, !showAddWordView else { return }
+        SplashGate.pendingLearningPath = false
+        selectedTab = .home
+        showLearningPath = true
+    }
+
     private var pathLine: String {
         guard let next = learningPath.nextStep else {
             return String(localized: "Your path: grammar, phrases, listening")
         }
         return String(localized: "Step \(learningPath.stepNumber) of \(learningPath.state.steps.count): \(next.title)")
+    }
+
+    private var beyondWordsItems: [BeyondWordsSection.Item] {
+        var items: [BeyondWordsSection.Item] = []
+        if LearningPathStore.showsOnHome(hasPath: learningPath.hasPath, online: network.isConnected) {
+            items.append(.init(id: "path", icon: "map", title: String(localized: "Your path"), subtitle: pathLine) {
+                Analytics.track("path_open")
+                showLearningPath = true
+            })
+        }
+        if showHomeReading,
+           network.isConnected,
+           store.words.filter({ $0.translation?.isEmpty == false }).count >= 3 {
+            items.append(.init(id: "reading", icon: "book.pages", title: String(localized: "Reading"), subtitle: DuoChaosCopy.readingSubtitle()) {
+                showStory = true
+            })
+        }
+        if showWordPacksSection {
+            let packsReady = WordPacksHome.availableCount(
+                learning: languageStore.learningLanguage,
+                native: languageStore.nativeLanguage,
+                words: store.words
+            )
+            if packsReady > 0 {
+                items.append(.init(id: "packs", icon: "rectangle.stack", title: String(localized: "Word Packs"), subtitle: RussianPlural.packsReady(packsReady)) {
+                    showWordPacks = true
+                })
+            }
+        }
+        return items
     }
 
     private var homeIsInFront: Bool {
@@ -309,13 +346,22 @@ struct HomeView: View {
         .task(id: languageStore.learningLanguage + languageStore.learningLevel) {
             learningPath.use(language: languageStore.learningLanguage)
             let known = LearningPathStore.knownWords(from: store.words, language: languageStore.learningLanguage)
-            guard known.count >= 3, network.isConnected else { return }
+            guard network.isConnected else { return }
             await learningPath.ensurePath(
                 learningLanguage: languageStore.learningLanguage,
                 nativeLanguage: languageStore.nativeLanguage,
                 level: languageStore.learningLevel,
                 knownWords: known
             )
+            if let step = learningPath.nextStep, learningPath.cachedContent(for: step) == nil {
+                _ = try? await learningPath.content(
+                    for: step,
+                    learningLanguage: languageStore.learningLanguage,
+                    nativeLanguage: languageStore.nativeLanguage,
+                    level: languageStore.learningLevel,
+                    knownWords: known
+                )
+            }
         }
         .fullScreenCover(isPresented: $showLearningPath, onDismiss: {
             presentNextSoftCoverIfNeeded()
@@ -366,25 +412,7 @@ struct HomeView: View {
                 .tint(themeStore.mainAccentColor)
         }
         .fullScreenCover(isPresented: $showStreakCalendar) {
-            NavigationStack {
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 20) {
-                        Text("Calendar")
-                            .sheetTitle()
-                        StreakCalendarView()
-                        DetailedStatsView(embedded: true)
-                    }
-                    .padding(.horizontal, DesignSpacing.screenInset)
-                    .padding(.bottom, 32)
-                }
-                .background(themeStore.appBg.ignoresSafeArea())
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .navigationBarLeading) {
-                        CloseButton()
-                    }
-                }
-            }
+            ProgressScreen()
             .environmentObject(store)
             .environmentObject(languageStore)
             .environmentObject(themeStore)
@@ -418,6 +446,9 @@ struct HomeView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .openDictionarySearch)) { _ in
             selectedTab = .list
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openLearningPath)) { _ in
+            openPendingLearningPath()
         }
         .onReceive(NotificationCenter.default.publisher(for: .openScan)) { _ in
             SplashGate.pendingScan = false
@@ -582,7 +613,10 @@ struct HomeView: View {
         ScrollViewReader { _ in
         ScrollView(showsIndicators: false) {
             VStack(spacing: 24) {
-                ProfileHeaderView()
+                ProfileHeaderView(onOpenProgress: {
+                    Analytics.track("progress_open")
+                    showStreakCalendar = true
+                })
                     .padding(.bottom, 16)
 
                 TimelineView(.periodic(from: .now, by: 15)) { context in
@@ -619,11 +653,6 @@ struct HomeView: View {
                             onDismissDone: {
                                 dailyLessonDoneDismissedDay = todayDayString
                             },
-                            pathLine: pathLine,
-                            onOpenPath: {
-                                Analytics.track("path_open")
-                                showLearningPath = true
-                            },
                             celebrate: homeIsInFront && lessonCelebrationPending,
                             onCelebrated: {
                                 dailyLessonCelebratedDay = todayDayString
@@ -634,47 +663,11 @@ struct HomeView: View {
                     }
                 }
 
-                HomeStreakStrip(
-                    onOpenCalendar: {
-                        Haptics.softTap()
-                        showStreakCalendar = true
-                    },
-                    celebrateToday: homeIsInFront && weekStripCelebratedDay != todayDayString,
-                    celebrationDelay: lessonCelebrationPending ? .milliseconds(1900) : .milliseconds(600),
-                    onCelebrated: {
-                        weekStripCelebratedDay = todayDayString
-                    }
-                )
-                .padding(.horizontal, 20)
 
-                if showHomeReading,
-                   network.isConnected,
-                   store.words.filter({ $0.translation?.isEmpty == false }).count >= 3 {
-                    ReadingStoryCard {
-                        Haptics.buttonPress()
-                        showStory = true
-                    }
-                    .padding(.horizontal, 20)
-                }
-
-                if showWordPacksSection {
-                    let packsReady = WordPacksHome.availableCount(
-                        learning: languageStore.learningLanguage,
-                        native: languageStore.nativeLanguage,
-                        words: store.words
-                    )
-                    if packsReady > 0 {
-                        Button {
-                            Haptics.buttonPress()
-                            showWordPacks = true
-                        } label: {
-                            WordPacksButton(availableCount: packsReady)
-                        }
-                        .buttonStyle(PressableButtonStyle())
-                        .accessibilityLabel(Text("Word Packs"))
-                        .accessibilityHint(Text(RussianPlural.packsReady(packsReady)))
+                let beyondItems = beyondWordsItems
+                if !beyondItems.isEmpty {
+                    BeyondWordsSection(items: beyondItems)
                         .padding(.horizontal, 20)
-                    }
                 }
 
                 if showDailyChallengesSection, challengeManager.showsOnHome {
@@ -794,6 +787,7 @@ struct HomeView: View {
             if SplashGate.pendingDictionarySearch != nil {
                 selectedTab = .list
             }
+            openPendingLearningPath()
             openPendingSharedCard()
             if SplashGate.pendingScan {
                 SplashGate.pendingScan = false

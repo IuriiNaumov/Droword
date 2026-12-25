@@ -9,8 +9,6 @@ struct QuizCompletionView: View {
     var missedWords: [(word: String, translation: String)] = []
     var moments: [StudyMoment] = []
     var isLesson: Bool = false
-    var nextStep: PathStep? = nil
-    var onNextStep: (() -> Void)? = nil
     var onClose: (() -> Void)? = nil
     let onRestart: () -> Void
 
@@ -212,20 +210,11 @@ struct QuizCompletionView: View {
     @ViewBuilder
     private var actionButtons: some View {
         VStack(spacing: DesignSpacing.buttonGap) {
-            if isLesson, let nextStep, let onNextStep {
-                nextStepCard(nextStep, action: onNextStep)
-                Button(action: { Haptics.buttonPress(); onRestart() }) {
-                    Text("Once more")
-                        .duo3DSecondaryStyle()
-                }
-                .buttonStyle(Duo3DButtonStyle())
-            } else {
-                Button(action: { Haptics.buttonPress(); onRestart() }) {
-                    Text(isLesson ? "Once more" : "Try Again")
-                        .duo3DStyle(themeStore.mainAccentColor)
-                }
-                .buttonStyle(Duo3DButtonStyle())
+            Button(action: { Haptics.buttonPress(); onRestart() }) {
+                Text(isLesson ? "Once more" : "Try Again")
+                    .duo3DStyle(themeStore.mainAccentColor)
             }
+            .buttonStyle(Duo3DButtonStyle())
 
             if let onClose {
                 closeButton(onClose)
@@ -233,36 +222,6 @@ struct QuizCompletionView: View {
         }
         .padding(.horizontal, 40)
         .padding(.top, 8)
-    }
-
-    private func nextStepCard(_ step: PathStep, action: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Next step · 2 min")
-                .font(themeStore.medium(13))
-                .foregroundStyle(themeStore.mainAccentColor)
-            Text(verbatim: step.title)
-                .font(themeStore.bold(20))
-                .foregroundStyle(themeStore.mainText)
-                .fixedSize(horizontal: false, vertical: true)
-            if !step.goal.isEmpty {
-                Text(verbatim: step.goal)
-                    .font(themeStore.regular(15))
-                    .foregroundStyle(themeStore.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Button {
-                Haptics.buttonPress()
-                action()
-            } label: {
-                Text("Keep going")
-                    .duo3DStyle(themeStore.mainAccentColor)
-            }
-            .buttonStyle(Duo3DButtonStyle())
-            .padding(.top, 2)
-        }
-        .padding(DesignSpacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cleanCard(themeStore: themeStore)
     }
 
     private func closeButton(_ action: @escaping () -> Void) -> some View {
