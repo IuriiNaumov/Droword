@@ -1,0 +1,410 @@
+{
+ "native": "Español",
+ "learning": "English",
+ "level": "A2",
+ "userName": "Alex",
+ "due": [
+  {
+   "word": "Watermelon",
+   "translation": "Sandía",
+   "type": "noun",
+   "transcription": "ˈwɔːtərˌmelən",
+   "example": "We bought a huge watermelon.",
+   "explanation": "Fruta grande y verde con pulpa roja y dulce.",
+   "collocations": [
+    "fresh watermelon",
+    "watermelon juice"
+   ],
+   "tag": "Food",
+   "reaction": "😋"
+  },
+  {
+   "word": "Shore",
+   "translation": "Orilla",
+   "type": "noun",
+   "transcription": "ʃɔːr",
+   "example": "We walked along the shore of the river.",
+   "explanation": "El borde de un río, un lago o el mar.",
+   "collocations": [
+    "on the shore",
+    "the shore of the sea"
+   ]
+  },
+  {
+   "word": "Butterfly",
+   "translation": "Mariposa",
+   "type": "noun",
+   "transcription": "ˈbʌtərflaɪ",
+   "example": "A blue butterfly flew over the garden.",
+   "collocations": [
+    "monarch butterfly",
+    "butterfly wings"
+   ],
+   "reaction": "🦋"
+  },
+  {
+   "word": "Dream",
+   "translation": "Soñar",
+   "type": "verb",
+   "transcription": "driːm",
+   "example": "I dream about traveling to Mexico.",
+   "collocations": [
+    "dream about",
+    "daydream"
+   ]
+  },
+  {
+   "word": "Luck",
+   "translation": "Suerte",
+   "type": "noun",
+   "transcription": "lʌk",
+   "example": "Good luck on your exam!",
+   "collocations": [
+    "good luck",
+    "bad luck"
+   ],
+   "reaction": "🍀"
+  },
+  {
+   "word": "Sunset",
+   "translation": "Atardecer",
+   "type": "noun",
+   "transcription": "ˈsʌnset",
+   "example": "The sunset at the beach is beautiful.",
+   "collocations": [
+    "at sunset"
+   ]
+  },
+  {
+   "word": "Try",
+   "translation": "Probar",
+   "type": "verb",
+   "transcription": "traɪ",
+   "example": "Do you want to try the paella?",
+   "collocations": [
+    "try something new"
+   ],
+   "tag": "Food"
+  },
+  {
+   "word": "Market",
+   "translation": "Mercado",
+   "type": "noun",
+   "transcription": "ˈmɑːrkɪt",
+   "example": "On Saturday we went to the market.",
+   "collocations": [
+    "flower market"
+   ],
+   "tag": "Travel"
+  }
+ ],
+ "known": [
+  [
+   "House",
+   "Casa",
+   "The house is big."
+  ],
+  [
+   "Dog",
+   "Perro",
+   "My dog is called Toby."
+  ],
+  [
+   "Water",
+   "Agua",
+   "A glass of water, please."
+  ],
+  [
+   "Eat",
+   "Comer",
+   "Let's eat together."
+  ],
+  [
+   "Book",
+   "Libro",
+   "I read a book every month."
+  ],
+  [
+   "Street",
+   "Calle",
+   "The street is quiet."
+  ],
+  [
+   "Travel",
+   "Viajar",
+   "I love to travel."
+  ],
+  [
+   "Train",
+   "Tren",
+   "The train leaves at eight."
+  ],
+  [
+   "Beach",
+   "Playa",
+   "Let's go to the beach."
+  ],
+  [
+   "Happy",
+   "Feliz",
+   "I'm very happy today."
+  ],
+  [
+   "Friend",
+   "Amigo",
+   "My friend lives in London."
+  ],
+  [
+   "City",
+   "Ciudad",
+   "I like this city."
+  ],
+  [
+   "Speak",
+   "Hablar",
+   "I speak a little English."
+  ],
+  [
+   "Bread",
+   "Pan",
+   "The bread is warm."
+  ],
+  [
+   "Night",
+   "Noche",
+   "Good night."
+  ],
+  [
+   "Work",
+   "Trabajo",
+   "I go to work by bike."
+  ],
+  [
+   "Open",
+   "Abrir",
+   "Can you open the window?"
+  ],
+  [
+   "Table",
+   "Mesa",
+   "Dinner is on the table."
+  ],
+  [
+   "Sky",
+   "Cielo",
+   "The sky is blue."
+  ],
+  [
+   "Fast",
+   "Rápido",
+   "The car is fast."
+  ],
+  [
+   "Flower",
+   "Flor",
+   "This flower is for you."
+  ],
+  [
+   "Write",
+   "Escribir",
+   "I write in my diary."
+  ],
+  [
+   "Sea",
+   "Mar",
+   "The sea is calm."
+  ],
+  [
+   "Shop",
+   "Tienda",
+   "The shop opens at ten."
+  ],
+  [
+   "Pretty",
+   "Bonito",
+   "What a pretty day."
+  ],
+  [
+   "Walk",
+   "Caminar",
+   "We walk in the park."
+  ],
+  [
+   "Moon",
+   "Luna",
+   "The moon is bright."
+  ],
+  [
+   "Coffee",
+   "Café",
+   "A coffee, please."
+  ],
+  [
+   "Learn",
+   "Aprender",
+   "I learn something new every day."
+  ],
+  [
+   "Family",
+   "Familia",
+   "My family is big."
+  ]
+ ],
+ "steps": [
+  {
+   "id": "present",
+   "kind": "grammar",
+   "title": "Present Simple y Continuous",
+   "goal": ""
+  },
+  {
+   "id": "cafe",
+   "kind": "phrases",
+   "title": "En el café: Can I get a coffee?",
+   "goal": ""
+  },
+  {
+   "id": "past",
+   "kind": "grammar",
+   "title": "Pasado: went, ate",
+   "goal": ""
+  },
+  {
+   "id": "directions",
+   "kind": "listening",
+   "title": "Direcciones: turn left",
+   "goal": ""
+  },
+  {
+   "id": "like",
+   "kind": "grammar",
+   "title": "Like y would like",
+   "goal": "Di qué te gusta y qué quieres"
+  },
+  {
+   "id": "shop",
+   "kind": "phrases",
+   "title": "En la tienda: How much is it?",
+   "goal": ""
+  },
+  {
+   "id": "going-to",
+   "kind": "grammar",
+   "title": "Planes: going to + verbo",
+   "goal": ""
+  },
+  {
+   "id": "yourself",
+   "kind": "speaking",
+   "title": "Habla de ti",
+   "goal": ""
+  },
+  {
+   "id": "there-is",
+   "kind": "grammar",
+   "title": "There is y there are",
+   "goal": ""
+  },
+  {
+   "id": "hotel",
+   "kind": "listening",
+   "title": "En el hotel",
+   "goal": ""
+  },
+  {
+   "id": "routine",
+   "kind": "grammar",
+   "title": "Rutina: I get up early",
+   "goal": ""
+  },
+  {
+   "id": "friends",
+   "kind": "speaking",
+   "title": "Planes con amigos",
+   "goal": ""
+  }
+ ],
+ "stepsDone": 4,
+ "stepContent": {
+  "explanation": "Like = gustar en general. Would like = querer, con educación.",
+  "examples": [
+   {
+    "text": "I like coffee.",
+    "translation": "Me gusta el café."
+   },
+   {
+    "text": "I would like a coffee.",
+    "translation": "Quisiera un café."
+   }
+  ],
+  "dialog": [],
+  "exercises": [
+   {
+    "type": "choice",
+    "prompt": "I ___ a table for two, please.",
+    "options": [
+     "would like",
+     "like",
+     "likes"
+    ],
+    "answer": "would like",
+    "why": "Pides algo con educación: would like."
+   },
+   {
+    "type": "choice",
+    "prompt": "Me gustan los gatos.",
+    "options": [
+     "I like cats",
+     "I would like cats",
+     "I likes cats"
+    ],
+    "answer": "I like cats",
+    "why": "Es un gusto en general: like."
+   }
+  ],
+  "words": [
+   {
+    "word": "would like",
+    "translation": "querer, quisiera"
+   }
+  ],
+  "question": "What do you like to do on weekends?",
+  "questionHint": "¿Qué te gusta hacer los fines de semana?"
+ },
+ "mistakes": [
+  [
+   "Present Simple y Continuous",
+   "I am work → I work"
+  ],
+  [
+   "Present Simple y Continuous",
+   "She go → She goes"
+  ]
+ ],
+ "story": {
+  "title": "A Saturday at the market",
+  "story": "On Saturday Lucy went to the market with her grandma. They bought bread, strawberries and a huge watermelon. The watermelon was so big that Lucy could hardly carry it. “What luck!” said her grandma, and smiled.",
+  "translation": "",
+  "usedWords": [
+   "Market",
+   "Watermelon",
+   "Luck"
+  ]
+ },
+ "storySeeds": [
+  [
+   "Market",
+   "Mercado"
+  ],
+  [
+   "Watermelon",
+   "Sandía"
+  ],
+  [
+   "Luck",
+   "Suerte"
+  ]
+ ],
+ "appleLanguage": "es",
+ "appleLocale": "es_ES"
+}

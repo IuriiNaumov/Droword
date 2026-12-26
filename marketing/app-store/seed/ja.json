@@ -1,0 +1,414 @@
+{
+ "native": "日本語",
+ "learning": "Español",
+ "level": "A2",
+ "userName": "アレックス",
+ "due": [
+  {
+   "word": "La sandía",
+   "type": "noun",
+   "transcription": "la sanˈdi.a",
+   "example": "Compramos una sandía enorme.",
+   "collocations": [
+    "sandía fresca",
+    "jugo de sandía"
+   ],
+   "tag": "Food",
+   "reaction": "😋",
+   "translation": "スイカ",
+   "explanation": "甘くて赤い果肉の大きな緑の果物。"
+  },
+  {
+   "word": "La orilla",
+   "type": "noun",
+   "transcription": "la oˈɾi.ʎa",
+   "example": "Caminamos por la orilla del río.",
+   "collocations": [
+    "a la orilla",
+    "orilla del mar"
+   ],
+   "translation": "岸辺",
+   "explanation": "川や湖、海のふち。"
+  },
+  {
+   "word": "La mariposa",
+   "type": "noun",
+   "transcription": "la ma.ɾiˈpo.sa",
+   "example": "Una mariposa azul voló sobre el jardín.",
+   "collocations": [
+    "mariposa monarca",
+    "alas de mariposa"
+   ],
+   "reaction": "🦋",
+   "translation": "蝶"
+  },
+  {
+   "word": "Soñar",
+   "type": "verb",
+   "transcription": "soˈɲaɾ",
+   "example": "Sueño con viajar a México.",
+   "collocations": [
+    "soñar con",
+    "soñar despierto"
+   ],
+   "forms": [
+    "Sueño"
+   ],
+   "translation": "夢を見る"
+  },
+  {
+   "word": "La suerte",
+   "type": "noun",
+   "transcription": "la ˈsweɾ.te",
+   "example": "¡Buena suerte en tu examen!",
+   "collocations": [
+    "buena suerte",
+    "tener suerte"
+   ],
+   "reaction": "🍀",
+   "translation": "運"
+  },
+  {
+   "word": "El atardecer",
+   "type": "noun",
+   "transcription": "el a.taɾ.ðeˈθeɾ",
+   "example": "El atardecer en la playa es precioso.",
+   "collocations": [
+    "al atardecer"
+   ],
+   "translation": "夕暮れ"
+  },
+  {
+   "word": "Probar",
+   "type": "verb",
+   "transcription": "pɾoˈβaɾ",
+   "example": "¿Quieres probar la paella?",
+   "collocations": [
+    "probar suerte",
+    "probar algo nuevo"
+   ],
+   "tag": "Food",
+   "translation": "試す"
+  },
+  {
+   "word": "El mercado",
+   "type": "noun",
+   "transcription": "el meɾˈka.ðo",
+   "example": "El sábado fuimos al mercado.",
+   "collocations": [
+    "mercado de flores"
+   ],
+   "tag": "Travel",
+   "translation": "市場"
+  }
+ ],
+ "known": [
+  [
+   "La casa",
+   "家",
+   "La casa es grande."
+  ],
+  [
+   "El perro",
+   "犬",
+   "Mi perro se llama Toby."
+  ],
+  [
+   "El agua",
+   "水",
+   "Quiero un vaso de agua."
+  ],
+  [
+   "Comer",
+   "食べる",
+   "Vamos a comer juntos."
+  ],
+  [
+   "El libro",
+   "本",
+   "Leo un libro cada mes."
+  ],
+  [
+   "La calle",
+   "通り",
+   "La calle está tranquila."
+  ],
+  [
+   "Viajar",
+   "旅行する",
+   "Me encanta viajar."
+  ],
+  [
+   "El tren",
+   "電車",
+   "El tren sale a las ocho."
+  ],
+  [
+   "La playa",
+   "ビーチ",
+   "Vamos a la playa."
+  ],
+  [
+   "Feliz",
+   "幸せな",
+   "Estoy muy feliz hoy."
+  ],
+  [
+   "El amigo",
+   "友達",
+   "Mi amigo vive en Madrid."
+  ],
+  [
+   "La ciudad",
+   "街",
+   "Me gusta esta ciudad."
+  ],
+  [
+   "Hablar",
+   "話す",
+   "Hablo un poco de español."
+  ],
+  [
+   "El pan",
+   "パン",
+   "El pan está caliente."
+  ],
+  [
+   "La noche",
+   "夜",
+   "Buenas noches."
+  ],
+  [
+   "El trabajo",
+   "仕事",
+   "Voy al trabajo en bici."
+  ],
+  [
+   "Abrir",
+   "開ける",
+   "¿Puedes abrir la ventana?"
+  ],
+  [
+   "La mesa",
+   "テーブル",
+   "La comida está en la mesa."
+  ],
+  [
+   "El cielo",
+   "空",
+   "El cielo está azul."
+  ],
+  [
+   "Rápido",
+   "速い",
+   "El coche es rápido."
+  ],
+  [
+   "La flor",
+   "花",
+   "Te regalo una flor."
+  ],
+  [
+   "Escribir",
+   "書く",
+   "Escribo en mi diario."
+  ],
+  [
+   "El mar",
+   "海",
+   "El mar está tranquilo."
+  ],
+  [
+   "La tienda",
+   "店",
+   "La tienda abre a las diez."
+  ],
+  [
+   "Bonito",
+   "きれいな",
+   "Qué bonito día."
+  ],
+  [
+   "Caminar",
+   "歩く",
+   "Caminamos por el parque."
+  ],
+  [
+   "La luna",
+   "月",
+   "La luna brilla."
+  ],
+  [
+   "El café",
+   "コーヒー",
+   "Un café, por favor."
+  ],
+  [
+   "Aprender",
+   "学ぶ",
+   "Aprendo algo nuevo cada día."
+  ],
+  [
+   "La familia",
+   "家族",
+   "Mi familia es grande."
+  ]
+ ],
+ "steps": [
+  {
+   "id": "ser-estar",
+   "kind": "grammar",
+   "title": "Ser と estar",
+   "goal": ""
+  },
+  {
+   "id": "cafe",
+   "kind": "phrases",
+   "title": "カフェで：¿Me pone un café?",
+   "goal": ""
+  },
+  {
+   "id": "pasado",
+   "kind": "grammar",
+   "title": "過去形：fui, comí",
+   "goal": ""
+  },
+  {
+   "id": "direcciones",
+   "kind": "listening",
+   "title": "道案内：a la derecha",
+   "goal": ""
+  },
+  {
+   "id": "gustar",
+   "kind": "grammar",
+   "title": "Me gusta と me encanta",
+   "goal": "好きなものを言えるようになる"
+  },
+  {
+   "id": "tienda",
+   "kind": "phrases",
+   "title": "お店で：¿Cuánto cuesta?",
+   "goal": ""
+  },
+  {
+   "id": "futuro",
+   "kind": "grammar",
+   "title": "予定：voy a + 動詞",
+   "goal": ""
+  },
+  {
+   "id": "presentarse",
+   "kind": "speaking",
+   "title": "自己紹介",
+   "goal": ""
+  },
+  {
+   "id": "hay",
+   "kind": "grammar",
+   "title": "Hay と está",
+   "goal": ""
+  },
+  {
+   "id": "hotel",
+   "kind": "listening",
+   "title": "ホテルで",
+   "goal": ""
+  },
+  {
+   "id": "reflexivos",
+   "kind": "grammar",
+   "title": "Me levanto, me ducho",
+   "goal": ""
+  },
+  {
+   "id": "amigos",
+   "kind": "speaking",
+   "title": "友達と予定を立てる",
+   "goal": ""
+  }
+ ],
+ "stepsDone": 4,
+ "stepContent": {
+  "explanation": "Gustar works the other way round: «I like» = me gusta. For many things: me gustan.",
+  "examples": [
+   {
+    "text": "Me gusta el café.",
+    "translation": "I like coffee."
+   },
+   {
+    "text": "Me gustan los perros.",
+    "translation": "I like dogs."
+   }
+  ],
+  "dialog": [],
+  "exercises": [
+   {
+    "type": "choice",
+    "prompt": "Me ___ los gatos.",
+    "options": [
+     "gusta",
+     "gustan",
+     "gusto"
+    ],
+    "answer": "gustan",
+    "why": "Gatos is plural, so gustan."
+   },
+   {
+    "type": "choice",
+    "prompt": "I really love music.",
+    "options": [
+     "Me encanta la música",
+     "Me encantan la música",
+     "Yo encanto la música"
+    ],
+    "answer": "Me encanta la música",
+    "why": "Música is one thing, so encanta."
+   }
+  ],
+  "words": [
+   {
+    "word": "encantar",
+    "translation": "to love"
+   }
+  ],
+  "question": "¿Qué te gusta hacer los fines de semana?",
+  "questionHint": "What do you like to do on weekends?"
+ },
+ "mistakes": [
+  [
+   "Ser と estar",
+   "es → está"
+  ],
+  [
+   "Ser と estar",
+   "soy → estoy"
+  ]
+ ],
+ "story": {
+  "title": "Un sábado en el mercado",
+  "story": "El sábado Lucía fue al mercado con su abuela. Compraron pan, fresas y una sandía enorme. La sandía era tan grande que Lucía casi no podía llevarla. «Hoy tenemos suerte», dijo la abuela, y sonrió.",
+  "usedWords": [
+   "El mercado",
+   "La sandía",
+   "La suerte"
+  ],
+  "translation": ""
+ },
+ "storySeeds": [
+  [
+   "El mercado",
+   "市場"
+  ],
+  [
+   "La sandía",
+   "スイカ"
+  ],
+  [
+   "La suerte",
+   "運"
+  ]
+ ],
+ "appleLanguage": "ja",
+ "appleLocale": "ja_JP"
+}

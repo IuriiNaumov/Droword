@@ -1,0 +1,414 @@
+{
+ "native": "한국어",
+ "learning": "Español",
+ "level": "A2",
+ "userName": "알렉스",
+ "due": [
+  {
+   "word": "La sandía",
+   "type": "noun",
+   "transcription": "la sanˈdi.a",
+   "example": "Compramos una sandía enorme.",
+   "collocations": [
+    "sandía fresca",
+    "jugo de sandía"
+   ],
+   "tag": "Food",
+   "reaction": "😋",
+   "translation": "수박",
+   "explanation": "달콤하고 빨간 속살을 가진 큰 초록 과일."
+  },
+  {
+   "word": "La orilla",
+   "type": "noun",
+   "transcription": "la oˈɾi.ʎa",
+   "example": "Caminamos por la orilla del río.",
+   "collocations": [
+    "a la orilla",
+    "orilla del mar"
+   ],
+   "translation": "강가",
+   "explanation": "강이나 호수, 바다의 가장자리."
+  },
+  {
+   "word": "La mariposa",
+   "type": "noun",
+   "transcription": "la ma.ɾiˈpo.sa",
+   "example": "Una mariposa azul voló sobre el jardín.",
+   "collocations": [
+    "mariposa monarca",
+    "alas de mariposa"
+   ],
+   "reaction": "🦋",
+   "translation": "나비"
+  },
+  {
+   "word": "Soñar",
+   "type": "verb",
+   "transcription": "soˈɲaɾ",
+   "example": "Sueño con viajar a México.",
+   "collocations": [
+    "soñar con",
+    "soñar despierto"
+   ],
+   "forms": [
+    "Sueño"
+   ],
+   "translation": "꿈꾸다"
+  },
+  {
+   "word": "La suerte",
+   "type": "noun",
+   "transcription": "la ˈsweɾ.te",
+   "example": "¡Buena suerte en tu examen!",
+   "collocations": [
+    "buena suerte",
+    "tener suerte"
+   ],
+   "reaction": "🍀",
+   "translation": "행운"
+  },
+  {
+   "word": "El atardecer",
+   "type": "noun",
+   "transcription": "el a.taɾ.ðeˈθeɾ",
+   "example": "El atardecer en la playa es precioso.",
+   "collocations": [
+    "al atardecer"
+   ],
+   "translation": "해질녘"
+  },
+  {
+   "word": "Probar",
+   "type": "verb",
+   "transcription": "pɾoˈβaɾ",
+   "example": "¿Quieres probar la paella?",
+   "collocations": [
+    "probar suerte",
+    "probar algo nuevo"
+   ],
+   "tag": "Food",
+   "translation": "맛보다"
+  },
+  {
+   "word": "El mercado",
+   "type": "noun",
+   "transcription": "el meɾˈka.ðo",
+   "example": "El sábado fuimos al mercado.",
+   "collocations": [
+    "mercado de flores"
+   ],
+   "tag": "Travel",
+   "translation": "시장"
+  }
+ ],
+ "known": [
+  [
+   "La casa",
+   "집",
+   "La casa es grande."
+  ],
+  [
+   "El perro",
+   "개",
+   "Mi perro se llama Toby."
+  ],
+  [
+   "El agua",
+   "물",
+   "Quiero un vaso de agua."
+  ],
+  [
+   "Comer",
+   "먹다",
+   "Vamos a comer juntos."
+  ],
+  [
+   "El libro",
+   "책",
+   "Leo un libro cada mes."
+  ],
+  [
+   "La calle",
+   "거리",
+   "La calle está tranquila."
+  ],
+  [
+   "Viajar",
+   "여행하다",
+   "Me encanta viajar."
+  ],
+  [
+   "El tren",
+   "기차",
+   "El tren sale a las ocho."
+  ],
+  [
+   "La playa",
+   "해변",
+   "Vamos a la playa."
+  ],
+  [
+   "Feliz",
+   "행복한",
+   "Estoy muy feliz hoy."
+  ],
+  [
+   "El amigo",
+   "친구",
+   "Mi amigo vive en Madrid."
+  ],
+  [
+   "La ciudad",
+   "도시",
+   "Me gusta esta ciudad."
+  ],
+  [
+   "Hablar",
+   "말하다",
+   "Hablo un poco de español."
+  ],
+  [
+   "El pan",
+   "빵",
+   "El pan está caliente."
+  ],
+  [
+   "La noche",
+   "밤",
+   "Buenas noches."
+  ],
+  [
+   "El trabajo",
+   "일",
+   "Voy al trabajo en bici."
+  ],
+  [
+   "Abrir",
+   "열다",
+   "¿Puedes abrir la ventana?"
+  ],
+  [
+   "La mesa",
+   "탁자",
+   "La comida está en la mesa."
+  ],
+  [
+   "El cielo",
+   "하늘",
+   "El cielo está azul."
+  ],
+  [
+   "Rápido",
+   "빠른",
+   "El coche es rápido."
+  ],
+  [
+   "La flor",
+   "꽃",
+   "Te regalo una flor."
+  ],
+  [
+   "Escribir",
+   "쓰다",
+   "Escribo en mi diario."
+  ],
+  [
+   "El mar",
+   "바다",
+   "El mar está tranquilo."
+  ],
+  [
+   "La tienda",
+   "가게",
+   "La tienda abre a las diez."
+  ],
+  [
+   "Bonito",
+   "예쁜",
+   "Qué bonito día."
+  ],
+  [
+   "Caminar",
+   "걷다",
+   "Caminamos por el parque."
+  ],
+  [
+   "La luna",
+   "달",
+   "La luna brilla."
+  ],
+  [
+   "El café",
+   "커피",
+   "Un café, por favor."
+  ],
+  [
+   "Aprender",
+   "배우다",
+   "Aprendo algo nuevo cada día."
+  ],
+  [
+   "La familia",
+   "가족",
+   "Mi familia es grande."
+  ]
+ ],
+ "steps": [
+  {
+   "id": "ser-estar",
+   "kind": "grammar",
+   "title": "Ser와 estar",
+   "goal": ""
+  },
+  {
+   "id": "cafe",
+   "kind": "phrases",
+   "title": "카페에서: ¿Me pone un café?",
+   "goal": ""
+  },
+  {
+   "id": "pasado",
+   "kind": "grammar",
+   "title": "과거형: fui, comí",
+   "goal": ""
+  },
+  {
+   "id": "direcciones",
+   "kind": "listening",
+   "title": "길 안내: a la derecha",
+   "goal": ""
+  },
+  {
+   "id": "gustar",
+   "kind": "grammar",
+   "title": "Me gusta와 me encanta",
+   "goal": "좋아하는 것을 말해요"
+  },
+  {
+   "id": "tienda",
+   "kind": "phrases",
+   "title": "가게에서: ¿Cuánto cuesta?",
+   "goal": ""
+  },
+  {
+   "id": "futuro",
+   "kind": "grammar",
+   "title": "계획: voy a + 동사",
+   "goal": ""
+  },
+  {
+   "id": "presentarse",
+   "kind": "speaking",
+   "title": "자기소개",
+   "goal": ""
+  },
+  {
+   "id": "hay",
+   "kind": "grammar",
+   "title": "Hay와 está",
+   "goal": ""
+  },
+  {
+   "id": "hotel",
+   "kind": "listening",
+   "title": "호텔에서",
+   "goal": ""
+  },
+  {
+   "id": "reflexivos",
+   "kind": "grammar",
+   "title": "Me levanto, me ducho",
+   "goal": ""
+  },
+  {
+   "id": "amigos",
+   "kind": "speaking",
+   "title": "친구와 약속",
+   "goal": ""
+  }
+ ],
+ "stepsDone": 4,
+ "stepContent": {
+  "explanation": "Gustar works the other way round: «I like» = me gusta. For many things: me gustan.",
+  "examples": [
+   {
+    "text": "Me gusta el café.",
+    "translation": "I like coffee."
+   },
+   {
+    "text": "Me gustan los perros.",
+    "translation": "I like dogs."
+   }
+  ],
+  "dialog": [],
+  "exercises": [
+   {
+    "type": "choice",
+    "prompt": "Me ___ los gatos.",
+    "options": [
+     "gusta",
+     "gustan",
+     "gusto"
+    ],
+    "answer": "gustan",
+    "why": "Gatos is plural, so gustan."
+   },
+   {
+    "type": "choice",
+    "prompt": "I really love music.",
+    "options": [
+     "Me encanta la música",
+     "Me encantan la música",
+     "Yo encanto la música"
+    ],
+    "answer": "Me encanta la música",
+    "why": "Música is one thing, so encanta."
+   }
+  ],
+  "words": [
+   {
+    "word": "encantar",
+    "translation": "to love"
+   }
+  ],
+  "question": "¿Qué te gusta hacer los fines de semana?",
+  "questionHint": "What do you like to do on weekends?"
+ },
+ "mistakes": [
+  [
+   "Ser와 estar",
+   "es → está"
+  ],
+  [
+   "Ser와 estar",
+   "soy → estoy"
+  ]
+ ],
+ "story": {
+  "title": "Un sábado en el mercado",
+  "story": "El sábado Lucía fue al mercado con su abuela. Compraron pan, fresas y una sandía enorme. La sandía era tan grande que Lucía casi no podía llevarla. «Hoy tenemos suerte», dijo la abuela, y sonrió.",
+  "usedWords": [
+   "El mercado",
+   "La sandía",
+   "La suerte"
+  ],
+  "translation": ""
+ },
+ "storySeeds": [
+  [
+   "El mercado",
+   "시장"
+  ],
+  [
+   "La sandía",
+   "수박"
+  ],
+  [
+   "La suerte",
+   "행운"
+  ]
+ ],
+ "appleLanguage": "ko",
+ "appleLocale": "ko_KR"
+}

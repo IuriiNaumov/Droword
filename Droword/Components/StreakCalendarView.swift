@@ -91,7 +91,7 @@ struct StreakCalendarView: View {
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.5)
             Text(label)
                 .font(themeStore.regular(12))
                 .foregroundStyle(themeStore.secondaryText)

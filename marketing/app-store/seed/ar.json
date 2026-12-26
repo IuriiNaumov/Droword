@@ -1,0 +1,414 @@
+{
+ "native": "العربية",
+ "learning": "Español",
+ "level": "A2",
+ "userName": "أليكس",
+ "due": [
+  {
+   "word": "La sandía",
+   "type": "noun",
+   "transcription": "la sanˈdi.a",
+   "example": "Compramos una sandía enorme.",
+   "collocations": [
+    "sandía fresca",
+    "jugo de sandía"
+   ],
+   "tag": "Food",
+   "reaction": "😋",
+   "translation": "بطيخ",
+   "explanation": "فاكهة خضراء كبيرة لبّها أحمر وحلو."
+  },
+  {
+   "word": "La orilla",
+   "type": "noun",
+   "transcription": "la oˈɾi.ʎa",
+   "example": "Caminamos por la orilla del río.",
+   "collocations": [
+    "a la orilla",
+    "orilla del mar"
+   ],
+   "translation": "ضفة",
+   "explanation": "حافة النهر أو البحيرة أو البحر."
+  },
+  {
+   "word": "La mariposa",
+   "type": "noun",
+   "transcription": "la ma.ɾiˈpo.sa",
+   "example": "Una mariposa azul voló sobre el jardín.",
+   "collocations": [
+    "mariposa monarca",
+    "alas de mariposa"
+   ],
+   "reaction": "🦋",
+   "translation": "فراشة"
+  },
+  {
+   "word": "Soñar",
+   "type": "verb",
+   "transcription": "soˈɲaɾ",
+   "example": "Sueño con viajar a México.",
+   "collocations": [
+    "soñar con",
+    "soñar despierto"
+   ],
+   "forms": [
+    "Sueño"
+   ],
+   "translation": "يحلم"
+  },
+  {
+   "word": "La suerte",
+   "type": "noun",
+   "transcription": "la ˈsweɾ.te",
+   "example": "¡Buena suerte en tu examen!",
+   "collocations": [
+    "buena suerte",
+    "tener suerte"
+   ],
+   "reaction": "🍀",
+   "translation": "حظ"
+  },
+  {
+   "word": "El atardecer",
+   "type": "noun",
+   "transcription": "el a.taɾ.ðeˈθeɾ",
+   "example": "El atardecer en la playa es precioso.",
+   "collocations": [
+    "al atardecer"
+   ],
+   "translation": "غروب الشمس"
+  },
+  {
+   "word": "Probar",
+   "type": "verb",
+   "transcription": "pɾoˈβaɾ",
+   "example": "¿Quieres probar la paella?",
+   "collocations": [
+    "probar suerte",
+    "probar algo nuevo"
+   ],
+   "tag": "Food",
+   "translation": "يتذوق"
+  },
+  {
+   "word": "El mercado",
+   "type": "noun",
+   "transcription": "el meɾˈka.ðo",
+   "example": "El sábado fuimos al mercado.",
+   "collocations": [
+    "mercado de flores"
+   ],
+   "tag": "Travel",
+   "translation": "سوق"
+  }
+ ],
+ "known": [
+  [
+   "La casa",
+   "بيت",
+   "La casa es grande."
+  ],
+  [
+   "El perro",
+   "كلب",
+   "Mi perro se llama Toby."
+  ],
+  [
+   "El agua",
+   "ماء",
+   "Quiero un vaso de agua."
+  ],
+  [
+   "Comer",
+   "يأكل",
+   "Vamos a comer juntos."
+  ],
+  [
+   "El libro",
+   "كتاب",
+   "Leo un libro cada mes."
+  ],
+  [
+   "La calle",
+   "شارع",
+   "La calle está tranquila."
+  ],
+  [
+   "Viajar",
+   "يسافر",
+   "Me encanta viajar."
+  ],
+  [
+   "El tren",
+   "قطار",
+   "El tren sale a las ocho."
+  ],
+  [
+   "La playa",
+   "شاطئ",
+   "Vamos a la playa."
+  ],
+  [
+   "Feliz",
+   "سعيد",
+   "Estoy muy feliz hoy."
+  ],
+  [
+   "El amigo",
+   "صديق",
+   "Mi amigo vive en Madrid."
+  ],
+  [
+   "La ciudad",
+   "مدينة",
+   "Me gusta esta ciudad."
+  ],
+  [
+   "Hablar",
+   "يتكلم",
+   "Hablo un poco de español."
+  ],
+  [
+   "El pan",
+   "خبز",
+   "El pan está caliente."
+  ],
+  [
+   "La noche",
+   "ليل",
+   "Buenas noches."
+  ],
+  [
+   "El trabajo",
+   "عمل",
+   "Voy al trabajo en bici."
+  ],
+  [
+   "Abrir",
+   "يفتح",
+   "¿Puedes abrir la ventana?"
+  ],
+  [
+   "La mesa",
+   "طاولة",
+   "La comida está en la mesa."
+  ],
+  [
+   "El cielo",
+   "سماء",
+   "El cielo está azul."
+  ],
+  [
+   "Rápido",
+   "سريع",
+   "El coche es rápido."
+  ],
+  [
+   "La flor",
+   "زهرة",
+   "Te regalo una flor."
+  ],
+  [
+   "Escribir",
+   "يكتب",
+   "Escribo en mi diario."
+  ],
+  [
+   "El mar",
+   "بحر",
+   "El mar está tranquilo."
+  ],
+  [
+   "La tienda",
+   "متجر",
+   "La tienda abre a las diez."
+  ],
+  [
+   "Bonito",
+   "جميل",
+   "Qué bonito día."
+  ],
+  [
+   "Caminar",
+   "يمشي",
+   "Caminamos por el parque."
+  ],
+  [
+   "La luna",
+   "قمر",
+   "La luna brilla."
+  ],
+  [
+   "El café",
+   "قهوة",
+   "Un café, por favor."
+  ],
+  [
+   "Aprender",
+   "يتعلم",
+   "Aprendo algo nuevo cada día."
+  ],
+  [
+   "La familia",
+   "عائلة",
+   "Mi familia es grande."
+  ]
+ ],
+ "steps": [
+  {
+   "id": "ser-estar",
+   "kind": "grammar",
+   "title": "Ser و estar",
+   "goal": ""
+  },
+  {
+   "id": "cafe",
+   "kind": "phrases",
+   "title": "في المقهى: ¿Me pone un café?",
+   "goal": ""
+  },
+  {
+   "id": "pasado",
+   "kind": "grammar",
+   "title": "الماضي: fui, comí",
+   "goal": ""
+  },
+  {
+   "id": "direcciones",
+   "kind": "listening",
+   "title": "الاتجاهات: a la derecha",
+   "goal": ""
+  },
+  {
+   "id": "gustar",
+   "kind": "grammar",
+   "title": "Me gusta و me encanta",
+   "goal": "قل ما الذي يعجبك"
+  },
+  {
+   "id": "tienda",
+   "kind": "phrases",
+   "title": "في المتجر: ¿Cuánto cuesta?",
+   "goal": ""
+  },
+  {
+   "id": "futuro",
+   "kind": "grammar",
+   "title": "الخطط: voy a + فعل",
+   "goal": ""
+  },
+  {
+   "id": "presentarse",
+   "kind": "speaking",
+   "title": "تحدّث عن نفسك",
+   "goal": ""
+  },
+  {
+   "id": "hay",
+   "kind": "grammar",
+   "title": "Hay و está",
+   "goal": ""
+  },
+  {
+   "id": "hotel",
+   "kind": "listening",
+   "title": "في الفندق",
+   "goal": ""
+  },
+  {
+   "id": "reflexivos",
+   "kind": "grammar",
+   "title": "Me levanto, me ducho",
+   "goal": ""
+  },
+  {
+   "id": "amigos",
+   "kind": "speaking",
+   "title": "خطط مع الأصدقاء",
+   "goal": ""
+  }
+ ],
+ "stepsDone": 4,
+ "stepContent": {
+  "explanation": "Gustar works the other way round: «I like» = me gusta. For many things: me gustan.",
+  "examples": [
+   {
+    "text": "Me gusta el café.",
+    "translation": "I like coffee."
+   },
+   {
+    "text": "Me gustan los perros.",
+    "translation": "I like dogs."
+   }
+  ],
+  "dialog": [],
+  "exercises": [
+   {
+    "type": "choice",
+    "prompt": "Me ___ los gatos.",
+    "options": [
+     "gusta",
+     "gustan",
+     "gusto"
+    ],
+    "answer": "gustan",
+    "why": "Gatos is plural, so gustan."
+   },
+   {
+    "type": "choice",
+    "prompt": "I really love music.",
+    "options": [
+     "Me encanta la música",
+     "Me encantan la música",
+     "Yo encanto la música"
+    ],
+    "answer": "Me encanta la música",
+    "why": "Música is one thing, so encanta."
+   }
+  ],
+  "words": [
+   {
+    "word": "encantar",
+    "translation": "to love"
+   }
+  ],
+  "question": "¿Qué te gusta hacer los fines de semana?",
+  "questionHint": "What do you like to do on weekends?"
+ },
+ "mistakes": [
+  [
+   "Ser و estar",
+   "es → está"
+  ],
+  [
+   "Ser و estar",
+   "soy → estoy"
+  ]
+ ],
+ "story": {
+  "title": "Un sábado en el mercado",
+  "story": "El sábado Lucía fue al mercado con su abuela. Compraron pan, fresas y una sandía enorme. La sandía era tan grande que Lucía casi no podía llevarla. «Hoy tenemos suerte», dijo la abuela, y sonrió.",
+  "usedWords": [
+   "El mercado",
+   "La sandía",
+   "La suerte"
+  ],
+  "translation": ""
+ },
+ "storySeeds": [
+  [
+   "El mercado",
+   "سوق"
+  ],
+  [
+   "La sandía",
+   "بطيخ"
+  ],
+  [
+   "La suerte",
+   "حظ"
+  ]
+ ],
+ "appleLanguage": "ar",
+ "appleLocale": "ar_AE"
+}
