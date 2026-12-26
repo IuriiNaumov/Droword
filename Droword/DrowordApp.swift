@@ -141,6 +141,7 @@ struct DrowordApp: App {
                         enrichmentService = WordEnrichmentService(store: store, languageStore: languageStore)
                     }
                     WatchBridge.shared.activate()
+                    ErrorToast.shared.themeStore = themeStore
                 }
                 .onChange(of: scenePhase) { _, newPhase in
                     switch newPhase {

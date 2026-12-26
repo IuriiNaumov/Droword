@@ -58,9 +58,7 @@ enum TTSPlayer {
                     }
                 }
             } catch {
-                #if DEBUG
-                print("⚠️ Audio playback failed for '\(word)': \(error.localizedDescription)")
-                #endif
+                await MainActor.run { ErrorToast.shared.show(error: error) }
             }
         }
     }
@@ -107,9 +105,10 @@ enum TTSPlayer {
                     }
                 }
             } catch {
-                #if DEBUG
-                print("⚠️ Hold TTS failed for '\(word)': \(error.localizedDescription)")
-                #endif
+                await MainActor.run {
+                    guard generation == holdGeneration else { return }
+                    ErrorToast.shared.show(error: error)
+                }
             }
         }
     }

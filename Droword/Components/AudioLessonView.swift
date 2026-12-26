@@ -76,7 +76,7 @@ final class AudioLessonPlayer: ObservableObject {
             phase = .failed
             return
         }
-        startKeepAlive()
+        await startKeepAlive()
 
         while index < items.count {
             guard !Task.isCancelled else { return }
@@ -142,9 +142,10 @@ final class AudioLessonPlayer: ObservableObject {
         speechDelegate = nil
     }
 
-    private func startKeepAlive() {
+    private func startKeepAlive() async {
         guard keepAlive == nil, let data = Self.silentWAV(seconds: 1) else { return }
-        keepAlive = try? AVAudioPlayer(data: data)
+        try? await AudioSessionGate.activate(.playback)
+        keepAlive = try? await AudioSessionGate.makePlayer(data: data)
         keepAlive?.numberOfLoops = -1
         keepAlive?.volume = 0
         keepAlive?.play()

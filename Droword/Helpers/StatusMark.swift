@@ -78,7 +78,7 @@ struct StatusMark: View {
             StatusMark(kind: .correct, tint: Color("AccentGold"))
         }
         AppToastChrome(icon: "checkmark.circle.fill", text: "Nailed it!", tint: Color("AccentGreen"), inset: false)
-        AppToastChrome(icon: "xmark.circle.fill", text: "Not quite. It's «la orilla»", tint: Color("AccentRed"), inset: false)
+        AppToastChrome(icon: "xmark.circle.fill", text: "Missed this time. It's «la orilla»", tint: Color("AccentRed"), inset: false)
         AppToastChrome(icon: "checkmark.circle.fill", text: "Counted. Mind the spelling", tint: Color("AccentGold"), inset: false)
     }
     .padding()

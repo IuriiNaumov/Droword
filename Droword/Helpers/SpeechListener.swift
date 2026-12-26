@@ -57,10 +57,13 @@ final class SpeechListener: ObservableObject {
             return
         }
 
-        let session = AVAudioSession.sharedInstance()
         do {
-            try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
-            try session.setActive(true, options: .notifyOthersOnDeactivation)
+            try await AudioSessionGate.activate(
+                .playAndRecord,
+                mode: .measurement,
+                options: [.duckOthers, .defaultToSpeaker],
+                notifyOthers: true
+            )
         } catch {
             status = .unavailable
             return
@@ -115,7 +118,7 @@ final class SpeechListener: ObservableObject {
         if status == .listening {
             status = .idle
         }
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [])
+        AudioSessionGate.setCategory(.playback)
     }
 
     private func armSilenceTimer() {

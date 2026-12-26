@@ -58,7 +58,8 @@ type Window = { max: number; seconds: number };
 const PATH_LIMITS: Record<string, Window> = {
   "/translate": { max: 40, seconds: 60 },
   "/suggest": { max: 12, seconds: 60 },
-  "/tts": { max: 12, seconds: 60 },
+  "/tts": { max: 40, seconds: 60 },
+  "/tts-prefetch": { max: 10, seconds: 60 },
   "/extract-words": { max: 6, seconds: 60 },
   "/story": { max: 8, seconds: 60 },
   "/forms": { max: 30, seconds: 60 },
@@ -75,7 +76,8 @@ const PATH_LIMITS: Record<string, Window> = {
 const DAY_LIMITS: Record<string, number> = {
   "/translate": 250,
   "/suggest": 40,
-  "/tts": 80,
+  "/tts": 400,
+  "/tts-prefetch": 300,
   "/extract-words": 20,
   "/story": 30,
   "/forms": 400,
@@ -101,6 +103,11 @@ async function bump(cache: Cache, key: string, max: number, ttl: number): Promis
     })
   );
   return true;
+}
+
+export function rateBucket(request: Request, path: string): string {
+  if (path === "/tts" && request.headers.get("X-TTS-Prefetch") === "1") return "/tts-prefetch";
+  return path;
 }
 
 export async function allowIP(request: Request, path: string): Promise<boolean> {

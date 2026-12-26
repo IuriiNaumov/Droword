@@ -1,4 +1,4 @@
-import { allowIP, bodyTooLarge, clipText, imageTooLarge, keysEqual, limits, takeList } from "./guard";
+import { allowIP, bodyTooLarge, rateBucket, clipText, imageTooLarge, keysEqual, limits, takeList } from "./guard";
 import { handleShareGet } from "./share";
 import { handleEvents } from "./events";
 import { handleCheckAnswer, handleLevelCheck, handlePath, handleStep } from "./learn";
@@ -1285,7 +1285,7 @@ export default {
     }
 
     const url = new URL(request.url);
-    const allowed = await allowIP(request, url.pathname);
+    const allowed = await allowIP(request, rateBucket(request, url.pathname));
     if (!allowed) {
       return new Response(JSON.stringify({ error: "Too many requests" }), {
         status: 429,

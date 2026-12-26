@@ -79,8 +79,27 @@ struct QuizMultipleChoiceExercise: View {
     }
 
     private func optionButton(option: String) -> some View {
-        let isThisCorrect = option.lowercased() == correctAnswer.lowercased()
-        let isSelected = selectedOption == option
+        QuizOptionButton(
+            option: option,
+            isThisCorrect: option.lowercased() == correctAnswer.lowercased(),
+            isSelected: selectedOption == option,
+            hasAnswered: hasAnswered,
+            onSelect: { onSelect(option) }
+        )
+    }
+}
+
+struct QuizOptionButton: View {
+    @EnvironmentObject private var themeStore: ThemeStore
+
+    let option: String
+    let isThisCorrect: Bool
+    let isSelected: Bool
+    let hasAnswered: Bool
+    var capitalized: Bool = true
+    var onSelect: () -> Void
+
+    var body: some View {
         let isIrrelevant = hasAnswered && !isThisCorrect && !isSelected
         let duo = themeStore.isDuolingo && !themeStore.isGlass
         let pixel = themeStore.isPixel
@@ -114,10 +133,10 @@ struct QuizMultipleChoiceExercise: View {
         }()
 
         return Button {
-            onSelect(option)
+            onSelect()
         } label: {
             HStack(alignment: .center, spacing: 12) {
-                Text(option.displayCapitalized)
+                Text(verbatim: capitalized ? option.displayCapitalized : option)
                     .font(themeStore.medium(16))
                     .foregroundStyle(textColor)
                     .multilineTextAlignment(.leading)

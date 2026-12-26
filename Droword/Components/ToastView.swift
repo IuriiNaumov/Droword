@@ -48,6 +48,7 @@ struct AppToastChrome: View {
     var inset: Bool = true
     var compact: Bool = false
     var dark: Bool = false
+    var fullWidth: Bool = false
 
     private var darkBackground: Color {
         colorScheme == .dark ? Color.white : Color.black
@@ -74,13 +75,13 @@ struct AppToastChrome: View {
                 Text(text)
                     .font(compact ? themeStore.bold(13) : themeStore.bold(14))
                     .foregroundStyle(dark ? darkForeground : tint.inkTone)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(compact ? 1 : 2)
-                    .fixedSize(horizontal: true, vertical: false)
+                    .multilineTextAlignment(fullWidth ? .center : .leading)
+                    .lineLimit(compact ? 1 : (fullWidth ? 3 : 2))
+                    .fixedSize(horizontal: !fullWidth, vertical: fullWidth)
             }
             .padding(.horizontal, compact ? 14 : 16)
             .padding(.vertical, compact ? 8 : 11)
-            .frame(maxWidth: compact ? nil : 320, alignment: .leading)
+            .frame(maxWidth: fullWidth ? .infinity : (compact ? nil : 320), alignment: fullWidth ? .center : .leading)
             .background(
                 Capsule(style: .continuous)
                     .fill(dark

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { handleCheckAnswer, handleLevelCheck, handlePath, handleStep } from "../src/learn";
 import { handlePack } from "../src/packs";
 import { handleEvents } from "../src/events";
-import { allowIP, bodyTooLarge, clipText, keysEqual, takeList } from "../src/guard";
+import { allowIP, bodyTooLarge, clipText, keysEqual, rateBucket, takeList } from "../src/guard";
 import { calls, env, fakeCache, fakeClaude, post } from "./support";
 
 const french = { learningLanguage: "Français", nativeLanguage: "Русский", level: "A1" };
@@ -29,6 +29,18 @@ test("rate limit stops a single IP after the per-minute cap", async () => {
   const results: boolean[] = [];
   for (let i = 0; i < 5; i++) results.push(await allowIP(request, "/level-check"));
   assert.deepEqual(results, [true, true, true, true, false]);
+});
+
+test("tts prefetch has its own bucket, so taps keep working", async () => {
+  fakeCache();
+  const prefetch = new Request("https://x.test/tts", { method: "POST", headers: { "X-TTS-Prefetch": "1" }, body: "{}" });
+  const tap = post("/tts", {});
+  assert.equal(rateBucket(prefetch, "/tts"), "/tts-prefetch");
+  assert.equal(rateBucket(tap, "/tts"), "/tts");
+  assert.equal(rateBucket(prefetch, "/translate"), "/translate");
+  for (let i = 0; i < 10; i++) assert.ok(await allowIP(prefetch, rateBucket(prefetch, "/tts")));
+  assert.ok(!(await allowIP(prefetch, rateBucket(prefetch, "/tts"))));
+  assert.ok(await allowIP(tap, rateBucket(tap, "/tts")));
 });
 
 test("path: ids are cleaned, unknown kinds become grammar, no fix- ids", async () => {

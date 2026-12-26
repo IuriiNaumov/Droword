@@ -43,6 +43,17 @@ struct PathStepView: View {
     @State private var check: AnswerCheck?
     @State private var checkFailed = false
 
+    @State private var streak = 0
+    @State private var results: [Bool] = []
+    @State private var shakeOffset: CGFloat = 0
+    @State private var hintShown = false
+    @State private var hintText = ""
+    @State private var correctFeedback: String?
+    @State private var rewardID = 0
+    @State private var showsReward = false
+    @State private var streakScale: CGFloat = 1
+    @State private var answerBurst = 0
+
     @State private var shownTranslations: Set<Int> = []
     @State private var addedWords: Set<String> = []
     @State private var burst = 0
@@ -68,6 +79,7 @@ struct PathStepView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .environment(\.quizCorrectFeedback, correctFeedback)
         .solidTopEdge(themeStore.appBg)
         .background(themeStore.appBg.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) { footer }
@@ -76,7 +88,113 @@ struct PathStepView: View {
 
     private var exercises: [StepContent.Exercise] { content?.exercises ?? [] }
 
+    private var isDrilling: Bool {
+        switch phase {
+        case .exercise, .question: return true
+        default: return false
+        }
+    }
+
+    @ViewBuilder
     private var header: some View {
+        if isDrilling {
+            drillHeader
+        } else {
+            fullHeader
+        }
+    }
+
+    private var drillHeader: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(stepLabel)
+                    .font(themeStore.medium(13))
+                    .foregroundStyle(themeStore.mainAccentColor)
+                Spacer(minLength: 8)
+                streakMark
+            }
+            Text(verbatim: step.title)
+                .font(themeStore.semibold(17))
+                .foregroundStyle(themeStore.mainText)
+                .lineLimit(2)
+            progressBar
+                .padding(.top, 2)
+        }
+        .animation(.easeIn(duration: 0.3), value: streak)
+        .overlay(alignment: .topTrailing) {
+            if showsReward {
+                FloatingRewardLabel(text: "+1", color: themeStore.accentBlue)
+                    .id(rewardID)
+                    .padding(.trailing, 4)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var streakMark: some View {
+        if streak >= 3 {
+            QuizComboBadge(streak: streak, scale: streakScale)
+                .transition(.scale.combined(with: .opacity))
+        } else if streak >= 2 {
+            HStack(spacing: 4) {
+                BurningFlameIcon(size: 14)
+                Text("\(streak)")
+                    .font(themeStore.bold(14))
+                    .foregroundStyle(StreakFireStyle.red)
+            }
+            .scaleEffect(streakScale)
+            .transition(.scale.combined(with: .opacity))
+        }
+    }
+
+    private var currentExerciseIndex: Int {
+        switch phase {
+        case .exercise(let index): return index
+        case .question: return exercises.count
+        default: return 0
+        }
+    }
+
+    private var progressBar: some View {
+        let total = max(exercises.count, 1)
+        return Group {
+            if themeStore.isDuolingo {
+                GeometryReader { geo in
+                    let done = CGFloat(min(results.count, total)) / CGFloat(total)
+                    ZStack(alignment: .leading) {
+                        Capsule(style: .continuous).fill(themeStore.dividerColor)
+                        Capsule(style: .continuous)
+                            .fill(themeStore.accentBlue)
+                            .frame(width: max(8, geo.size.width * done))
+                    }
+                }
+                .frame(height: 12)
+            } else {
+                HStack(spacing: 2) {
+                    ForEach(0..<total, id: \.self) { index in
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(segmentColor(index))
+                            .frame(height: 6)
+                    }
+                }
+                .frame(height: 6)
+            }
+        }
+        .animation(.easeInOut(duration: 0.3), value: results.count)
+    }
+
+    private func segmentColor(_ index: Int) -> Color {
+        if index < results.count {
+            return results[index] ? themeStore.successStrong : themeStore.errorStrong
+        }
+        if index == currentExerciseIndex, !answered {
+            return themeStore.secondaryText.opacity(0.35)
+        }
+        return themeStore.dividerColor.opacity(0.4)
+    }
+
+    private var fullHeader: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(stepLabel)
                 .font(themeStore.medium(13))
@@ -91,19 +209,6 @@ struct PathStepView: View {
                     .foregroundStyle(themeStore.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let progress = progressValue {
-                ProgressView(value: progress, total: Double(max(exercises.count, 1)))
-                    .tint(themeStore.mainAccentColor)
-                    .padding(.top, 6)
-            }
-        }
-    }
-
-    private var progressValue: Double? {
-        switch phase {
-        case .exercise(let index): return Double(index + (answered ? 1 : 0))
-        case .question: return Double(exercises.count)
-        default: return nil
         }
     }
 
@@ -308,76 +413,151 @@ struct PathStepView: View {
 
     @ViewBuilder
     private func exercise(_ item: StepContent.Exercise) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(verbatim: item.prompt)
-                .font(themeStore.semibold(20))
-                .foregroundStyle(themeStore.mainText)
-                .fixedSize(horizontal: false, vertical: true)
-
-            switch item.type {
-            case .choice:
-                ForEach(options, id: \.self) { option in
-                    choiceRow(option, item: item)
-                }
-            case .type:
-                FormTextField(
-                    title: String(localized: "Your answer"),
-                    text: $typed,
-                    status: typedStatus,
-                    isDisabled: answered,
-                    autocapitalization: .never,
-                    disableAutocorrection: true,
-                    submitLabel: .go,
-                    onSubmit: { submit(item) },
-                    externalFocus: $fieldFocused
+        VStack(spacing: 0) {
+            if item.type == .order {
+                QuizSentenceBuildingExercise(
+                    item: QuizSessionManager.QuizItem(
+                        id: UUID(),
+                        word: item.answer,
+                        translation: item.prompt,
+                        transcription: nil,
+                        tag: nil,
+                        example: nil
+                    ),
+                    hasAnswered: answered,
+                    isCorrect: answeredRight,
+                    shakeOffset: shakeOffset,
+                    sentenceWords: $pool,
+                    selectedSentenceWords: $picked,
+                    correctSentenceWords: Self.tokens(item.answer)
                 )
-                if answered, !answeredRight || typedStatus == .almost {
-                    correctRow(item.answer)
+                .padding(.horizontal, -DesignSpacing.screenInset)
+            } else {
+                promptBlock(item)
+                    .padding(.bottom, 28)
+
+                switch item.type {
+                case .choice:
+                    VStack(spacing: 12) {
+                        ForEach(options, id: \.self) { option in
+                            QuizOptionButton(
+                                option: option,
+                                isThisCorrect: QuizAnswerMatching.isExactMatch(option, expected: item.answer),
+                                isSelected: choice == option,
+                                hasAnswered: answered,
+                                capitalized: false,
+                                onSelect: {
+                                    guard !answered else { return }
+                                    Haptics.selection()
+                                    choice = option
+                                    submit(item)
+                                }
+                            )
+                        }
+                    }
+                    .offset(x: answered && !answeredRight ? shakeOffset : 0)
+                case .type:
+                    VStack(spacing: 12) {
+                        FormTextField(
+                            title: String(localized: "Your answer"),
+                            text: $typed,
+                            status: typedStatus,
+                            isDisabled: answered,
+                            autocapitalization: .never,
+                            disableAutocorrection: true,
+                            submitLabel: .go,
+                            onSubmit: { submit(item) },
+                            externalFocus: $fieldFocused
+                        )
+                        .offset(x: shakeOffset)
+                        if answered, !answeredRight || typedStatus == .almost {
+                            correctRow(item.answer)
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                        }
+                    }
+                case .order:
+                    EmptyView()
                 }
-            case .order:
-                orderArea(item)
+
+                feedbackBadge(item)
+                    .padding(.top, 16)
             }
 
             if answered, !item.why.isEmpty {
                 Text(verbatim: item.why)
                     .font(themeStore.regular(15))
                     .foregroundStyle(themeStore.secondaryText)
+                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 12)
                     .transition(.opacity)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .top)
+        .padding(.top, 40)
+        .animation(.spring(response: 0.35, dampingFraction: 0.7), value: answered)
+        .animation(.spring(response: 0.4, dampingFraction: 0.7), value: hintShown)
     }
 
-    private func choiceRow(_ option: String, item: StepContent.Exercise) -> some View {
-        let isAnswer = QuizAnswerMatching.isExactMatch(option, expected: item.answer)
-        let isPicked = choice == option
-        let tint: Color? = answered ? (isAnswer ? themeStore.successStrong : (isPicked ? themeStore.errorStrong : nil)) : nil
-        return Button {
-            guard !answered else { return }
-            choice = option
-            submit(item)
-        } label: {
-            HStack(spacing: 10) {
-                Text(verbatim: option)
-                    .font(themeStore.medium(17))
-                    .foregroundStyle(tint?.inkTone ?? themeStore.mainText)
-                    .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                if let tint {
-                    StatusMark(kind: isAnswer ? .correct : .wrong, tint: tint)
-                }
+    private static let blankPattern = /_{2,}|…{1,}/
+
+    private func promptBlock(_ item: StepContent.Exercise) -> some View {
+        let hasBlank = item.prompt.firstMatch(of: Self.blankPattern) != nil
+        return VStack(spacing: 12) {
+            if hasBlank {
+                Text("Fill in the blank")
+                    .font(themeStore.regular(14))
+                    .foregroundStyle(themeStore.secondaryText.opacity(0.7))
             }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
-                    .fill(tint.map { $0.opacity(0.18) } ?? themeStore.controlFace)
-            )
+            promptText(item, hasBlank: hasBlank)
+                .font(themeStore.semibold(22))
+                .foregroundStyle(themeStore.mainText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .overlay {
+                    StarBurst(trigger: answerBurst, radius: 110)
+                        .allowsHitTesting(false)
+                }
         }
-        .buttonStyle(.plain)
-        .allowsHitTesting(!answered)
-        .accessibilityValue(answerValue(hasAnswered: answered, isThisCorrect: isAnswer, isSelected: isPicked))
+    }
+
+    private func promptText(_ item: StepContent.Exercise, hasBlank: Bool) -> Text {
+        guard hasBlank, let match = item.prompt.firstMatch(of: Self.blankPattern) else {
+            return Text(verbatim: item.prompt)
+        }
+        var text = AttributedString(String(item.prompt[..<match.range.lowerBound]))
+        var gap: AttributedString
+        if answered {
+            let tint = themeStore.successStrong
+            gap = AttributedString("\u{2009}\(item.answer)\u{2009}")
+            gap.foregroundColor = tint.inkTone
+            gap.backgroundColor = tint.opacity(0.18)
+        } else {
+            gap = AttributedString("\u{2009}_____\u{2009}")
+            gap.foregroundColor = themeStore.accentBlue
+            gap.backgroundColor = themeStore.accentBlue.opacity(0.12)
+        }
+        gap.font = themeStore.bold(22)
+        text += gap
+        text += AttributedString(String(item.prompt[match.range.upperBound...]))
+        return Text(text)
+    }
+
+    @ViewBuilder
+    private func feedbackBadge(_ item: StepContent.Exercise) -> some View {
+        if answered {
+            if answeredRight, typedStatus == .almost {
+                QuizFeedbackBadge(icon: "checkmark.circle.fill", text: DuoChaosCopy.almost(), color: themeStore.accentGold)
+            } else if answeredRight {
+                QuizCorrectFeedbackBadge()
+            } else {
+                QuizFeedbackBadge(icon: "xmark.circle.fill", text: DuoChaosCopy.wrongReveal(item.answer), color: themeStore.errorStrong)
+            }
+        } else if hintShown {
+            QuizFeedbackBadge(icon: "lightbulb", text: String(localized: "Hint: \(hintText)"), color: themeStore.accentGold)
+        }
     }
 
     private func correctRow(_ answer: String) -> some View {
@@ -394,59 +574,6 @@ struct PathStepView: View {
             RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
                 .fill(themeStore.successSoft)
         )
-    }
-
-    private func orderArea(_ item: StepContent.Exercise) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            FlowLayout(spacing: 8) {
-                ForEach(picked) { chip in
-                    chipButton(chip, filled: true) {
-                        guard !answered else { return }
-                        picked.removeAll { $0.id == chip.id }
-                        pool.append(chip)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: 52, alignment: .topLeading)
-            .padding(10)
-            .background(
-                RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
-                    .fill(answered ? (answeredRight ? themeStore.successSoft : themeStore.errorSoft) : themeStore.fieldFill)
-            )
-
-            if answered, !answeredRight {
-                correctRow(item.answer)
-            } else {
-                FlowLayout(spacing: 8) {
-                    ForEach(pool) { chip in
-                        chipButton(chip, filled: false) {
-                            Haptics.selection()
-                            pool.removeAll { $0.id == chip.id }
-                            picked.append(chip)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func chipButton(_ chip: SentenceChip, filled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(verbatim: chip.text)
-                .font(themeStore.medium(16))
-                .foregroundStyle(themeStore.mainText)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(
-                    RoundedRectangle(cornerRadius: themeStore.chipRadius, style: .continuous)
-                        .fill(filled ? themeStore.appBg : themeStore.controlFace)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: themeStore.chipRadius, style: .continuous)
-                        .stroke(themeStore.dividerColor, lineWidth: 1)
-                )
-        }
-        .buttonStyle(.plain)
     }
 
     private func question(_ content: StepContent) -> some View {
@@ -658,9 +785,19 @@ struct PathStepView: View {
                     let item = exercises[index]
                     if answered {
                         primary("Continue") { advance(from: phase) }
+                            .transition(.opacity.combined(with: .move(edge: .bottom)))
                     } else if item.type != .choice {
                         let empty = item.type == .type ? typed.trimmingCharacters(in: .whitespaces).isEmpty : picked.isEmpty
-                        primary("Check", disabled: empty) { submit(item) }
+                        VStack(spacing: DesignSpacing.buttonGap) {
+                            primary("Check", disabled: empty) { submit(item) }
+                            Button {
+                                giveUp(item)
+                            } label: {
+                                Text(hintShown ? LocalizedStringKey("Show answer") : LocalizedStringKey("Don't know"))
+                                    .duo3DSecondaryStyle()
+                            }
+                            .buttonStyle(Duo3DButtonStyle())
+                        }
                     }
                 }
             case .question:
@@ -767,6 +904,9 @@ struct PathStepView: View {
         picked = []
         answered = false
         answeredRight = false
+        hintShown = false
+        hintText = ""
+        shakeOffset = 0
     }
 
     private func prepare(_ item: StepContent.Exercise) {
@@ -805,6 +945,9 @@ struct PathStepView: View {
                       QuizAnswerMatching.isAlmostMatch(value, expected: item.answer) {
                 typedStatus = .almost
                 right = true
+            } else if !hintShown {
+                showHint(for: item)
+                return
             } else {
                 typedStatus = .wrong
                 right = false
@@ -816,19 +959,92 @@ struct PathStepView: View {
                 expected: item.answer
             )
         }
+        record(right, item: item)
+    }
+
+    private func showHint(for item: StepContent.Exercise) {
+        Haptics.quizWrong()
+        shake()
+        let primary = QuizAnswerMatching.normalize(item.answer)
+        let first = primary.first.map { String($0).uppercased() } ?? "?"
+        hintText = String(localized: "\(first)..., \(primary.count) letters")
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { hintShown = true }
+        typed = ""
+        fieldFocused = true
+    }
+
+    private func giveUp(_ item: StepContent.Exercise) {
+        guard !answered else { return }
+        Haptics.softTap()
+        switch item.type {
+        case .type:
+            if typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                typedStatus = .normal
+            } else {
+                typedStatus = .wrong
+            }
+        case .order:
+            picked = SentenceChip.chips(from: Self.tokens(item.answer))
+            pool = []
+        case .choice:
+            break
+        }
+        record(false, item: item)
+    }
+
+    private func record(_ right: Bool, item: StepContent.Exercise) {
         answeredRight = right
+        results.append(right)
         if right {
             correctCount += 1
-            if typedStatus == .almost {
-                Haptics.quizAlmost()
-            } else {
-                Haptics.quizCorrect(streak: correctCount)
-            }
+            streak += 1
+            celebrate()
         } else {
+            streak = 0
             Haptics.quizWrong()
+            shake()
             logExerciseMistake(item)
         }
+        fieldFocused = false
         withAnimation(.easeOut(duration: 0.2)) { answered = true }
+    }
+
+    private func celebrate() {
+        rewardID += 1
+        let current = rewardID
+        showsReward = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.7))
+            if rewardID == current { showsReward = false }
+        }
+        if typedStatus == .almost {
+            Haptics.quizAlmost()
+            correctFeedback = nil
+        } else if streak == 3 || streak == 5 {
+            Haptics.quizCorrect(streak: streak)
+            Haptics.combo(streak: streak)
+            correctFeedback = DuoChaosCopy.streak(streak)
+        } else {
+            Haptics.quizCorrect(streak: streak)
+            correctFeedback = DuoChaosCopy.correct()
+        }
+        if streak >= 2 {
+            streakScale = 1.4
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { streakScale = 1 }
+        }
+        if !reduceMotion {
+            answerBurst += 1
+        }
+    }
+
+    private func shake() {
+        guard !reduceMotion else { return }
+        Task { @MainActor in
+            for step: CGFloat in [12, -10, 6, -3, 0] {
+                withAnimation(.easeInOut(duration: 0.07)) { shakeOffset = step }
+                try? await Task.sleep(for: .milliseconds(70))
+            }
+        }
     }
 
     private func logExerciseMistake(_ item: StepContent.Exercise) {

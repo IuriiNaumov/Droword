@@ -122,9 +122,7 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
             let data = try await fetchAudioData(for: word, language: language)
             try await playAudio(data: data)
         } catch {
-            #if DEBUG
-            print("⚠️ Audio playback failed for '\(word)': \(error.localizedDescription)")
-            #endif
+            ErrorToast.shared.show(error: error)
         }
     }
 
@@ -133,9 +131,7 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
             let data = try await fetchAudioData(for: text, voice: voiceKey, language: language)
             try await playAudio(data: data)
         } catch {
-            #if DEBUG
-            print("⚠️ Audio playback failed for '\(text)': \(error.localizedDescription)")
-            #endif
+            ErrorToast.shared.show(error: error)
         }
     }
 
@@ -206,7 +202,7 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
         }
     }
 
-    private func fetchAudioData(for text: String, voice: String, language clipLanguage: String? = nil) async throws -> Data {
+    private func fetchAudioData(for text: String, voice: String, language clipLanguage: String? = nil, prefetch: Bool = false) async throws -> Data {
         let trimmed = Self.normalized(text)
         guard !trimmed.isEmpty else { throw URLError(.badURL) }
         let language = clipLanguage ?? Self.savedLanguage()
@@ -214,14 +210,14 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
             return cached
         }
 
-        let key = "\(trimmed)\u{1f}\(voice)\u{1f}\(language)"
+        let key = "\(trimmed)\u{1f}\(voice)\u{1f}\(language)\u{1f}\(prefetch)"
         let task: Task<Data, Error>
         if let existing = inflight[key] {
             task = existing
         } else {
             task = Task {
                 defer { self.inflight[key] = nil }
-                return try await self.download(text: trimmed, voice: voice, language: language)
+                return try await self.download(text: trimmed, voice: voice, language: language, prefetch: prefetch)
             }
             inflight[key] = task
         }
@@ -238,12 +234,15 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
         return language
     }
 
-    private func download(text: String, voice: String, language: String) async throws -> Data {
+    private func download(text: String, voice: String, language: String, prefetch: Bool) async throws -> Data {
         var request = URLRequest(url: ttsEndpoint)
         request.httpMethod = "POST"
         request.timeoutInterval = 15
         request.addValue("application/json", forHTTPHeaderField: "Content-Type")
         request.addValue(APIClient.appKey, forHTTPHeaderField: "X-App-Key")
+        if prefetch {
+            request.addValue("1", forHTTPHeaderField: "X-TTS-Prefetch")
+        }
 
         var body: [String: Any] = [
             "text": text,
@@ -307,7 +306,7 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
                 continue
             }
             do {
-                _ = try await fetchAudioData(for: clip.text, voice: voice(for: clip.language), language: clip.language)
+                _ = try await fetchAudioData(for: clip.text, voice: voice(for: clip.language), language: clip.language, prefetch: true)
                 failureCounts[Self.clipKey(clip)] = nil
                 pendingClips.removeAll { $0 == clip }
                 pullLater()
@@ -319,7 +318,7 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
                     continue
                 }
                 if case .serverError(let code, _) = error, code == 429 {
-                    try? await Task.sleep(for: .seconds(20))
+                    try? await Task.sleep(for: .seconds(60))
                     continue
                 }
                 if shouldRetry(clip) {
@@ -402,20 +401,9 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
         return stored.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private nonisolated func activateSession(mixWithOthers: Bool) throws {
-        let session = AVAudioSession.sharedInstance()
-        let options: AVAudioSession.CategoryOptions = mixWithOthers ? [.mixWithOthers] : []
-        try session.setCategory(.playback, mode: .default, options: options)
-        try session.setActive(true)
-    }
-
     private func playAudio(data: Data) async throws {
-        try await Task.detached { [self] in
-            try activateSession(mixWithOthers: true)
-        }.value
-
-        player = try AVAudioPlayer(data: data)
-        player?.prepareToPlay()
+        try await AudioSessionGate.activate(.playback, options: [.mixWithOthers])
+        player = try await AudioSessionGate.makePlayer(data: data)
         player?.enableRate = true
         player?.rate = effectiveRate
         player?.play()
@@ -423,15 +411,13 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
 
     private func playAudioSync(data: Data, rate: Float? = nil) async throws {
         try Task.checkCancellation()
-        try await Task.detached { [self] in
-            try activateSession(mixWithOthers: false)
-        }.value
+        try await AudioSessionGate.activate(.playback)
 
         try Task.checkCancellation()
 
-        player = try AVAudioPlayer(data: data)
+        player = try await AudioSessionGate.makePlayer(data: data)
+        try Task.checkCancellation()
         player?.delegate = self
-        player?.prepareToPlay()
         player?.enableRate = true
         player?.rate = rate ?? effectiveRate
         let duration = max(player?.duration ?? 1.5, 0.4)

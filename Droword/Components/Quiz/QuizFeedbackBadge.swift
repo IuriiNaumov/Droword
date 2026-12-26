@@ -25,7 +25,7 @@ struct QuizFeedbackBadge: View {
     }
 
     var body: some View {
-        AppToastChrome(icon: icon, text: lockedText, tint: color, inset: false)
+        AppToastChrome(icon: icon, text: lockedText, tint: color, inset: false, fullWidth: true)
             .scaleEffect(bounce)
             .transition(.opacity.combined(with: .scale(scale: 0.96)))
             .onAppear {
