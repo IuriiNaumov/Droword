@@ -14,6 +14,7 @@ struct LessonSnapshot: Codable, Equatable {
     let correct: Int
     let total: Int
     let tomorrowWords: [String]
+    var wordIDs: [String]? = nil
 }
 
 final class StudyActivityStore: ObservableObject {
@@ -108,13 +109,22 @@ final class StudyActivityStore: ObservableObject {
         lastLesson?.day == DateFormatting.dayFormatter.string(from: date)
     }
 
-    func markLessonComplete(correct: Int, total: Int, missedWords: [String], seedingFrom words: [StoredWord]) {
+    func markLessonComplete(
+        correct: Int,
+        total: Int,
+        missedWords: [String],
+        wordIDs: [UUID] = [],
+        seedingFrom words: [StoredWord]
+    ) {
         recordStudy(seedingFrom: words)
+        ReminderTiming.record()
+        Analytics.track("lesson_done", ["correct": "\(correct)", "total": "\(total)"])
         lastLesson = LessonSnapshot(
             day: DateFormatting.todayString,
             correct: correct,
             total: total,
-            tomorrowWords: missedWords
+            tomorrowWords: missedWords,
+            wordIDs: wordIDs.map(\.uuidString)
         )
         if let data = try? JSONEncoder().encode(lastLesson) {
             UserDefaults.standard.set(data, forKey: lessonKey)
@@ -129,6 +139,11 @@ final class StudyActivityStore: ObservableObject {
         defaults.set(lastLesson?.total ?? 0, forKey: "widget.lessonTotal")
         defaults.set(lastLesson?.tomorrowWords ?? [], forKey: "widget.lessonTomorrow")
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    func todaysLessonWordIDs(now: Date = Date()) -> [UUID] {
+        guard isLessonDone(on: now) else { return [] }
+        return (lastLesson?.wordIDs ?? []).compactMap(UUID.init(uuidString:))
     }
 
     func rememberLessonMisses(_ ids: [UUID]) {

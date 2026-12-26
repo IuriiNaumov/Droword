@@ -7,25 +7,16 @@ struct OnboardingDetailsPage: View {
 
     @State private var tempName: String = ""
 
-    private var isNameValid: Bool {
-        !tempName.isEmpty && tempName.count <= 40
-    }
-
     var body: some View {
         VStack(spacing: 24) {
-            Spacer(minLength: 20)
-            VStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 24) {
+                OnboardingHeader(
+                    title: "What should I call you?",
+                    subtitle: "Optional. I'll greet you by name on Home."
+                )
+
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Name")
-                            .font(themeStore.medium(14))
-                            .foregroundStyle(themeStore.mainText.opacity(0.75))
-                        Spacer()
-                        Text("\(tempName.count)/40")
-                            .font(themeStore.regular(12))
-                            .foregroundStyle(tempName.count > 40 ? Color.accentRed : themeStore.secondaryText)
-                    }
-                    .padding(.horizontal, 4)
+                    FormFieldLabel(title: "Name", counter: "\(tempName.count)/40", counterIsOver: tempName.count > 40)
 
                     FormTextField(
                         title: String(localized: "Enter your name"),
@@ -35,10 +26,12 @@ struct OnboardingDetailsPage: View {
                         autocapitalization: .words,
                         disableAutocorrection: true
                     )
+
                 }
 
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 10)
+            .padding(.top, 54)
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -47,7 +40,7 @@ struct OnboardingDetailsPage: View {
             tempName = userName
         }
         .onChange(of: tempName) { _, newValue in
-            if !newValue.isEmpty && newValue.count <= 40 {
+            if newValue.count <= 40 {
                 userName = newValue
             }
         }

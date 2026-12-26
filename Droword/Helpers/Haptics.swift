@@ -238,6 +238,64 @@ public enum Haptics {
         }
     }
 
+    public static func quizCorrect(streak: Int = 0) {
+        let boost = Float(min(max(streak, 0), 10)) * 0.02
+        if supportsCoreHaptics {
+            var events: [CHHapticEvent] = [
+                transient(time: 0.00, intensity: 0.55 + boost, sharpness: 0.88),
+                transient(time: 0.07, intensity: min(1, 0.92 + boost), sharpness: 0.48),
+                continuous(time: 0.07, duration: 0.10, intensity: 0.34 + boost, sharpness: 0.3),
+                transient(time: 0.17, intensity: 0.36, sharpness: 0.95),
+                transient(time: 0.23, intensity: 0.26, sharpness: 1.0)
+            ]
+            if streak >= 3 {
+                events.append(transient(time: 0.29, intensity: 0.3 + boost, sharpness: 1.0))
+            }
+            play(events, keepSustain: true)
+        } else {
+            fallbackSequence([(0, .light, 0.6), (0.07, .medium, 0.95), (0.18, .light, 0.45)])
+        }
+    }
+
+    public static func quizAlmost() {
+        if supportsCoreHaptics {
+            play([
+                transient(time: 0.00, intensity: 0.45, sharpness: 0.7),
+                transient(time: 0.08, intensity: 0.62, sharpness: 0.42),
+                transient(time: 0.18, intensity: 0.22, sharpness: 0.9)
+            ])
+        } else {
+            fallbackSequence([(0, .light, 0.5), (0.08, .medium, 0.7)])
+        }
+    }
+
+    public static func quizWrong() {
+        if supportsCoreHaptics {
+            play([
+                transient(time: 0.00, intensity: 0.9, sharpness: 0.1),
+                continuous(time: 0.00, duration: 0.12, intensity: 0.55, sharpness: 0.04),
+                transient(time: 0.15, intensity: 0.6, sharpness: 0.12),
+                continuous(time: 0.15, duration: 0.08, intensity: 0.32, sharpness: 0.04),
+                transient(time: 0.26, intensity: 0.28, sharpness: 0.3),
+                transient(time: 0.32, intensity: 0.18, sharpness: 0.3)
+            ], keepSustain: true)
+        } else {
+            fallbackSequence([(0, .heavy, 0.9), (0.15, .medium, 0.6), (0.28, .light, 0.35)])
+        }
+    }
+
+    public static func quizMatch() {
+        if supportsCoreHaptics {
+            play([
+                transient(time: 0.00, intensity: 0.5, sharpness: 0.85),
+                transient(time: 0.05, intensity: 0.8, sharpness: 0.45),
+                transient(time: 0.13, intensity: 0.25, sharpness: 1.0)
+            ])
+        } else {
+            fallbackSequence([(0, .light, 0.55), (0.05, .medium, 0.8)])
+        }
+    }
+
     public static func combo(streak count: Int) {
         if supportsCoreHaptics {
             if count >= 7 {
@@ -259,6 +317,160 @@ public enum Haptics {
             }
         } else {
             fallbackImpact(.medium, intensity: 0.8)
+        }
+    }
+
+    public static func victoryLanding(big: Bool) {
+        if supportsCoreHaptics {
+            var events: [CHHapticEvent] = [
+                transient(time: 0.00, intensity: 1.0, sharpness: 0.35),
+                continuous(time: 0.01, duration: big ? 0.32 : 0.2, intensity: big ? 0.7 : 0.5, sharpness: 0.18)
+            ]
+            if big {
+                events.append(transient(time: 0.16, intensity: 0.7, sharpness: 0.7))
+                events.append(transient(time: 0.26, intensity: 0.85, sharpness: 0.55))
+            }
+            play(events, keepSustain: true)
+        } else {
+            fallbackImpact(.heavy, intensity: 1)
+        }
+    }
+
+    public static func victoryCount(step: Int, of total: Int) {
+        let progress = total > 1 ? Float(step) / Float(total) : 1
+        if supportsCoreHaptics {
+            play([transient(time: 0.00, intensity: 0.32 + 0.5 * progress, sharpness: 0.9 - 0.3 * progress)])
+        } else {
+            fallbackImpact(.light, intensity: CGFloat(0.4 + 0.5 * progress))
+        }
+    }
+
+    public static func victoryFinale() {
+        if supportsCoreHaptics {
+            play([
+                transient(time: 0.00, intensity: 0.6, sharpness: 0.8),
+                transient(time: 0.07, intensity: 0.8, sharpness: 0.6),
+                transient(time: 0.14, intensity: 1.0, sharpness: 0.4),
+                continuous(time: 0.15, duration: 0.25, intensity: 0.55, sharpness: 0.2)
+            ], keepSustain: true)
+        } else {
+            fallbackImpact(.heavy, intensity: 1)
+        }
+    }
+
+    public static func victorySlam() {
+        if supportsCoreHaptics {
+            play([
+                transient(time: 0.00, intensity: 1.0, sharpness: 0.25),
+                continuous(time: 0.0, duration: 0.42, intensity: 0.85, sharpness: 0.12),
+                transient(time: 0.12, intensity: 0.6, sharpness: 0.6),
+                transient(time: 0.22, intensity: 0.45, sharpness: 0.75),
+                transient(time: 0.30, intensity: 0.3, sharpness: 0.9)
+            ], keepSustain: true)
+        } else {
+            fallbackImpact(.heavy, intensity: 1)
+        }
+    }
+
+    public static func lessonComplete() {
+        if supportsCoreHaptics {
+            var events: [CHHapticEvent] = []
+            let rollTimes: [TimeInterval] = [0.00, 0.11, 0.20, 0.28, 0.35, 0.41, 0.46, 0.50]
+            for (index, time) in rollTimes.enumerated() {
+                let step = Float(index) / Float(rollTimes.count - 1)
+                events.append(transient(time: time, intensity: 0.25 + 0.4 * step, sharpness: 0.85 - 0.2 * step))
+            }
+            events += [
+                transient(time: 0.60, intensity: 1.0, sharpness: 0.22),
+                continuous(time: 0.60, duration: 0.40, intensity: 0.88, sharpness: 0.12),
+                transient(time: 0.74, intensity: 0.7, sharpness: 0.6),
+                transient(time: 0.86, intensity: 0.55, sharpness: 0.75),
+                transient(time: 0.96, intensity: 0.4, sharpness: 0.9),
+                transient(time: 1.10, intensity: 0.6, sharpness: 0.5),
+                transient(time: 1.16, intensity: 0.8, sharpness: 0.4)
+            ]
+            play(events, keepSustain: true)
+        } else {
+            fallbackSequence([
+                (0, .light, 0.4), (0.2, .light, 0.55), (0.35, .medium, 0.6), (0.46, .medium, 0.75),
+                (0.6, .heavy, 1), (0.8, .medium, 0.6), (1.1, .heavy, 0.85)
+            ])
+        }
+    }
+
+    public static func achievementUnlocked() {
+        if supportsCoreHaptics {
+            var events: [CHHapticEvent] = [
+                continuous(time: 0.00, duration: 0.12, intensity: 0.14, sharpness: 0.2),
+                continuous(time: 0.12, duration: 0.12, intensity: 0.28, sharpness: 0.24),
+                continuous(time: 0.24, duration: 0.12, intensity: 0.44, sharpness: 0.28),
+                continuous(time: 0.36, duration: 0.08, intensity: 0.6, sharpness: 0.3),
+                transient(time: 0.44, intensity: 1.0, sharpness: 0.2),
+                continuous(time: 0.44, duration: 0.42, intensity: 0.9, sharpness: 0.1)
+            ]
+            let sparkles: [TimeInterval] = [0.62, 0.70, 0.77, 0.83, 0.88, 0.92]
+            for (index, time) in sparkles.enumerated() {
+                events.append(transient(time: time, intensity: 0.6 - Float(index) * 0.07, sharpness: 0.95))
+            }
+            events += [
+                transient(time: 1.10, intensity: 0.7, sharpness: 0.5),
+                transient(time: 1.17, intensity: 0.95, sharpness: 0.35),
+                continuous(time: 1.17, duration: 0.22, intensity: 0.5, sharpness: 0.15)
+            ]
+            play(events, keepSustain: true)
+        } else {
+            fallbackSequence([
+                (0, .soft, 0.3), (0.2, .light, 0.5), (0.44, .heavy, 1), (0.65, .light, 0.6),
+                (0.78, .light, 0.5), (0.9, .light, 0.4), (1.1, .medium, 0.7), (1.17, .heavy, 0.95)
+            ])
+        }
+    }
+
+    public static func dayFilled() {
+        if supportsCoreHaptics {
+            play([
+                continuous(time: 0.00, duration: 0.10, intensity: 0.16, sharpness: 0.2),
+                continuous(time: 0.10, duration: 0.10, intensity: 0.32, sharpness: 0.24),
+                continuous(time: 0.20, duration: 0.08, intensity: 0.5, sharpness: 0.28),
+                transient(time: 0.28, intensity: 0.95, sharpness: 0.3),
+                transient(time: 0.40, intensity: 0.6, sharpness: 0.8),
+                transient(time: 0.47, intensity: 0.75, sharpness: 0.7)
+            ], keepSustain: true)
+        } else {
+            fallbackSequence([(0, .soft, 0.4), (0.28, .heavy, 0.95), (0.42, .light, 0.6), (0.48, .medium, 0.7)])
+        }
+    }
+
+    public static func storyReady() {
+        if supportsCoreHaptics {
+            var events: [CHHapticEvent] = []
+            let flips: [TimeInterval] = [0.00, 0.07, 0.13, 0.18, 0.22, 0.25]
+            for (index, time) in flips.enumerated() {
+                events.append(transient(time: time, intensity: 0.22 + Float(index) * 0.06, sharpness: 0.9))
+            }
+            events += [
+                continuous(time: 0.00, duration: 0.30, intensity: 0.16, sharpness: 0.5),
+                transient(time: 0.34, intensity: 1.0, sharpness: 0.28),
+                continuous(time: 0.34, duration: 0.30, intensity: 0.7, sharpness: 0.12),
+                transient(time: 0.56, intensity: 0.55, sharpness: 0.92),
+                transient(time: 0.63, intensity: 0.45, sharpness: 0.96),
+                transient(time: 0.69, intensity: 0.35, sharpness: 1.0),
+                transient(time: 0.86, intensity: 0.75, sharpness: 0.55)
+            ]
+            play(events, keepSustain: true)
+        } else {
+            fallbackSequence([
+                (0, .light, 0.4), (0.12, .light, 0.5), (0.22, .light, 0.6),
+                (0.34, .heavy, 1), (0.56, .light, 0.6), (0.66, .light, 0.5), (0.86, .medium, 0.75)
+            ])
+        }
+    }
+
+    private static func fallbackSequence(_ steps: [(TimeInterval, UIImpactFeedbackGenerator.FeedbackStyle, CGFloat)]) {
+        for step in steps {
+            DispatchQueue.main.asyncAfter(deadline: .now() + step.0) {
+                fallbackImpact(step.1, intensity: step.2)
+            }
         }
     }
 

@@ -30,13 +30,13 @@ struct BadgeDefinition: Identifiable {
 @MainActor
 final class BadgeStore: ObservableObject {
     @Published var quizCompletions: Int {
-        didSet { UserDefaults.standard.set(quizCompletions, forKey: "badge.quizCompletions") }
+        didSet { defaults.set(quizCompletions, forKey: "badge.quizCompletions") }
     }
     @Published var dailyGoalCompletions: Int {
-        didSet { UserDefaults.standard.set(dailyGoalCompletions, forKey: "badge.dailyGoalCompletions") }
+        didSet { defaults.set(dailyGoalCompletions, forKey: "badge.dailyGoalCompletions") }
     }
     @Published var suggestedWordsAccepted: Int {
-        didSet { UserDefaults.standard.set(suggestedWordsAccepted, forKey: "badge.suggestedWordsAccepted") }
+        didSet { defaults.set(suggestedWordsAccepted, forKey: "badge.suggestedWordsAccepted") }
     }
     @Published var pendingCelebration: BadgeDefinition?
 
@@ -44,8 +44,10 @@ final class BadgeStore: ObservableObject {
     private let celebratedKey = "badge.celebratedIDs"
     private let seededKey = "badge.celebrationsSeeded"
 
-    init() {
-        let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         self.quizCompletions = defaults.integer(forKey: "badge.quizCompletions")
         self.dailyGoalCompletions = defaults.integer(forKey: "badge.dailyGoalCompletions")
         self.suggestedWordsAccepted = defaults.integer(forKey: "badge.suggestedWordsAccepted")
@@ -82,12 +84,12 @@ final class BadgeStore: ObservableObject {
     }
 
     func seedCelebratedIfNeeded(totalWords: Int) {
-        guard !UserDefaults.standard.bool(forKey: seededKey) else { return }
+        guard !defaults.bool(forKey: seededKey) else { return }
         for badge in Self.allBadges where isUnlocked(badge, totalWords: totalWords) {
             celebratedIDs.insert(badge.id)
         }
         persistCelebrated()
-        UserDefaults.standard.set(true, forKey: seededKey)
+        defaults.set(true, forKey: seededKey)
     }
 
     func checkForNewUnlocks(totalWords: Int) {
@@ -118,7 +120,7 @@ final class BadgeStore: ObservableObject {
     }
 
     private func persistCelebrated() {
-        UserDefaults.standard.set(Array(celebratedIDs), forKey: celebratedKey)
+        defaults.set(Array(celebratedIDs), forKey: celebratedKey)
     }
 
     static let allBadges: [BadgeDefinition] = [

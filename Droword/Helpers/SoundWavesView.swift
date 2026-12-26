@@ -5,6 +5,7 @@ struct SoundWavesView: View {
     @State private var barHeights: [CGFloat] = [8, 12, 8]
     @State private var tickTask: Task<Void, Never>?
     let isPlaying: Bool
+    var locked: Bool = false
 
     private let barWidth: CGFloat = 4
     private let maxHeight: CGFloat = 20
@@ -14,9 +15,17 @@ struct SoundWavesView: View {
         HStack(spacing: 4) {
             ForEach(0..<3, id: \.self) { index in
                 Rectangle()
-                    .fill(themeStore.mainText)
+                    .fill(locked ? themeStore.secondaryText.opacity(0.45) : themeStore.mainText)
                     .frame(width: barWidth, height: barHeights[index])
                     .cornerRadius(2)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if locked {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(themeStore.secondaryText)
+                    .offset(x: 9, y: 4)
             }
         }
         .onChange(of: isPlaying) { _, playing in

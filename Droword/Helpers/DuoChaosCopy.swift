@@ -3,19 +3,7 @@ import Foundation
 enum DuoChaosCopy {
 
     private static var languageCode: String {
-        let preferred = Locale.preferredLanguages.first ?? Locale.current.identifier
-        let id = preferred.replacingOccurrences(of: "_", with: "-")
-        let lower = id.lowercased()
-        if lower.hasPrefix("zh-hant") || lower.hasPrefix("zh-tw") || lower.hasPrefix("zh-hk") || lower.hasPrefix("zh-mo") {
-            return "zh-Hant"
-        }
-        if lower.hasPrefix("zh") {
-            return "zh-Hans"
-        }
-        if lower.hasPrefix("pt") {
-            return "pt-PT"
-        }
-        return String(id.prefix(2))
+        AppLanguage.code
     }
 
     private static func t(_ table: [String: String]) -> String {
@@ -113,18 +101,18 @@ enum DuoChaosCopy {
             "pt-PT": "Quase"
         ],
         [
-            "en": "Try again",
-            "ru": "Попробуй еще раз",
-            "de": "Noch einmal",
-            "es": "Inténtalo otra vez",
-            "fr": "Réessaie",
-            "ja": "もう一回",
-            "ko": "다시 해보자",
-            "ar": "جرّب مرة تانية",
-            "it": "Riprova",
-            "zh-Hans": "再试一次",
-            "zh-Hant": "再試一次",
-            "pt-PT": "Tenta outra vez"
+            "en": "Counted. Mind the spelling",
+            "ru": "Засчитано. Глянь на написание",
+            "de": "Zählt. Achte auf die Schreibweise",
+            "es": "Vale. Ojo con la ortografía",
+            "fr": "Validé. Attention à l'orthographe",
+            "ja": "正解！つづりに注意",
+            "ko": "정답 처리! 철자만 조심",
+            "ar": "محسوبة. انتبه للإملاء",
+            "it": "Valida. Occhio all'ortografia",
+            "zh-Hans": "算你对，注意拼写",
+            "zh-Hant": "算你對，注意拼寫",
+            "pt-PT": "Conta. Atenção à ortografia"
         ],
         [
             "en": "So close",
@@ -141,18 +129,18 @@ enum DuoChaosCopy {
             "pt-PT": "Tão perto"
         ],
         [
-            "en": "One more go",
-            "ru": "Ещё разок",
-            "de": "Noch ein Versuch",
-            "es": "Una más",
-            "fr": "Encore un essai",
-            "ja": "もう一回いける",
-            "ko": "한 번 더",
-            "ar": "مرة كمان",
-            "it": "Ancora una",
-            "zh-Hans": "再来一次",
-            "zh-Hant": "再來一次",
-            "pt-PT": "Mais uma"
+            "en": "Typo, but I'll count it",
+            "ru": "Опечатка, но засчитаю",
+            "de": "Tippfehler, aber zählt",
+            "es": "Errata, pero cuenta",
+            "fr": "Une coquille, mais ça compte",
+            "ja": "タイプミスだけどOK",
+            "ko": "오타지만 인정",
+            "ar": "غلطة إملائية، بس محسوبة",
+            "it": "Refuso, ma vale",
+            "zh-Hans": "有错字，但算对",
+            "zh-Hant": "有錯字，但算對",
+            "pt-PT": "Gralha, mas conta"
         ],
         ])
     }
@@ -189,18 +177,18 @@ enum DuoChaosCopy {
             "pt-PT": "Tenta de novo"
         ],
         [
-            "en": "Almost had it",
-            "ru": "Почти угадал",
-            "de": "Fast richtig",
-            "es": "Casi aciertas",
-            "fr": "Tu y étais presque",
-            "ja": "おしい",
-            "ko": "거의 맞았어",
-            "ar": "كنت قريب",
-            "it": "C'eri quasi",
-            "zh-Hans": "差一点就对了",
-            "zh-Hant": "差一點就對了",
-            "pt-PT": "Quase tinhas"
+            "en": "Here's how it goes",
+            "ru": "Вот как правильно",
+            "de": "So geht's richtig",
+            "es": "Así es como va",
+            "fr": "Voilà la bonne réponse",
+            "ja": "正解はこれ",
+            "ko": "정답은 이거야",
+            "ar": "هكذا الصحيح",
+            "it": "Ecco come si dice",
+            "zh-Hans": "正确答案是这个",
+            "zh-Hant": "正確答案是這個",
+            "pt-PT": "É assim que se diz"
         ],
         [
             "en": "Don't give up",

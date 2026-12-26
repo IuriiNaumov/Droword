@@ -31,7 +31,6 @@ nonisolated struct StickerTone: Sendable {
     static let ash = StickerTone(kind: .ash)
     static let paper = StickerTone(kind: .paper)
     static let slate = StickerTone(kind: .slate)
-    static let flagLine = StickerColors.rgb(0x2E2A4F)
 }
 
 extension Shape {

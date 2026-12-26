@@ -41,7 +41,7 @@ struct DailyChallengeButton: View {
                 } label: {
                     MenuSymbol(
                         systemName: "checkmark",
-                        color: themeStore.accentBlue,
+                        color: themeStore.mainText,
                         weight: .semibold
                     )
                 }

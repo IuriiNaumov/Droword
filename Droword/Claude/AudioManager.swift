@@ -3,14 +3,15 @@ import AVFoundation
 import Combine
 import CryptoKit
 
-private final class TTSCache {
+final class TTSCache {
     static let shared = TTSCache()
 
     private let maxCacheSize: Int = 50 * 1024 * 1024
 
     private let cacheDir: URL = {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        let dir = caches.appendingPathComponent("TTSAudioCache", isDirectory: true)
+        try? FileManager.default.removeItem(at: caches.appendingPathComponent("TTSAudioCache", isDirectory: true))
+        let dir = caches.appendingPathComponent("TTSAudioCacheAzure", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }()
@@ -90,7 +91,15 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
     private let maxPending = 40
     private let maxLater = 80
     var currentVoice: String {
-        UserDefaults.standard.string(forKey: voiceKey) ?? "coral"
+        voice(for: Self.savedLanguage())
+    }
+
+    func voice(for language: String) -> String {
+        let defaults = UserDefaults.standard
+        if !language.isEmpty, let picked = defaults.string(forKey: AppStorageKeys.ttsVoice(for: language)) {
+            return picked
+        }
+        return defaults.string(forKey: voiceKey) ?? "coral"
     }
 
     var currentRate: Float {
@@ -108,9 +117,9 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
 
     private var playbackContinuation: CheckedContinuation<Void, Never>?
 
-    func play(word: String) async {
+    func play(word: String, language: String? = nil) async {
         do {
-            let data = try await fetchAudioData(for: word)
+            let data = try await fetchAudioData(for: word, language: language)
             try await playAudio(data: data)
         } catch {
             #if DEBUG
@@ -130,31 +139,32 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
         }
     }
 
-    func playAndWait(text: String, rate: Float? = nil) async throws {
+    func playAndWait(text: String, rate: Float? = nil, language: String? = nil) async throws {
         try Task.checkCancellation()
-        let data = try await fetchAudioData(for: text)
+        let data = try await fetchAudioData(for: text, language: language)
         try Task.checkCancellation()
         try await playAudioSync(data: data, rate: rate)
     }
 
-    func fetchTTS(for text: String) async throws -> Data {
-        return try await fetchAudioData(for: text)
+    func fetchTTS(for text: String, language: String? = nil) async throws -> Data {
+        return try await fetchAudioData(for: text, language: language)
     }
 
-    func hasCachedAudio(for text: String) -> Bool {
+    func hasCachedAudio(for text: String, language: String? = nil) -> Bool {
         let trimmed = Self.normalized(text)
         guard !trimmed.isEmpty else { return false }
+        let clipLanguage = Self.clipLanguage(language)
         return TTSCache.shared.contains(
             text: trimmed,
-            voice: currentVoice,
-            language: Self.savedLanguage()
+            voice: voice(for: clipLanguage),
+            language: clipLanguage
         )
     }
 
-    func prefetch(text: String) {
+    func prefetch(text: String, language: String? = nil) {
         let trimmed = Self.normalized(text)
         guard !trimmed.isEmpty else { return }
-        let clip = PendingClip(text: trimmed, language: Self.savedLanguage())
+        let clip = PendingClip(text: trimmed, language: Self.clipLanguage(language))
         if cached(clip) {
             pendingClips.removeAll { $0 == clip }
             laterClips.removeAll { $0 == clip }
@@ -218,8 +228,14 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
         return try await task.value
     }
 
-    private func fetchAudioData(for text: String) async throws -> Data {
-        try await fetchAudioData(for: text, voice: currentVoice)
+    private func fetchAudioData(for text: String, language: String? = nil) async throws -> Data {
+        let clipLanguage = Self.clipLanguage(language)
+        return try await fetchAudioData(for: text, voice: voice(for: clipLanguage), language: clipLanguage)
+    }
+
+    static func clipLanguage(_ language: String?) -> String {
+        guard let language, !language.isEmpty else { return savedLanguage() }
+        return language
     }
 
     private func download(text: String, voice: String, language: String) async throws -> Data {
@@ -291,7 +307,7 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
                 continue
             }
             do {
-                _ = try await fetchAudioData(for: clip.text, voice: currentVoice, language: clip.language)
+                _ = try await fetchAudioData(for: clip.text, voice: voice(for: clip.language), language: clip.language)
                 failureCounts[Self.clipKey(clip)] = nil
                 pendingClips.removeAll { $0 == clip }
                 pullLater()
@@ -329,7 +345,7 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
     }
 
     private func cached(_ clip: PendingClip) -> Bool {
-        TTSCache.shared.contains(text: clip.text, voice: currentVoice, language: clip.language)
+        TTSCache.shared.contains(text: clip.text, voice: voice(for: clip.language), language: clip.language)
     }
 
     private func shouldRetry(_ clip: PendingClip) -> Bool {
@@ -379,9 +395,11 @@ final class AudioManager: NSObject, AVAudioPlayerDelegate {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static func savedLanguage() -> String {
-        (UserDefaults.standard.string(forKey: "learningLanguage") ?? "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+    static func savedLanguage() -> String {
+        let stored = UserDefaults.standard.string(forKey: "learningLanguage")
+            ?? UserDefaults(suiteName: appGroupID)?.string(forKey: "learningLanguage")
+            ?? "Español"
+        return stored.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private nonisolated func activateSession(mixWithOthers: Bool) throws {

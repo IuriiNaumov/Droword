@@ -42,6 +42,11 @@ enum WordsICloudSync {
         }
     }
 
+    nonisolated static func remoteWins(remote: Date, local: Date?) -> Bool {
+        guard let local else { return true }
+        return remote > local
+    }
+
     nonisolated static func pullIfNewer(than localFileURL: URL) -> [StoredWord]? {
         guard isEnabled, isAvailable, let cloudURL = ubiquityWordsURL() else { return nil }
 
@@ -55,7 +60,7 @@ enum WordsICloudSync {
         guard let remoteData, let remoteDate else { return nil }
 
         let localDate = (try? FileManager.default.attributesOfItem(atPath: localFileURL.path))?[.modificationDate] as? Date
-        if let localDate, remoteDate <= localDate { return nil }
+        guard remoteWins(remote: remoteDate, local: localDate) else { return nil }
 
         return try? JSONDecoder().decode([StoredWord].self, from: remoteData)
     }

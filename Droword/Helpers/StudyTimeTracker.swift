@@ -96,7 +96,7 @@ final class StudyTimeTracker: ObservableObject {
         }
     }
 
-    func minutesForDateRange(from startDate: Date, to endDate: Date) -> [Date: Int] {
+    func secondsForDateRange(from startDate: Date, to endDate: Date) -> [Date: Int] {
         let cal = Calendar.current
         let start = cal.startOfDay(for: startDate)
         let end = cal.startOfDay(for: endDate)
@@ -110,7 +110,7 @@ final class StudyTimeTracker: ObservableObject {
         var result: [Date: Int] = [:]
         for session in filtered {
             let day = cal.startOfDay(for: session.date)
-            result[day, default: 0] += session.seconds / 60
+            result[day, default: 0] += session.seconds
         }
         return result
     }

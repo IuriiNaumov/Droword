@@ -4,6 +4,7 @@ struct ProfileHeaderView: View {
     @EnvironmentObject private var store: WordsStore
     @EnvironmentObject private var themeStore: ThemeStore
     @Environment(\.colorScheme) private var colorScheme
+    var onOpenProgress: (() -> Void)? = nil
     @State private var showSettings = false
     @State private var avatarImage: UIImage?
     private let cuteTags: [String] = [
@@ -28,7 +29,7 @@ struct ProfileHeaderView: View {
 
     private var displayName: String {
         let name = storedUserName.trimmingCharacters(in: .whitespaces)
-        guard !name.isEmpty else { return "Cool guy" }
+        guard !name.isEmpty else { return String(localized: "Hi there!") }
         return name.components(separatedBy: " ").first ?? name
     }
 
@@ -57,20 +58,15 @@ struct ProfileHeaderView: View {
                                 .clipped()
                                 .clipShape(Circle())
                         } else {
-                            Circle()
-                                .fill(themeStore.secondaryText.opacity(0.15))
-                                .frame(width: 58, height: 58)
-                                .overlay(
-                                    Image(systemName: "person")
-                                        .font(.system(size: 26, weight: .medium))
-                                        .foregroundStyle(themeStore.mainText.opacity(0.7))
-                                )
+                            AvatarPlaceholder(name: storedUserName, size: 58)
                         }
                     }
                     .contentShape(Circle())
                     .onTapGesture { showSettings = true }
                     .accessibilityLabel(Text("Profile photo"))
                     .accessibilityHint(Text("Opens settings"))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("home.settings")
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
@@ -98,6 +94,24 @@ struct ProfileHeaderView: View {
                 }
 
                 Spacer()
+
+                if let onOpenProgress {
+                    Button {
+                        Haptics.softTap()
+                        onOpenProgress()
+                    } label: {
+                        Image(systemName: "chart.bar.xaxis")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(themeStore.mainText)
+                            .frame(width: 44, height: 44)
+                            .background(
+                                Circle().fill(themeStore.isGlass ? Color.clear : themeStore.cardBg)
+                            )
+                    }
+                    .buttonStyle(PressableButtonStyle())
+                    .accessibilityLabel(Text("Your progress"))
+                    .accessibilityIdentifier("home.progress")
+                }
             }
 
         }
@@ -132,6 +146,17 @@ struct ProfileHeaderView: View {
                 let loaded = self.loadAvatarFromDisk()
                 await MainActor.run { avatarImage = loaded }
             }
+        }
+        .onChange(of: showSettings) { _, open in
+            AppLanguage.settingsOpen = open
+        }
+        .task {
+            guard AppLanguage.reopenSettings else { return }
+            try? await Task.sleep(for: .milliseconds(600))
+            guard AppLanguage.reopenSettings, !Task.isCancelled else { return }
+            AppLanguage.reopenSettings = false
+            AppLanguage.openLanguagePair = true
+            showSettings = true
         }
         .fullScreenCover(isPresented: $showSettings) {
             SettingsView()

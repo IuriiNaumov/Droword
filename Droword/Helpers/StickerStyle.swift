@@ -5,10 +5,11 @@ nonisolated enum StickerStyle: Sendable {
     case duo
     case glass
     case pixel
+    case flat
 }
 
 nonisolated extension EnvironmentValues {
-    @Entry var stickerStyle: StickerStyle = .droword
+    @Entry var stickerStyle: StickerStyle = .flat
     @Entry var stickerPixelated: Bool = false
 }
 
@@ -48,6 +49,7 @@ nonisolated enum StickerPalette {
         case .duo: duo(kind)
         case .glass: glass(kind)
         case .pixel: pixel(kind)
+        case .flat: flat(kind)
         }
     }
 
@@ -94,6 +96,21 @@ nonisolated enum StickerPalette {
         case .ash: StickerColors(face: 0xC7C7CC, side: 0xAEAEB2, highlight: 0xE9E9ED, line: rim)
         case .paper: StickerColors(face: 0xF7F7FA, side: 0xD1D1D6, highlight: 0xFFFFFF, line: rim)
         case .slate: StickerColors(face: 0x1C1C1E, side: 0x000000, highlight: 0x3A3A3C, line: rim)
+        }
+    }
+
+    private static func flat(_ kind: StickerTone.Kind) -> StickerColors {
+        switch kind {
+        case .purple: StickerColors(0x7A5AF8, 0x5536D6, 0x7A5AF8, 0x5536D6)
+        case .blue: StickerColors(0x4F5BFF, 0x3440D9, 0x4F5BFF, 0x3440D9)
+        case .gold: StickerColors(0xFFD43B, 0xE0A500, 0xFFD43B, 0x9C7400)
+        case .pink: StickerColors(0xFF7AAE, 0xD94A85, 0xFF7AAE, 0xD94A85)
+        case .green: StickerColors(0x2BC46B, 0x179A50, 0x2BC46B, 0x179A50)
+        case .red: StickerColors(0xFF5A4F, 0xD9382E, 0xFF5A4F, 0xD9382E)
+        case .wood: StickerColors(0xD9A06E, 0xA8703F, 0xD9A06E, 0xA8703F)
+        case .ash: StickerColors(0xD3D3E0, 0xA9A9BC, 0xD3D3E0, 0xA9A9BC)
+        case .paper: StickerColors(0xBFD8FF, 0x8FB2EE, 0xBFD8FF, 0x8FB2EE)
+        case .slate: StickerColors(0x3B3A5C, 0x6E6A9A, 0x3B3A5C, 0x6E6A9A)
         }
     }
 

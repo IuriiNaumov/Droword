@@ -69,6 +69,10 @@ struct QuizTypingExercise: View {
                 )
                 .offset(x: shakeOffset)
 
+                if showsCorrectAnswer {
+                    correctAnswerRow
+                }
+
                 feedback
             }
             .padding(.horizontal, 24)
@@ -78,22 +82,36 @@ struct QuizTypingExercise: View {
     }
 
     private var fieldTitle: String {
-        if hasAnswered && !isCorrect && !isAlmostCorrect {
-            return expected.displayCapitalized
-        }
-        return String(localized: "Your answer")
+        String(localized: "Your answer")
     }
 
     private var displayedInput: Binding<String> {
         Binding(
-            get: {
-                if hasAnswered && !isCorrect && !isAlmostCorrect {
-                    return expected.displayCapitalized
-                }
-                return typingInput
-            },
+            get: { typingInput },
             set: { typingInput = $0 }
         )
+    }
+
+    private var showsCorrectAnswer: Bool {
+        hasAnswered && (isAlmostCorrect || !isCorrect)
+    }
+
+    private var correctAnswerRow: some View {
+        HStack(spacing: 12) {
+            Text(expected.displayCapitalized)
+                .font(themeStore.medium(16))
+                .foregroundStyle(themeStore.successStrong.inkTone)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            StatusMark(kind: .correct, tint: themeStore.successStrong)
+        }
+        .padding(.vertical, 16)
+        .padding(.horizontal, 20)
+        .background(
+            RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
+                .fill(themeStore.isGlass ? themeStore.successStrong.opacity(0.28) : themeStore.successSoft)
+        )
+        .transition(.opacity.combined(with: .move(edge: .top)))
+        .accessibilityElement(children: .combine)
     }
 
     private var fieldStatus: FormTextFieldStatus {
@@ -114,7 +132,7 @@ struct QuizTypingExercise: View {
 
             if hasAnswered && isAlmostCorrect {
                 QuizFeedbackBadge(
-                    icon: "checkmark.circle",
+                    icon: "checkmark.circle.fill",
                     text: DuoChaosCopy.almost(),
                     color: themeStore.accentGold
                 )
@@ -122,14 +140,14 @@ struct QuizTypingExercise: View {
 
             if hasAnswered && !isCorrect && !isAlmostCorrect {
                 QuizFeedbackBadge(
-                    icon: "xmark.circle",
+                    icon: "xmark.circle.fill",
                     text: DuoChaosCopy.wrongReveal(expected),
                     color: themeStore.errorStrong
                 )
             }
 
             if hasAnswered && isCorrect && !isAlmostCorrect {
-                QuizCorrectFeedbackBadge(icon: "checkmark.circle")
+                QuizCorrectFeedbackBadge()
             }
         }
     }

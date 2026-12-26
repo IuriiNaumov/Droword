@@ -12,10 +12,12 @@ struct SettingsView: View {
     @AppStorage(AppStorageKeys.ttsRate) private var ttsRate: Double = 1.0
     @AppStorage(AppStorageKeys.userName) private var storedUserName: String = ""
     @AppStorage(AppStorageKeys.firstUseDate) private var firstUseDate: String = ""
+    @AppStorage(AppStorageKeys.analyticsEnabled) private var analyticsEnabled: Bool = true
     @AppStorage(AppStorageKeys.seasonalEffectsEnabled) private var seasonalEffectsEnabled: Bool = false
     @AppStorage(AppStorageKeys.isPremium) private var isPremium: Bool = false
     @AppStorage(AppStorageKeys.hasUsedTrial) private var hasUsedTrial: Bool = false
     @AppStorage(AppStorageKeys.trialStartDate) private var trialStartDate: String = ""
+    @AppStorage(AppStorageKeys.hasRealPurchase) private var hasRealPurchase: Bool = false
     @State private var avatarImage: UIImage?
     @State private var showAvatarPicker = false
     @State private var pendingCropImage: UIImage?
@@ -29,15 +31,12 @@ struct SettingsView: View {
     }
 
     private var displayName: String {
-        storedUserName.isEmpty ? "User" : storedUserName
+        storedUserName.isEmpty ? String(localized: "Hi there!") : storedUserName
     }
 
     private var trialDaysRemaining: Int? {
-        guard hasUsedTrial, !trialStartDate.isEmpty,
-              let start = DateFormatting.dayFormatter.date(from: trialStartDate) else { return nil }
-        let daysPassed = Calendar.current.dateComponents([.day], from: start, to: Date()).day ?? 0
-        let remaining = 7 - daysPassed
-        return remaining > 0 ? remaining : nil
+        guard !hasRealPurchase, hasUsedTrial else { return nil }
+        return TrialPeriod.daysRemaining(startDay: trialStartDate)
     }
 
     var body: some View {
@@ -54,14 +53,7 @@ struct SettingsView: View {
                                     .clipShape(Circle())
 
                             } else {
-                                Circle()
-                                    .fill(themeStore.secondaryText.opacity(0.15))
-                                    .frame(width: 92, height: 92)
-                                    .overlay(
-                                        Image(systemName: "person")
-                                            .font(.system(size: 40, weight: .medium))
-                                            .foregroundStyle(themeStore.mainText.opacity(0.7))
-                                    )
+                                AvatarPlaceholder(name: storedUserName, size: 92)
 
                             }
 
@@ -138,6 +130,8 @@ struct SettingsView: View {
                                 path.append(destination)
                             }
                         }
+
+                        analyticsToggle
                     }
 
                     Spacer()
@@ -247,6 +241,15 @@ struct SettingsView: View {
             OnboardingReplayView()
                 .environmentObject(themeStore)
         }
+        .task {
+            guard AppLanguage.openLanguagePair else { return }
+            try? await Task.sleep(for: .milliseconds(80))
+            guard AppLanguage.openLanguagePair, path.isEmpty else { return }
+            AppLanguage.openLanguagePair = false
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { path.append(SettingsDestination.language) }
+        }
         .onAppear {
             avatarImage = loadAvatarFromDisk()
         }
@@ -285,17 +288,21 @@ struct SettingsView: View {
                     DisclosureChevron()
                 } else {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Get Droword PRO")
+                        Text("Droword PRO")
                             .font(themeStore.bold(16))
                             .foregroundStyle(themeStore.mainText)
-                        Text("Unlock unlimited AI features")
+                            .lineLimit(1)
+                        Text("Your level grows faster")
                             .font(themeStore.regular(12))
                             .foregroundStyle(themeStore.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    Spacer()
+                    Spacer(minLength: 8)
 
                     Text("Upgrade")
+                        .lineLimit(1)
+                        .fixedSize()
                         .font(themeStore.bold(13))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
@@ -361,6 +368,48 @@ struct SettingsView: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous))
         .modifier(GlassCardModifier(isGlass: themeStore.isGlass, cornerRadius: themeStore.cardRadius))
+        .padding(.horizontal, 16)
+    }
+
+    private var analyticsToggle: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                Haptics.menuTap()
+                analyticsEnabled.toggle()
+                if !analyticsEnabled {
+                    Analytics.resetForOptOut()
+                }
+            } label: {
+                HStack(spacing: 14) {
+                    MenuSymbol(systemName: "chart.bar")
+                    Text("Share anonymous usage stats")
+                        .font(themeStore.regular(17))
+                        .foregroundStyle(themeStore.mainText)
+                        .multilineTextAlignment(.leading)
+                    Spacer()
+                    Toggle("", isOn: $analyticsEnabled)
+                        .labelsHidden()
+                        .tint(themeStore.mainAccentColor)
+                        .allowsHitTesting(false)
+                }
+                .padding(.vertical, 12)
+                .padding(.horizontal, 18)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .background(
+                RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
+                    .fill(themeStore.isGlass ? Color.clear : themeStore.cardBg)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous))
+            .modifier(GlassCardModifier(isGlass: themeStore.isGlass, cornerRadius: themeStore.cardRadius))
+
+            Text("Which screens get used and where people drop off. No words, names, or contacts, and nothing tied to you.")
+                .font(themeStore.regular(13))
+                .foregroundStyle(themeStore.secondaryText)
+                .padding(.horizontal, 18)
+                .fixedSize(horizontal: false, vertical: true)
+        }
         .padding(.horizontal, 16)
     }
 

@@ -135,7 +135,7 @@ struct QuickReviewSessionView: View {
                     }
 
                     if !word.type.isEmpty {
-                        Text(word.type.capitalized)
+                        Text(WordTypeLabel.display(word.type).capitalized)
                             .font(themeStore.regular(14))
                             .foregroundStyle(secondaryText)
                             .padding(.bottom, 2)
@@ -291,6 +291,7 @@ struct QuickReviewSessionView: View {
                         isHoldingAudio = true
                         TTSPlayer.beginHold(
                             word: word.word,
+                            language: word.fromLanguage,
                             isPremium: isPremium,
                             onNeedsPremium: { showPremiumWall = true },
                             onPlayingChanged: { isPlaying = $0 }
@@ -478,9 +479,10 @@ struct QuickReviewSessionView: View {
     }
 
     private func playAudio(for word: StoredWord) {
-        guard TTSPlayer.canPlay(word: word.word, online: network.isConnected) else { return }
+        guard TTSPlayer.canPlay(word: word.word, online: network.isConnected, language: word.fromLanguage) else { return }
         TTSPlayer.play(
             word: word.word,
+            language: word.fromLanguage,
             isPremium: isPremium,
             onNeedsPremium: { showPremiumWall = true },
             onPlayingChanged: { isPlaying = $0 }

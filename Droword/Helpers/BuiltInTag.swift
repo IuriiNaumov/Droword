@@ -22,6 +22,7 @@ enum BuiltInTag {
         case "Food": return String(localized: "Food")
         case "Shopping": return String(localized: "Shopping")
         case "Daily life": return String(localized: "Daily life")
+        case "Verbs": return String(localized: "Verbs")
         default: return storedName
         }
     }

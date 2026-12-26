@@ -10,8 +10,8 @@ struct OnboardingReplayView: View {
 
     private var pages: [OnboardingPageModel] {[
         .init(
-            title: "Build your dictionary",
-            subtitle: "Save words with examples, tags and notes so they stay with you.",
+            title: "Bring your words",
+            subtitle: "Import an Anki deck. Snap a page. AI fills the card, and a five-minute lesson makes it stick.",
             illustrationStyle: .dictionary,
             accent: themeStore.iconAccent
         ),
@@ -49,7 +49,7 @@ struct OnboardingReplayView: View {
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
-                    .animation(.spring(response: 0.5, dampingFraction: 0.85), value: page)
+                    .animation(.easeOut(duration: 0.25), value: page)
                     .onChange(of: page) { retriggerAnimation() }
                     .gesture(
                         DragGesture(minimumDistance: 6)
@@ -87,7 +87,7 @@ struct OnboardingReplayView: View {
             if page < pages.count - 1 {
                 Button {
                     Haptics.selection()
-                    withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) {
+                    withAnimation(.easeOut(duration: 0.25)) {
                         page += 1
                     }
                 } label: {

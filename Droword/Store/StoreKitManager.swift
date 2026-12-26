@@ -52,6 +52,7 @@ final class StoreKitManager: ObservableObject {
             let transaction = try Self.checkVerified(verification)
             await transaction.finish()
             await updatePurchasedProducts()
+            Analytics.track("purchase", ["product": product.id])
             return true
 
         case .userCancelled:
@@ -85,21 +86,9 @@ final class StoreKitManager: ObservableObject {
         purchasedProductIDs = purchased
 
         let hasPurchase = !purchased.isEmpty
-        UserDefaults.standard.set(hasPurchase, forKey: "hasRealPurchase")
+        UserDefaults.standard.set(hasPurchase, forKey: AppStorageKeys.hasRealPurchase)
 
-        if hasPurchase {
-            UserDefaults.standard.set(true, forKey: AppStorageKeys.isPremium)
-        } else {
-
-            var trialActive = false
-            let hasUsedTrial = UserDefaults.standard.bool(forKey: AppStorageKeys.hasUsedTrial)
-            let trialStart = UserDefaults.standard.string(forKey: AppStorageKeys.trialStartDate) ?? ""
-            if hasUsedTrial, !trialStart.isEmpty, let start = DateFormatting.dayFormatter.date(from: trialStart) {
-                let daysSince = Calendar.current.dateComponents([.day], from: start, to: Date()).day ?? 0
-                trialActive = daysSince <= 7
-            }
-            UserDefaults.standard.set(trialActive, forKey: AppStorageKeys.isPremium)
-        }
+        UserDefaults.standard.set(TrialPeriod.premiumAfterRefresh(hasPurchase: hasPurchase), forKey: AppStorageKeys.isPremium)
     }
 
     private func listenForTransactions() -> Task<Void, Never> {

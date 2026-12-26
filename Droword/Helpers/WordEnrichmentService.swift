@@ -66,7 +66,7 @@ final class WordEnrichmentService {
         isEnriching = true
         defer { isEnriching = false }
 
-        let pending = store.words.filter { $0.needsEnrichment }
+        let pending = Self.pending(in: store.words)
         guard !pending.isEmpty else { return }
 
         var enrichedNames: [String] = []
@@ -77,7 +77,13 @@ final class WordEnrichmentService {
             if !isPremium && !DailyLimitsManager.canTranslate { break }
 
             do {
-                let result = try await translateWithClaude(word: word.word, languageStore: languageStore)
+                let languages = Self.languages(for: word, languageStore: languageStore)
+                let result = try await translateWithClaude(
+                    word: word.word,
+                    learningLanguage: languages.learning,
+                    nativeLanguage: languages.native,
+                    level: languageStore.level(for: languages.learning)
+                )
 
                 if !isPremium {
                     DailyLimitsManager.recordTranslation()
@@ -111,5 +117,15 @@ final class WordEnrichmentService {
                 userInfo: ["words": enrichedNames]
             )
         }
+    }
+
+    static func pending(in words: [StoredWord]) -> [StoredWord] {
+        words.filter { $0.needsEnrichment && !$0.word.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    static func languages(for word: StoredWord, languageStore: LanguageStore) -> (learning: String, native: String) {
+        let learning = word.fromLanguage.isEmpty ? languageStore.learningLanguage : word.fromLanguage
+        let native = word.toLanguage.isEmpty ? languageStore.nativeLanguage : word.toLanguage
+        return (learning, native)
     }
 }

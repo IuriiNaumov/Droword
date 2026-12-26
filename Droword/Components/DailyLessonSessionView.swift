@@ -8,6 +8,11 @@ struct DailyLessonSessionView: View {
 
     let plan: DailyLessonPlan
     @State private var quizComplete = false
+    @State private var trickyDone = false
+
+    private var trickyWords: [StoredWord] {
+        Array(plan.words.filter { WordMastery.isLeech($0) }.prefix(2))
+    }
 
     var body: some View {
         NavigationStack {
@@ -17,7 +22,12 @@ struct DailyLessonSessionView: View {
                         .sheetTitle()
                 }
 
-                if plan.canStart {
+                if plan.canStart, !trickyDone, !trickyWords.isEmpty {
+                    TrickyWordsIntro(words: trickyWords) {
+                        withAnimation(.easeInOut(duration: 0.25)) { trickyDone = true }
+                    }
+                    .transition(.opacity)
+                } else if plan.canStart {
                     QuizMixedView(
                         sessionSize: plan.words.count,
                         persistSession: false,
@@ -54,6 +64,91 @@ struct DailyLessonSessionView: View {
                 store.markIntroduced(ids: pendingIDs)
             }
         }
+    }
+}
+
+private struct TrickyWordsIntro: View {
+    @EnvironmentObject private var themeStore: ThemeStore
+
+    let words: [StoredWord]
+    var onDone: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Tricky ones first")
+                            .font(themeStore.bold(22))
+                            .foregroundStyle(themeStore.mainText)
+                        Text("These slipped a few times. Here's a hook to keep them.")
+                            .font(themeStore.regular(15))
+                            .foregroundStyle(themeStore.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    ForEach(words) { word in
+                        card(for: word)
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 8)
+            }
+
+            Button {
+                Haptics.buttonPress()
+                onDone()
+            } label: {
+                Text("Got it, let's go")
+                    .duo3DStyle(themeStore.mainAccentColor)
+            }
+            .buttonStyle(Duo3DButtonStyle())
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
+        }
+    }
+
+    private func card(for word: StoredWord) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(word.word.displayCapitalized)
+                .font(themeStore.semibold(22))
+                .foregroundStyle(themeStore.mainText)
+            if let translation = word.translation, !translation.isEmpty {
+                Text(translation)
+                    .font(themeStore.medium(17))
+                    .foregroundStyle(themeStore.mainText)
+            }
+            if let hook = hook(for: word) {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "lightbulb")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(themeStore.mainText)
+                        .padding(.top, 2)
+                    Text(hook)
+                        .font(themeStore.regular(15))
+                        .foregroundStyle(themeStore.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let example = word.example, !example.isEmpty {
+                Text(example)
+                    .font(themeStore.regular(15))
+                    .foregroundStyle(Color("AccentGold"))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cleanCard(themeStore: themeStore)
+    }
+
+    private func hook(for word: StoredWord) -> String? {
+        for candidate in [word.mnemonic, word.explanation, word.breakdown] {
+            if let text = candidate?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+                return text
+            }
+        }
+        return nil
     }
 }
 

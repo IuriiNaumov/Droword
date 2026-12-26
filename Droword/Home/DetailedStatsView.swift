@@ -76,7 +76,6 @@ struct DetailedStatsView: View {
         let words = store.words
         let now = Date()
         let cal = Calendar.current
-        let weekStart = cal.date(byAdding: .day, value: -6, to: cal.startOfDay(for: now)) ?? now
 
         dueToday = words.filter {
             WordDue.isDue(introduced: $0.introduced, dueDate: $0.dueDate, now: now)
@@ -100,7 +99,10 @@ struct DetailedStatsView: View {
         }
         masteryBreakdown = (n, l, k)
 
-        studiedThisWeek = studyActivity.activityDates().filter { $0 >= weekStart }.count
+        let added = WeekProgress.addedDays(words)
+        studiedThisWeek = (0..<7).compactMap { cal.date(byAdding: .day, value: -$0, to: cal.startOfDay(for: now)) }
+            .filter { WeekProgress.isActive($0, studied: studyActivity.studied(on: $0), addedDays: added) }
+            .count
 
         weakWords = words
             .filter { $0.lapses > 0 }
@@ -217,6 +219,8 @@ struct DetailedStatsView: View {
             Text("\(title) (\(count))")
                 .font(themeStore.regular(13))
                 .foregroundStyle(themeStore.mainText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -287,7 +291,7 @@ struct DetailedStatsView: View {
 
         return sectionCard(
             title: "Time in app",
-            subtitle: String(localized: "Minutes the app was open — a rough signal")
+            subtitle: String(localized: "Minutes in the app over the last 14 days")
         ) {
             VStack(spacing: 14) {
                 HStack(spacing: 12) {
@@ -321,7 +325,7 @@ struct DetailedStatsView: View {
                     }
                     .chartXAxis {
                         AxisMarks(values: .stride(by: .day, count: 3)) { _ in
-                            AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                            AxisValueLabel(format: Date.FormatStyle(locale: AppLanguage.locale).day().month(.abbreviated))
                                 .font(themeStore.regular(10))
                                 .foregroundStyle(themeStore.secondaryText)
                         }

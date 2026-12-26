@@ -2,7 +2,8 @@ import SwiftUI
 
 struct OnboardingView: View {
     @Binding var isCompleted: Bool
-    @State private var page: Int = 0
+    static var resumePage = 0
+    @State private var page: Int = OnboardingView.resumePage
 
     @EnvironmentObject private var languageStore: LanguageStore
     @EnvironmentObject private var themeStore: ThemeStore
@@ -15,26 +16,14 @@ struct OnboardingView: View {
 
     private var pages: [OnboardingPageModel] {[
         .init(
-            title: "Build your dictionary",
-            subtitle: "Save words with examples, tags and notes so they stay with you.",
+            title: "Learn the words you need",
+            subtitle: "Add a word or snap a photo of a page. I'll fill in the translation and an example. Five minutes a day is enough to remember them.",
             illustrationStyle: .dictionary,
-            accent: themeStore.iconAccent
-        ),
-        .init(
-            title: "Smart practice",
-            subtitle: "Review with a spaced schedule to keep words fresh in memory.",
-            illustrationStyle: .practice,
-            accent: themeStore.iconAccent
-        ),
-        .init(
-            title: "Make it yours",
-            subtitle: "Choose languages, voices and themes. Make it yours!",
-            illustrationStyle: .customize,
             accent: themeStore.iconAccent
         )
     ]}
 
-    private var totalPages: Int { pages.count + 4 }
+    private var totalPages: Int { pages.count + 3 }
 
     var body: some View {
         GeometryReader { geo in
@@ -67,19 +56,15 @@ struct OnboardingView: View {
                             .padding(.horizontal, 18)
                             .padding(.top, 24)
 
-                        OnboardingNotificationsPage()
-                            .tag(pages.count + 2)
-                            .padding(.horizontal, 18)
-                            .padding(.top, 24)
-
                         OnboardingDetailsPage()
-                            .tag(pages.count + 3)
+                            .tag(pages.count + 2)
                             .padding(.horizontal, 28)
                             .padding(.top, 24)
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
-                    .animation(.spring(response: 0.5, dampingFraction: 0.85), value: page)
+                    .animation(.easeOut(duration: 0.25), value: page)
                     .onChange(of: page) {
+                        OnboardingView.resumePage = page
                         retriggerStagedAnimation()
                     }
                     .gesture(
@@ -108,13 +93,13 @@ struct OnboardingView: View {
                         if page > 0 {
                             Button {
                                 Haptics.menuTap()
-                                withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) {
+                                withAnimation(.easeOut(duration: 0.25)) {
                                     page = max(0, page - 1)
                                 }
                             } label: {
                                 Image(systemName: "chevron.backward")
                                     .font(.system(size: 20, weight: .semibold))
-                                    .foregroundStyle(themeStore.mainAccentColor)
+                                    .foregroundStyle(themeStore.mainText)
                                     .frame(width: 44, height: 44)
                                     .contentShape(Rectangle())
                             }
@@ -125,29 +110,6 @@ struct OnboardingView: View {
                         }
 
                         Spacer()
-
-                        if page < pages.count {
-                            Button(action: {
-                                Haptics.selection()
-                                withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) {
-                                    page = pages.count
-                                }
-                            }) {
-                                Text("Skip")
-                                    .font(themeStore.regular(16))
-                                    .foregroundStyle(themeStore.mainText.opacity(0.75))
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 8)
-                                    .background(
-                                        Capsule()
-                                            .fill(themeStore.isGlass ? Color.clear : themeStore.cardBg.opacity(0.9))
-                                    )
-                                    .modifier(GlassCardModifier(isGlass: themeStore.isGlass, shape: .capsule))
-                            }
-                            .buttonStyle(ScaledPressStyle())
-                            .padding(.trailing, 20)
-                            .padding(.top, 12)
-                        }
                     }
                     Spacer()
                 }
@@ -166,7 +128,7 @@ struct OnboardingView: View {
             }
             .buttonStyle(Duo3DButtonStyle())
             .disabled(!canProceedOnCurrentPage)
-            .accessibilityLabel(page == totalPages - 1 ? (canProceedOnCurrentPage ? "Get Started" : "Name required") : "Continue")
+            .accessibilityLabel(page == totalPages - 1 ? "Get Started" : "Continue")
         }
     }
 
@@ -178,11 +140,10 @@ struct OnboardingView: View {
             let native = languageStore.nativeLanguage.trimmingCharacters(in: .whitespacesAndNewlines)
             let learning = languageStore.learningLanguage.trimmingCharacters(in: .whitespacesAndNewlines)
             return !native.isEmpty && !learning.isEmpty && native != learning
-        case pages.count + 1, pages.count + 2:
+        case pages.count + 1:
             return true
-        case pages.count + 3:
-            let trimmedName = userName.trimmingCharacters(in: .whitespacesAndNewlines)
-            return !trimmedName.isEmpty && trimmedName.count <= 40
+        case pages.count + 2:
+            return userName.count <= 40
         default:
             return false
         }
@@ -191,15 +152,11 @@ struct OnboardingView: View {
     private func next() {
         Haptics.selection()
         if page < totalPages - 1 {
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) {
+            withAnimation(.easeOut(duration: 0.25)) {
                 page += 1
             }
         } else {
-            let trimmedName = userName.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmedName.isEmpty && trimmedName.count <= 40 else {
-                Haptics.tick()
-                return
-            }
+            userName = userName.trimmingCharacters(in: .whitespacesAndNewlines)
             finish()
         }
     }
@@ -220,14 +177,6 @@ struct OnboardingView: View {
                 animateStage = true
             }
         }
-    }
-}
-
-private struct ScaledPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.9), value: configuration.isPressed)
     }
 }
 

@@ -15,10 +15,12 @@ struct WordCardFace<Waves: View>: View {
     var collocations: [String] = []
     var synonyms: [String] = []
     var antonyms: [String] = []
+    var context: String? = nil
     var isExpanded: Bool = true
     var isAdding: Bool = false
     var onAdd: (() -> Void)? = nil
     var onSkip: (() -> Void)? = nil
+    var onConjugation: (() -> Void)? = nil
     @ViewBuilder var waves: () -> Waves
 
     private static var revealTransition: AnyTransition {
@@ -26,7 +28,6 @@ struct WordCardFace<Waves: View>: View {
     }
 
     private var primaryTextColor: Color { themeStore.mainText }
-    private var secondaryTextColor: Color { themeStore.mainText.opacity(0.8) }
 
     static func highlightedExample(
         _ sentence: String,
@@ -54,7 +55,7 @@ struct WordCardFace<Waves: View>: View {
 
             HStack(alignment: .top, spacing: 8) {
                 Text(word)
-                    .font(themeStore.medium(24))
+                    .font(themeStore.semibold(24))
                     .tracking(themeStore.isPixel ? 0 : -0.2)
                     .foregroundStyle(primaryTextColor)
                     .fixedSize(horizontal: false, vertical: true)
@@ -66,21 +67,22 @@ struct WordCardFace<Waves: View>: View {
             if let transcription, !transcription.isEmpty {
                 Text("[\(transcription)]")
                     .font(themeStore.regular(14))
-                    .foregroundStyle(secondaryTextColor)
+                    .foregroundStyle(themeStore.secondaryText)
             }
 
             if let type, !type.isEmpty, isExpanded {
-                Text(type.capitalized)
+                Text(WordTypeLabel.display(type).capitalized)
                     .font(themeStore.regular(14))
-                    .foregroundStyle(secondaryTextColor)
+                    .foregroundStyle(themeStore.secondaryText)
                     .padding(.bottom, 2)
                     .transition(Self.revealTransition)
             }
 
             if let translation {
                 Text(translation)
-                    .font(themeStore.regular(16))
+                    .font(themeStore.medium(18))
                     .foregroundStyle(primaryTextColor)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if isExpanded {
@@ -107,21 +109,64 @@ struct WordCardFace<Waves: View>: View {
         if let example, !example.characters.isEmpty {
             Text(example)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 4)
                 .transition(Self.revealTransition)
         }
 
-        if let explanation {
+        if let context, !context.isEmpty {
+            HStack(alignment: .top, spacing: 8) {
+                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                    .fill(themeStore.accentGold)
+                    .frame(width: 3)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Where you met it")
+                        .font(themeStore.medium(13))
+                        .foregroundStyle(themeStore.secondaryText)
+                    Text(context)
+                        .font(themeStore.regular(15))
+                        .italic()
+                        .foregroundStyle(primaryTextColor)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 2)
+            .transition(Self.revealTransition)
+        }
+
+        if let explanation, !explanation.isEmpty {
             Text(explanation)
-                .font(themeStore.regular(16))
-                .foregroundStyle(primaryTextColor)
+                .font(themeStore.regular(15))
+                .foregroundStyle(themeStore.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
                 .transition(Self.revealTransition)
         }
 
-        if let breakdown {
-            Text(breakdown)
-                .font(themeStore.regular(16))
-                .foregroundStyle(primaryTextColor)
-                .transition(Self.revealTransition)
+        if let breakdown, !breakdown.isEmpty {
+            textSection("Word breakdown", text: breakdown)
+        }
+
+        if let onConjugation {
+            Button {
+                Haptics.softTap()
+                onConjugation()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "tablecells")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text("Conjugation")
+                        .font(themeStore.semibold(14))
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .bold))
+                }
+                .foregroundStyle(themeStore.mainAccentColor)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Capsule(style: .continuous).fill(themeStore.mainAccentColor.opacity(0.12)))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 4)
+            .transition(Self.revealTransition)
         }
 
         listSection("Common phrases", items: collocations)
@@ -135,12 +180,28 @@ struct WordCardFace<Waves: View>: View {
                     .foregroundStyle(themeStore.secondaryText.opacity(0.7))
                     .padding(.top, 2)
                 Text(comment)
-                    .font(themeStore.regular(16))
+                    .font(themeStore.regular(15))
                     .foregroundStyle(themeStore.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.top, 4)
             .transition(Self.revealTransition)
         }
+    }
+
+    private func textSection(_ title: LocalizedStringKey, text: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(themeStore.medium(13))
+                .foregroundStyle(themeStore.secondaryText)
+            Text(text)
+                .font(themeStore.regular(15))
+                .foregroundStyle(primaryTextColor)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 6)
+        .transition(Self.revealTransition)
     }
 
     @ViewBuilder

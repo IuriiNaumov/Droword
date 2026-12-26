@@ -14,7 +14,7 @@ struct BurningFlameIcon: View {
 }
 
 enum StreakFireStyle {
-    static let red = Color(hex: "#FF3B30")
+    static let red = Color(hex: "#FF7A1A")
 }
 
 #Preview {

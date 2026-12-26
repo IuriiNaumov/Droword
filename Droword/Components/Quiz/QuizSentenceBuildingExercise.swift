@@ -141,7 +141,7 @@ struct QuizSentenceBuildingExercise: View {
             if hasAnswered && !isCorrect {
                 VStack(spacing: 8) {
                     QuizFeedbackBadge(
-                        icon: "xmark.circle",
+                        icon: "xmark.circle.fill",
                         text: DuoChaosCopy.wrongReveal(""),
                         color: themeStore.errorStrong
                     )
@@ -153,7 +153,7 @@ struct QuizSentenceBuildingExercise: View {
             }
 
             if hasAnswered && isCorrect {
-                QuizCorrectFeedbackBadge(icon: "checkmark.circle")
+                QuizCorrectFeedbackBadge()
             }
         }
         .offset(x: hasAnswered && !isCorrect ? shakeOffset : 0)
@@ -217,6 +217,7 @@ struct QuizSentenceBuildingExercise: View {
 
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
+    var centered: Bool = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let maxWidth = proposal.width ?? .infinity
@@ -239,20 +240,29 @@ struct FlowLayout: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x: CGFloat = bounds.minX
-        var y: CGFloat = bounds.minY
-        var rowHeight: CGFloat = 0
+        var rows: [[(index: Int, size: CGSize)]] = [[]]
+        var rowWidth: CGFloat = 0
 
-        for subview in subviews {
+        for (index, subview) in subviews.enumerated() {
             let size = subview.sizeThatFits(.unspecified)
-            if x + size.width > bounds.maxX && x > bounds.minX {
-                y += rowHeight + spacing
-                x = bounds.minX
-                rowHeight = 0
+            if rowWidth + size.width > bounds.width && !rows[rows.count - 1].isEmpty {
+                rows.append([])
+                rowWidth = 0
             }
-            subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + spacing
-            rowHeight = max(rowHeight, size.height)
+            rows[rows.count - 1].append((index, size))
+            rowWidth += size.width + spacing
+        }
+
+        var y = bounds.minY
+        for row in rows {
+            let used = row.reduce(0) { $0 + $1.size.width } + spacing * CGFloat(max(row.count - 1, 0))
+            var x = centered ? bounds.minX + max((bounds.width - used) / 2, 0) : bounds.minX
+            let rowHeight = row.map(\.size.height).max() ?? 0
+            for item in row {
+                subviews[item.index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(item.size))
+                x += item.size.width + spacing
+            }
+            y += rowHeight + spacing
         }
     }
 }

@@ -12,13 +12,26 @@ struct WordPackDetailView: View {
     @State private var skippedWordIDs: Set<String> = []
     @State private var alreadyInDictionary: Set<String> = []
     @State private var addedCount = 0
+    @ObservedObject private var packStore = WordPackStore.shared
+    @ObservedObject private var network = NetworkMonitor.shared
+
+    private var learning: String { languageStore.learningLanguage }
+    private var native: String { languageStore.nativeLanguage }
+
+    private var remote: [StarterWord]? {
+        _ = packStore.revision
+        return packStore.cached(pack: pack.id, learning: learning, native: native)
+    }
+
+    private var waitsForRemote: Bool {
+        guard remote == nil, network.isConnected else { return false }
+        return !packStore.hasFailed(pack: pack.id, learning: learning, native: native)
+    }
 
     private var allWords: [StarterWord] {
-        WordPacksData.words(
-            packID: pack.id,
-            learning: languageStore.learningLanguage,
-            native: languageStore.nativeLanguage
-        ) ?? []
+        if let remote { return remote }
+        if waitsForRemote { return [] }
+        return WordPacksData.builtIn(packID: pack.id, learning: learning, native: native) ?? []
     }
 
     private var visibleWords: [StarterWord] {
@@ -84,17 +97,22 @@ struct WordPackDetailView: View {
                                 antonyms: word.antonyms,
                                 forms: word.forms,
                                 tag: packTag,
-                                onAdd: { addWord(word) },
+                                onAdd: { addSingle(word) },
                                 onSkip: {
-                                    skippedWordIDs.insert(word.word)
-                                    checkCompletion()
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        _ = skippedWordIDs.insert(word.word)
+                                    }
                                 }
                             )
                             .transition(.scale.combined(with: .opacity))
                         }
                     }
 
-                    if visibleWords.isEmpty {
+                    if waitsForRemote {
+                        loadingView
+                    } else if allWords.isEmpty {
+                        failedView
+                    } else if visibleWords.isEmpty {
                         completionView
                     }
                 }
@@ -105,6 +123,7 @@ struct WordPackDetailView: View {
                 }
             }
             .background(themeStore.appBg.ignoresSafeArea())
+            .solidTopEdge(themeStore.appBg)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -114,102 +133,107 @@ struct WordPackDetailView: View {
                 }
             }
         }
+        .onAppear { Analytics.track("pack_open", ["pack": pack.id]) }
         .onAppear {
+            detectAlreadyAdded()
+        }
+        .task(id: learning + native) {
+            await packStore.load(pack: pack.id, learning: learning, native: native)
+        }
+        .onChange(of: packStore.revision) { _, _ in
             detectAlreadyAdded()
         }
     }
 
+    private var loadingView: some View {
+        PackDealingView(icon: pack.icon)
+            .padding(.top, 24)
+    }
+
+    private var failedView: some View {
+        VStack(spacing: 12) {
+            StickerSymbol(systemName: "wifi.slash", size: 72)
+            Text("Couldn't load this pack. Check the connection and try again.")
+                .font(themeStore.regular(16))
+                .foregroundStyle(themeStore.secondaryText)
+                .multilineTextAlignment(.center)
+            Button {
+                Haptics.lightImpact()
+                Task { await packStore.load(pack: pack.id, learning: learning, native: native) }
+            } label: {
+                Text("Try again")
+                    .duo3DStyle(themeStore.mainAccentColor)
+            }
+            .buttonStyle(Duo3DButtonStyle())
+            .disabled(!network.isConnected)
+            .padding(.top, 12)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 32)
+    }
+
     private var completionView: some View {
         VStack(spacing: 12) {
-            Image(systemName: "checkmark.circle")
-                .font(.system(size: 40))
-                .symbolRenderingMode(.monochrome)
-                .foregroundStyle(themeStore.accentBlue)
+            StickerSymbol(systemName: skippedWordIDs.isEmpty ? "checkmark.circle" : "rectangle.stack", size: 72)
 
-            Text("All done!")
-                .font(themeStore.bold(18))
-                .foregroundStyle(themeStore.mainText)
-
-            if addedCount > 0 {
-                Text("\(addedCount) words added to your dictionary")
-                    .font(themeStore.regular(14))
-                    .foregroundStyle(themeStore.secondaryText)
-            } else {
-                Text("All words already in your dictionary")
-                    .font(themeStore.regular(14))
-                    .foregroundStyle(themeStore.secondaryText)
-            }
+            Text(skippedWordIDs.isEmpty ? "All words already in your dictionary" : "Skipped words stay in the pack for next time.")
+                .font(themeStore.regular(16))
+                .foregroundStyle(themeStore.secondaryText)
+                .multilineTextAlignment(.center)
 
             Button {
                 Haptics.lightImpact()
                 dismiss()
             } label: {
                 Text("Close")
-                    .font(themeStore.medium(16))
-                    .foregroundStyle(themeStore.secondaryText)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
+                    .duo3DSecondaryStyle()
             }
-            .buttonStyle(.plain)
-            .padding(.top, 8)
+            .buttonStyle(Duo3DButtonStyle())
+            .padding(.top, 12)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 24)
+        .padding(.vertical, 32)
     }
 
     private var packTag: String? {
         WordPacksData.tagName(for: pack.id)
     }
 
-    private func addWord(_ word: StarterWord) {
+    @discardableResult
+    private func addWord(_ word: StarterWord) -> Bool {
         if let packTag {
             WordPacksData.ensureTag(packTag)
         }
         let newWord = word.asStoredWord(
-            fromLanguage: languageStore.learningLanguage,
-            toLanguage: languageStore.nativeLanguage,
+            fromLanguage: learning,
+            toLanguage: native,
             tag: packTag
         )
         store.add(newWord)
         addedWordIDs.insert(word.word)
         addedCount += 1
-        if newWord.needsEnrichment {
+        return newWord.needsEnrichment
+    }
+
+    private func addSingle(_ word: StarterWord) {
+        if addWord(word) {
             NotificationCenter.default.post(name: .triggerEnrichment, object: nil)
         }
-        checkCompletion()
     }
 
     private func addAllWords() {
-        for word in visibleWords {
-            addWord(word)
+        var needsEnrichment = false
+        for word in visibleWords where addWord(word) {
+            needsEnrichment = true
+        }
+        if needsEnrichment {
+            NotificationCenter.default.post(name: .triggerEnrichment, object: nil)
         }
     }
 
     private func detectAlreadyAdded() {
-        let existingWords = Set(store.words.map { $0.word.lowercased() })
-        for word in allWords {
-            if existingWords.contains(word.word.lowercased()) {
-                alreadyInDictionary.insert(word.word)
-            }
-        }
-
-        if visibleWords.isEmpty {
-            markCompleted()
-        }
-    }
-
-    private func checkCompletion() {
-        if visibleWords.isEmpty {
-            markCompleted()
-        }
-    }
-
-    private func markCompleted() {
-        WordPackTracker.markCompleted(
-            packID: pack.id,
-            learning: languageStore.learningLanguage,
-            native: languageStore.nativeLanguage
-        )
+        let existingWords = WordPackProgress.dictionaryKeys(store.words, language: learning)
+        alreadyInDictionary = Set(allWords.filter { WordPackProgress.isSaved($0, in: existingWords) }.map(\.word))
     }
 }
 

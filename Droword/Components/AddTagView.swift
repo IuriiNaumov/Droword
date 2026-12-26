@@ -15,15 +15,7 @@ struct AddTagView: View {
                     .sheetTitle()
 
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Name")
-                            .font(themeStore.regular(18))
-                            .foregroundStyle(themeStore.secondaryText)
-                        Spacer()
-                        Text("\(name.count)/40")
-                            .font(themeStore.regular(14))
-                            .foregroundStyle(themeStore.secondaryText.opacity(0.6))
-                    }
+                    FormFieldLabel(title: "Name", counter: "\(name.count)/40")
 
                     FormTextField(
                         title: "Enter tag name",
@@ -33,9 +25,7 @@ struct AddTagView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Color")
-                        .font(themeStore.regular(18))
-                        .foregroundStyle(themeStore.secondaryText)
+                    FormFieldLabel(title: "Color")
 
                     FormTextField(
                         title: "e.g. #FFAA33",

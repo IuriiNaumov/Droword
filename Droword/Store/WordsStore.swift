@@ -30,6 +30,8 @@ struct StoredWord: Identifiable, Codable, Equatable {
     var forms: [String] = []
     var formsResolved: Bool = false
     var reaction: String? = nil
+    var context: String? = nil
+    var conjugations: [ConjugationTense]? = nil
 
     var introduced: Bool = false
 
@@ -61,7 +63,8 @@ struct StoredWord: Identifiable, Codable, Equatable {
         forms: [String] = [],
         formsResolved: Bool = false,
         reaction: String? = nil,
-        introduced: Bool = false
+        introduced: Bool = false,
+        context: String? = nil
     ) {
         self.id = id
         self.word = word
@@ -91,6 +94,7 @@ struct StoredWord: Identifiable, Codable, Equatable {
         self.formsResolved = formsResolved
         self.reaction = reaction
         self.introduced = introduced
+        self.context = context
     }
 
     init(from decoder: Decoder) throws {
@@ -130,6 +134,8 @@ struct StoredWord: Identifiable, Codable, Equatable {
         forms = try container.decodeIfPresent([String].self, forKey: .forms) ?? []
         formsResolved = try container.decodeIfPresent(Bool.self, forKey: .formsResolved) ?? false
         reaction = try container.decodeIfPresent(String.self, forKey: .reaction)
+        context = try container.decodeIfPresent(String.self, forKey: .context)
+        conjugations = try container.decodeIfPresent([ConjugationTense].self, forKey: .conjugations)
 
         introduced = try container.decodeIfPresent(Bool.self, forKey: .introduced) ?? (repetitions > 0 || intervalDays > 0)
     }
@@ -167,17 +173,29 @@ final class WordsStore: ObservableObject {
     private var pendingFormLookups: [UUID] = []
     private var activeFormLookups = 0
 
-    private var sharedDefaults: UserDefaults {
-        UserDefaults(suiteName: appGroupID) ?? UserDefaults.standard
-    }
+    private let sharedDefaults: UserDefaults
+    private let legacyDefaults: UserDefaults
+    private let directory: URL
+    private let syncsWithICloud: Bool
 
-    private static var wordsFileURL: URL {
-        let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)
+    static var defaultDirectory: URL {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)
             ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return container.appendingPathComponent("words.json")
     }
 
-    init() {
+    private var wordsFileURL: URL { directory.appendingPathComponent("words.json") }
+    private var backupFileURL: URL { directory.appendingPathComponent("words_backup.json") }
+
+    init(
+        directory: URL? = nil,
+        sharedDefaults: UserDefaults? = nil,
+        legacyDefaults: UserDefaults = .standard,
+        syncsWithICloud: Bool = true
+    ) {
+        self.directory = directory ?? Self.defaultDirectory
+        self.sharedDefaults = sharedDefaults ?? UserDefaults(suiteName: appGroupID) ?? .standard
+        self.legacyDefaults = legacyDefaults
+        self.syncsWithICloud = syncsWithICloud
         migrateIfNeeded()
         load()
         autoIntroducePendingWordsIfNeeded()
@@ -190,8 +208,9 @@ final class WordsStore: ObservableObject {
         }
         words.append(w)
         totalWordsAdded += 1
+        Analytics.track("word_added", ["total": Analytics.bucket(words.count)])
         UserDefaults.standard.set(true, forKey: AppStorageKeys.hasEverAddedWord)
-        TTSPlayer.prefetch(w.word)
+        TTSPlayer.prefetch(w.word, language: w.fromLanguage)
     }
 
     func remove(_ word: StoredWord) {
@@ -230,7 +249,7 @@ final class WordsStore: ObservableObject {
         let shared = sharedDefaults
 
         if !shared.bool(forKey: Self.migrationKey) {
-            let standard = UserDefaults.standard
+            let standard = legacyDefaults
             if let data = standard.data(forKey: storageKey) {
                 shared.set(data, forKey: storageKey)
             }
@@ -243,7 +262,7 @@ final class WordsStore: ObservableObject {
 
         if !shared.bool(forKey: Self.fileMigrationKey) {
             if let data = shared.data(forKey: storageKey) {
-                try? data.write(to: Self.wordsFileURL, options: .atomic)
+                try? data.write(to: wordsFileURL, options: .atomic)
             }
             shared.set(true, forKey: Self.fileMigrationKey)
         }
@@ -267,28 +286,27 @@ final class WordsStore: ObservableObject {
 
     private func load() {
 
-        if let data = try? Data(contentsOf: Self.wordsFileURL) {
+        if let data = try? Data(contentsOf: wordsFileURL) {
             do {
                 words = try JSONDecoder().decode([StoredWord].self, from: data)
                 totalWordsAdded = sharedDefaults.integer(forKey: totalKey)
-                lastLoadedFileModification = Self.fileModificationDate()
+                lastLoadedFileModification = fileModificationDate()
                 hasLoaded = true
                 return
             } catch {
-                #if DEBUG
-                print("⚠️ WordsStore: Failed to decode words.json: \(error)")
-                #endif
-
-                let backupURL = Self.wordsFileURL.deletingLastPathComponent().appendingPathComponent("words_backup.json")
-                if let backupData = try? Data(contentsOf: backupURL),
-                   let decoded = try? JSONDecoder().decode([StoredWord].self, from: backupData) {
-                    words = decoded
-                    totalWordsAdded = sharedDefaults.integer(forKey: totalKey)
-                    lastLoadedFileModification = Self.fileModificationDate()
-                    hasLoaded = true
-                    return
-                }
+                let keepURL = directory.appendingPathComponent("words_unreadable.json")
+                try? FileManager.default.removeItem(at: keepURL)
+                try? FileManager.default.copyItem(at: wordsFileURL, to: keepURL)
             }
+        }
+
+        if let backupData = try? Data(contentsOf: backupFileURL),
+           let decoded = try? JSONDecoder().decode([StoredWord].self, from: backupData) {
+            words = decoded
+            totalWordsAdded = sharedDefaults.integer(forKey: totalKey)
+            lastLoadedFileModification = fileModificationDate()
+            hasLoaded = true
+            return
         }
 
         if let data = sharedDefaults.data(forKey: storageKey),
@@ -297,32 +315,32 @@ final class WordsStore: ObservableObject {
         }
 
         totalWordsAdded = sharedDefaults.integer(forKey: totalKey)
-        lastLoadedFileModification = Self.fileModificationDate()
+        lastLoadedFileModification = fileModificationDate()
         hasLoaded = true
     }
 
-    private static func fileModificationDate() -> Date? {
+    private func fileModificationDate() -> Date? {
         let attrs = try? FileManager.default.attributesOfItem(atPath: wordsFileURL.path)
         return attrs?[.modificationDate] as? Date
     }
 
     func reloadFromDisk(force: Bool = false) {
-        if WordsICloudSync.isEnabled,
-           let remote = WordsICloudSync.pullIfNewer(than: Self.wordsFileURL) {
+        if syncsWithICloud, WordsICloudSync.isEnabled,
+           let remote = WordsICloudSync.pullIfNewer(than: wordsFileURL) {
             words = remote
-            lastLoadedFileModification = Self.fileModificationDate()
+            lastLoadedFileModification = fileModificationDate()
             hasLoaded = true
             persistNow(forceBackup: true, forceWidgetReload: true)
             return
         }
 
         if !force,
-           let mod = Self.fileModificationDate(),
+           let mod = fileModificationDate(),
            let last = lastLoadedFileModification,
            mod <= last {
             return
         }
-        guard let data = try? Data(contentsOf: Self.wordsFileURL),
+        guard let data = try? Data(contentsOf: wordsFileURL),
               let decoded = try? JSONDecoder().decode([StoredWord].self, from: data) else {
             if force { revision += 1 }
             return
@@ -335,13 +353,13 @@ final class WordsStore: ObservableObject {
         } else if force {
             revision += 1
         }
-        lastLoadedFileModification = Self.fileModificationDate()
+        lastLoadedFileModification = fileModificationDate()
     }
 
     func flushPendingSave() {
         saveTask?.cancel()
         saveTask = nil
-        persistNow(forceBackup: true, forceWidgetReload: true)
+        persistNow(forceBackup: true, forceWidgetReload: true, waitForFile: true)
     }
 
     private func scheduleSave() {
@@ -353,12 +371,14 @@ final class WordsStore: ObservableObject {
         }
     }
 
-    private func persistNow(forceBackup: Bool, forceWidgetReload: Bool) {
+    private func persistNow(forceBackup: Bool, forceWidgetReload: Bool, waitForFile: Bool = false) {
         let copy = words
         let total = totalWordsAdded
         let totalKey = self.totalKey
         let defaults = sharedDefaults
-        let fileURL = Self.wordsFileURL
+        let fileURL = wordsFileURL
+        let backupURL = backupFileURL
+        let pushesToICloud = syncsWithICloud
         savesSinceBackup += 1
         let writeBackup = forceBackup || savesSinceBackup >= 10
         if writeBackup { savesSinceBackup = 0 }
@@ -376,13 +396,21 @@ final class WordsStore: ObservableObject {
 
         let widgetPayload = Self.makeWidgetSnapshot(from: copy)
 
+        let encoded = waitForFile ? try? JSONEncoder().encode(copy) : nil
+        if let encoded {
+            Self.write(encoded, to: fileURL, backup: writeBackup ? backupURL : nil)
+            lastLoadedFileModification = fileModificationDate()
+            if let snapshotData = try? JSONEncoder().encode(widgetPayload) {
+                defaults.set(snapshotData, forKey: "WordsStore.words")
+            }
+            defaults.set(total, forKey: totalKey)
+        }
+
         Task.detached(priority: .utility) {
-            if let data = try? JSONEncoder().encode(copy) {
-                try? data.write(to: fileURL, options: .atomic)
-                if writeBackup {
-                    let backupURL = fileURL.deletingLastPathComponent().appendingPathComponent("words_backup.json")
-                    try? data.write(to: backupURL, options: .atomic)
-                }
+            if encoded == nil, let data = try? JSONEncoder().encode(copy) {
+                Self.write(data, to: fileURL, backup: writeBackup ? backupURL : nil)
+            }
+            if pushesToICloud {
                 WordsICloudSync.push(localFileURL: fileURL)
             }
 
@@ -399,21 +427,36 @@ final class WordsStore: ObservableObject {
         }
     }
 
+    private nonisolated static func write(_ data: Data, to fileURL: URL, backup: URL?) {
+        try? data.write(to: fileURL, options: .atomic)
+        if let backup {
+            try? data.write(to: backup, options: .atomic)
+        }
+    }
+
     private struct WidgetSnapshotWord: Codable {
+        let id: UUID
         let word: String
+        let transcription: String?
         let translation: String?
         let dueDate: Date?
         let dateAdded: Date
+        let introduced: Bool
+        let fromLanguage: String?
     }
 
     private static func makeWidgetSnapshot(from words: [StoredWord]) -> [WidgetSnapshotWord] {
 
         words.map {
             WidgetSnapshotWord(
+                id: $0.id,
                 word: $0.word,
+                transcription: $0.transcription,
                 translation: $0.translation,
                 dueDate: $0.dueDate,
-                dateAdded: $0.dateAdded
+                dateAdded: $0.dateAdded,
+                introduced: $0.introduced,
+                fromLanguage: $0.fromLanguage
             )
         }
     }

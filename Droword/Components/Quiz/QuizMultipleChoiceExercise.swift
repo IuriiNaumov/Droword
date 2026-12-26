@@ -101,7 +101,8 @@ struct QuizMultipleChoiceExercise: View {
 
         let textColor: Color = {
             if !hasAnswered { return themeStore.mainText }
-            if isThisCorrect || (isSelected && !isThisCorrect) { return themeStore.mainText }
+            if isThisCorrect { return themeStore.successStrong.inkTone }
+            if isSelected { return themeStore.errorStrong.inkTone }
             return themeStore.mainText.opacity(0.4)
         }()
 
@@ -125,13 +126,11 @@ struct QuizMultipleChoiceExercise: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 if hasAnswered && isThisCorrect {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(themeStore.successStrong)
+                    StatusMark(kind: .correct, tint: themeStore.successStrong)
                         .transition(.scale.combined(with: .opacity))
                 }
                 if hasAnswered && isSelected && !isThisCorrect {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(themeStore.errorStrong)
+                    StatusMark(kind: .wrong, tint: themeStore.errorStrong)
                         .transition(.scale.combined(with: .opacity))
                 }
             }
@@ -167,6 +166,7 @@ struct QuizMultipleChoiceExercise: View {
         .opacity(isIrrelevant ? 0.4 : 1.0)
         .animation(.spring(response: 0.35, dampingFraction: 0.5), value: hasAnswered)
         .accessibilityLabel(Text(option))
+        .accessibilityValue(answerValue(hasAnswered: hasAnswered, isThisCorrect: isThisCorrect, isSelected: isSelected))
         .accessibilityAddTraits(hasAnswered && isThisCorrect ? .isSelected : [])
     }
 }

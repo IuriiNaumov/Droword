@@ -256,52 +256,15 @@ struct DictionarySettingsView: View {
     }
 
     private func exportCSV() {
-        let df = DateFormatting.dayFormatter
-
-        var csv = "Word,Translation,Type,Tag,Comment,Example,Explanation,Breakdown,Transcription,From Language,To Language,Date Added,Ease Factor,Interval Days,Repetitions,Lapses,Due Date,Introduced\n"
-        for w in store.words {
-            let due = w.dueDate.map { df.string(from: $0) } ?? ""
-            let fields: [String] = [
-                csvEscape(w.word),
-                csvEscape(w.translation ?? ""),
-                csvEscape(w.type),
-                csvEscape(w.tag ?? ""),
-                csvEscape(w.comment ?? ""),
-                csvEscape(w.example ?? ""),
-                csvEscape(w.explanation ?? ""),
-                csvEscape(w.breakdown ?? ""),
-                csvEscape(w.transcription ?? ""),
-                csvEscape(w.fromLanguage),
-                csvEscape(w.toLanguage),
-                df.string(from: w.dateAdded),
-                csvEscape(String(w.easeFactor)),
-                csvEscape(String(w.intervalDays)),
-                csvEscape(String(w.repetitions)),
-                csvEscape(String(w.lapses)),
-                csvEscape(due),
-                csvEscape(w.introduced ? "true" : "false")
-            ]
-            csv += fields.joined(separator: ",") + "\n"
-        }
-
-        let tempDir = FileManager.default.temporaryDirectory
-        let fileURL = tempDir.appendingPathComponent("Droword_Dictionary.csv")
+        let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("Droword_Dictionary.csv")
         do {
-            try csv.write(to: fileURL, atomically: true, encoding: .utf8)
+            try DictionaryCSV.export(store.words).write(to: fileURL, atomically: true, encoding: .utf8)
             csvFileURL = fileURL
         } catch {
             #if DEBUG
             print("Failed to write CSV:", error.localizedDescription)
             #endif
         }
-    }
-
-    private func csvEscape(_ field: String) -> String {
-        let needsQuoting = field.contains(",") || field.contains("\"") || field.contains("\n")
-        if needsQuoting {
-            return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
-        }
-        return field
     }
 
     private func importCSV(from url: URL) {
@@ -321,170 +284,23 @@ struct DictionarySettingsView: View {
             return
         }
 
-        let rows = parseCSVRows(content)
-        guard rows.count > 1 else {
+        switch DictionaryCSV.words(
+            from: content,
+            existing: store.words,
+            learningLanguage: languageStore.learningLanguage,
+            nativeLanguage: languageStore.nativeLanguage
+        ) {
+        case .failure(.empty):
             importError = String(localized: "File is empty or has no data rows.")
-            return
-        }
-
-        let header = rows[0].map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
-
-        let colWord = header.firstIndex(of: "word")
-            ?? header.firstIndex(of: "front")
-            ?? header.firstIndex(of: "term")
-        let colTranslation = header.firstIndex(of: "translation")
-            ?? header.firstIndex(of: "back")
-            ?? header.firstIndex(of: "definition")
-        let colType = header.firstIndex(of: "type")
-        let colTag = header.firstIndex(of: "tag")
-        let colComment = header.firstIndex(of: "comment")
-        let colExample = header.firstIndex(of: "example")
-        let colExplanation = header.firstIndex(of: "explanation")
-        let colBreakdown = header.firstIndex(of: "breakdown")
-        let colTranscription = header.firstIndex(of: "transcription")
-        let colFromLang = header.firstIndex(of: "from language")
-        let colToLang = header.firstIndex(of: "to language")
-        let colDate = header.firstIndex(of: "date added")
-        let colEase = header.firstIndex(of: "ease factor")
-        let colInterval = header.firstIndex(of: "interval days")
-        let colReps = header.firstIndex(of: "repetitions")
-        let colLapses = header.firstIndex(of: "lapses")
-        let colDue = header.firstIndex(of: "due date")
-        let colIntroduced = header.firstIndex(of: "introduced")
-
-        guard let colWord else {
+        case .failure(.noWordColumn):
             importError = String(localized: "Need a column named \"Word\" (or Front / Term).")
-            return
-        }
-
-        let df = DateFormatting.dayFormatter
-
-        let existingWords = Set(store.words.map { $0.word.lowercased() })
-        var count = 0
-
-        func field(at col: Int?, in row: [String]) -> String? {
-            guard let col, col < row.count else { return nil }
-            let value = row[col].trimmingCharacters(in: .whitespaces)
-            return value.isEmpty ? nil : value
-        }
-
-        for row in rows.dropFirst() {
-            guard row.count > colWord else { continue }
-            let wordText = row[colWord].trimmingCharacters(in: .whitespaces)
-            guard !wordText.isEmpty else { continue }
-            guard !existingWords.contains(wordText.lowercased()) else { continue }
-
-            let date: Date = {
-                if let ci = colDate, ci < row.count {
-                    return df.date(from: row[ci].trimmingCharacters(in: .whitespaces)) ?? Date()
-                }
-                return Date()
-            }()
-
-            let importedTranslation = field(at: colTranslation, in: row)
-            let importedExample = field(at: colExample, in: row)
-            let ease = Double(field(at: colEase, in: row) ?? "") ?? 2.5
-            let interval = Int(field(at: colInterval, in: row) ?? "") ?? 0
-            let reps = Int(field(at: colReps, in: row) ?? "") ?? 0
-            let lapses = Int(field(at: colLapses, in: row) ?? "") ?? 0
-            let dueDate = field(at: colDue, in: row).flatMap { df.date(from: $0) }
-            let introducedFlag = (field(at: colIntroduced, in: row)?.lowercased() == "true")
-                || reps > 0 || interval > 0 || dueDate != nil
-
-            let newWord = StoredWord(
-                word: wordText,
-                type: field(at: colType, in: row) ?? "word",
-                translation: importedTranslation,
-                example: importedExample,
-                explanation: field(at: colExplanation, in: row),
-                breakdown: field(at: colBreakdown, in: row),
-                transcription: field(at: colTranscription, in: row),
-                comment: field(at: colComment, in: row),
-                tag: field(at: colTag, in: row),
-                dateAdded: date,
-                fromLanguage: field(at: colFromLang, in: row) ?? languageStore.nativeLanguage,
-                toLanguage: field(at: colToLang, in: row) ?? languageStore.learningLanguage,
-                easeFactor: ease,
-                intervalDays: interval,
-                repetitions: reps,
-                lapses: lapses,
-                dueDate: dueDate,
-                needsEnrichment: importedTranslation == nil,
-                examples: importedExample != nil ? [importedExample!] : [],
-                introduced: introducedFlag
-            )
-            store.add(newWord)
-            count += 1
-        }
-
-        importedCount = count
-        if count > 0 {
-            NotificationCenter.default.post(name: .triggerEnrichment, object: nil)
-        }
-    }
-
-    private func parseCSVRows(_ text: String) -> [[String]] {
-        var rows: [[String]] = []
-        var currentField = ""
-        var currentRow: [String] = []
-        var inQuotes = false
-        var i = text.startIndex
-
-        while i < text.endIndex {
-            let ch = text[i]
-
-            if inQuotes {
-                if ch == "\"" {
-                    let next = text.index(after: i)
-                    if next < text.endIndex && text[next] == "\"" {
-                        currentField.append("\"")
-                        i = text.index(after: next)
-                    } else {
-                        inQuotes = false
-                        i = text.index(after: i)
-                    }
-                } else {
-                    currentField.append(ch)
-                    i = text.index(after: i)
-                }
-            } else {
-                if ch == "\"" {
-                    inQuotes = true
-                    i = text.index(after: i)
-                } else if ch == "," {
-                    currentRow.append(currentField)
-                    currentField = ""
-                    i = text.index(after: i)
-                } else if ch == "\r" || ch == "\n" {
-                    if ch == "\r" {
-                        let next = text.index(after: i)
-                        if next < text.endIndex && text[next] == "\n" {
-                            i = text.index(after: next)
-                        } else {
-                            i = text.index(after: i)
-                        }
-                    } else {
-                        i = text.index(after: i)
-                    }
-                    currentRow.append(currentField)
-                    currentField = ""
-                    if !currentRow.allSatisfy({ $0.isEmpty }) {
-                        rows.append(currentRow)
-                    }
-                    currentRow = []
-                } else {
-                    currentField.append(ch)
-                    i = text.index(after: i)
-                }
+        case .success(let words):
+            words.forEach { store.add($0) }
+            importedCount = words.count
+            if !words.isEmpty {
+                NotificationCenter.default.post(name: .triggerEnrichment, object: nil)
             }
         }
-
-        currentRow.append(currentField)
-        if !currentRow.allSatisfy({ $0.isEmpty }) {
-            rows.append(currentRow)
-        }
-
-        return rows
     }
 }
 

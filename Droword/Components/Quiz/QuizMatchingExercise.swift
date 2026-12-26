@@ -62,11 +62,11 @@ struct QuizMatchingExercise: View {
 
             if hasAnswered {
                 if isCorrect {
-                    QuizCorrectFeedbackBadge(icon: "checkmark.circle")
+                    QuizCorrectFeedbackBadge()
                         .padding(.top, 16)
                 } else {
                     QuizFeedbackBadge(
-                        icon: "xmark.circle",
+                        icon: "xmark.circle.fill",
                         text: String(localized: "No lives left"),
                         color: themeStore.errorStrong
                     )
@@ -107,8 +107,8 @@ struct QuizMatchingExercise: View {
             handleTap(pairID: pair.id, isWord: isWord)
         } label: {
             Text(text)
-                .font(themeStore.medium(14))
-                .foregroundStyle(isMatched ? themeStore.secondaryText : themeStore.mainText)
+                .font(themeStore.medium(15))
+                .foregroundStyle(isMatched ? themeStore.successStrong.inkTone : (isWrong ? themeStore.errorStrong.inkTone : themeStore.mainText))
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -138,7 +138,10 @@ struct QuizMatchingExercise: View {
                     }
                 }
                 .overlay {
-                    if pixel || (duo && !isMatched && !isSelected && !isWrong) {
+                    if isSelected && !isMatched && !isWrong {
+                        RoundedRectangle(cornerRadius: themeStore.chipRadius, style: .continuous)
+                            .strokeBorder(themeStore.mainAccentColor, lineWidth: 2)
+                    } else if pixel || (duo && !isMatched && !isWrong) {
                         RoundedRectangle(cornerRadius: themeStore.chipRadius, style: .continuous)
                             .strokeBorder(themeStore.dividerColor, lineWidth: 2)
                     }
@@ -149,6 +152,8 @@ struct QuizMatchingExercise: View {
         }
         .buttonStyle(Duo3DButtonStyle())
         .disabled(isMatched)
+        .accessibilityValue(isMatched ? Text("Matched") : (isWrong ? Text("Not a pair") : Text(verbatim: "")))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .opacity(isMatched ? 0.5 : 1)
         .animation(.easeInOut(duration: 0.2), value: isMatched)
         .animation(.easeInOut(duration: 0.2), value: isSelected)
@@ -182,7 +187,7 @@ struct QuizMatchingExercise: View {
 
     private func checkPair(wordID: UUID, translationID: UUID) {
         if wordID == translationID {
-            Haptics.success()
+            Haptics.quizMatch()
             withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                 matchedPairIDs.insert(wordID)
                 selectedMatchWordID = nil
@@ -193,7 +198,7 @@ struct QuizMatchingExercise: View {
                 onAllMatched()
             }
         } else {
-            Haptics.error()
+            Haptics.quizWrong()
             withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                 matchingWrongIDs = (wordID, translationID)
             }

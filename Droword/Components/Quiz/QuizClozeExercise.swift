@@ -159,7 +159,7 @@ struct QuizClozeExercise: View {
 
             if hasAnswered && isAlmostCorrect {
                 QuizFeedbackBadge(
-                    icon: "checkmark.circle",
+                    icon: "checkmark.circle.fill",
                     text: DuoChaosCopy.almost(),
                     color: themeStore.accentGold
                 )
@@ -167,14 +167,14 @@ struct QuizClozeExercise: View {
 
             if hasAnswered && !isCorrect && !isAlmostCorrect {
                 QuizFeedbackBadge(
-                    icon: "xmark.circle",
+                    icon: "xmark.circle.fill",
                     text: DuoChaosCopy.wrongReveal(item.word),
                     color: themeStore.errorStrong
                 )
             }
 
             if hasAnswered && isCorrect && !isAlmostCorrect {
-                QuizCorrectFeedbackBadge(icon: "checkmark.circle")
+                QuizCorrectFeedbackBadge()
             }
         }
     }

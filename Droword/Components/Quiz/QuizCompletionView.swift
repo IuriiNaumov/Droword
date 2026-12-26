@@ -12,19 +12,12 @@ struct QuizCompletionView: View {
     var onClose: (() -> Void)? = nil
     let onRestart: () -> Void
 
-    @State private var animatedProgress: Double = 0
     @State private var showFinishSplash = true
+    @State private var revealStage = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var percentage: Int {
         total > 0 ? Int(round(Double(correct) / Double(total) * 100)) : 0
-    }
-
-    private var scoreColor: Color {
-        switch percentage {
-        case 70...100: return themeStore.successStrong
-        case 40..<70: return Color(red: 1.0, green: 0.902, blue: 0.655)
-        default: return themeStore.errorStrong
-        }
     }
 
     var body: some View {
@@ -60,35 +53,58 @@ struct QuizCompletionView: View {
         ZStack {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 20) {
+                    QuizVictoryHero(
+                        correct: correct,
+                        total: total,
+                        isActive: !showFinishSplash,
+                        onCountFinished: revealRest
+                    )
+                    .padding(.top, 8)
+
                     titleBlock
+                        .stagger(revealStage >= 1)
                     if percentage == 100 {
                         PerfectLessonBadge()
+                            .stagger(revealStage >= 1)
                     }
-                    scoreRing
                     if bestStreak > 0 {
                         streakRow
+                            .stagger(revealStage >= 2)
                     }
                     if !moments.isEmpty {
                         momentsBlock
+                            .stagger(revealStage >= 3)
                     }
                     if !missedWords.isEmpty {
                         missedBlock
+                            .stagger(revealStage >= 3)
                     }
                     actionButtons
+                        .stagger(revealStage >= 4)
                     Spacer(minLength: 40)
                 }
             }
 
-            if !showFinishSplash, percentage >= 70 {
+            if revealStage >= 1, percentage >= 70 {
                 ConfettiView()
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
             }
         }
-        .onChange(of: showFinishSplash) { _, showing in
-            guard !showing else { return }
-            withAnimation(.easeOut(duration: 0.8)) {
-                animatedProgress = Double(percentage) / 100.0
+    }
+
+    private func revealRest() {
+        if reduceMotion {
+            revealStage = 4
+            return
+        }
+        Task { @MainActor in
+            for stage in 1...4 {
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) {
+                    revealStage = stage
+                }
+                if stage == 2, bestStreak > 0 { Haptics.tick() }
+                try? await Task.sleep(for: .milliseconds(140))
             }
         }
     }
@@ -98,28 +114,6 @@ struct QuizCompletionView: View {
             .sheetTitle()
             .multilineTextAlignment(.center)
             .padding(.horizontal, DesignSpacing.screenInset)
-    }
-
-    private var scoreRing: some View {
-        ZStack {
-            Circle()
-                .stroke(scoreColor.opacity(0.2), lineWidth: 10)
-                .frame(width: 130, height: 130)
-            Circle()
-                .trim(from: 0, to: animatedProgress)
-                .stroke(scoreColor, style: StrokeStyle(lineWidth: 10, lineCap: .round))
-                .frame(width: 130, height: 130)
-                .rotationEffect(.degrees(-90))
-
-            VStack(spacing: 2) {
-                Text("\(correct)/\(total)")
-                    .font(themeStore.bold(26))
-                    .foregroundStyle(themeStore.mainText)
-                Text("\(percentage)%")
-                    .font(themeStore.medium(14))
-                    .foregroundStyle(themeStore.secondaryText)
-            }
-        }
     }
 
     private var streakRow: some View {
@@ -164,12 +158,12 @@ struct QuizCompletionView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(moment.word.displayCapitalized)
                         .font(themeStore.medium(15))
-                        .foregroundStyle(themeStore.mainText)
+                        .foregroundStyle((moment.landed ? themeStore.successStrong : themeStore.errorStrong).inkTone)
                     Text(moment.landed
                          ? String(localized: "Yesterday this was hard. Today you got it.")
                          : String(localized: "Keep this one close. It will come back tomorrow."))
                         .font(themeStore.regular(13))
-                        .foregroundStyle(themeStore.secondaryText)
+                        .foregroundStyle((moment.landed ? themeStore.successStrong : themeStore.errorStrong).inkTone.opacity(0.75))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 10)
@@ -195,11 +189,11 @@ struct QuizCompletionView: View {
                 HStack {
                     Text(pair.word.displayCapitalized)
                         .font(themeStore.medium(15))
-                        .foregroundStyle(themeStore.mainText)
+                        .foregroundStyle(themeStore.errorStrong.inkTone)
                     Spacer()
                     Text(pair.translation.displayCapitalized)
                         .font(themeStore.regular(15))
-                        .foregroundStyle(themeStore.secondaryText)
+                        .foregroundStyle(themeStore.errorStrong.inkTone.opacity(0.75))
                 }
                 .padding(.vertical, 10)
                 .padding(.horizontal, 14)
@@ -255,7 +249,16 @@ struct QuizCompletionView: View {
     }
 }
 
+private extension View {
+    func stagger(_ shown: Bool) -> some View {
+        self
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : 24)
+            .scaleEffect(shown ? 1 : 0.96)
+    }
+}
+
 #Preview {
-    QuizCompletionView(correct: 8, total: 10, onRestart: {})
+    QuizCompletionView(correct: 8, total: 10, bestStreak: 5, onRestart: {})
         .environmentObject(ThemeStore())
 }

@@ -1,45 +1,5 @@
 import SwiftUI
 
-struct WordPacksButton: View {
-    @EnvironmentObject private var themeStore: ThemeStore
-    @EnvironmentObject private var languageStore: LanguageStore
-
-    let availableCount: Int
-
-    var body: some View {
-        HStack(spacing: 14) {
-                Image(systemName: "rectangle.stack")
-                .font(.system(size: 20, weight: .regular))
-                .symbolRenderingMode(.monochrome)
-                .symbolVariant(.none)
-                .foregroundStyle(themeStore.mainText)
-                .frame(width: 28, height: 28)
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 8) {
-                    Text("Word Packs")
-                        .font(themeStore.bold(16))
-                        .foregroundStyle(themeStore.mainText)
-                }
-
-                Text(RussianPlural.packsReady(availableCount))
-                    .font(themeStore.regular(13))
-                    .foregroundStyle(themeStore.secondaryText)
-            }
-
-            Spacer()
-
-            DisclosureChevron()
-        }
-        .padding(DesignSpacing.md)
-        .background(
-            RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
-                .fill(themeStore.isGlass ? Color.clear : themeStore.cardBg)
-        )
-        .modifier(GlassCardModifier(isGlass: themeStore.isGlass, cornerRadius: themeStore.cardRadius))
-    }
-}
-
 struct WordPacksDetailView: View {
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var languageStore: LanguageStore
@@ -50,22 +10,27 @@ struct WordPacksDetailView: View {
     @AppStorage(AppStorageKeys.hasSeenWordPacksHint) private var hasSeenHint: Bool = false
 
     @State private var selectedPack: WordPack?
+    @ObservedObject private var packStore = WordPackStore.shared
+    @ObservedObject private var network = NetworkMonitor.shared
 
     private var learning: String { languageStore.learningLanguage }
     private var native: String { languageStore.nativeLanguage }
 
-    private var availablePacks: [WordPack] {
-        WordPacksData.allPacks.filter {
-            WordPacksData.words(packID: $0.id, learning: learning, native: native) != nil
-            && !WordPackTracker.isCompleted(packID: $0.id, learning: learning, native: native)
+    private var packs: [(pack: WordPack, remaining: Int)] {
+        _ = packStore.revision
+        let saved = WordPackProgress.dictionaryKeys(store.words, language: learning)
+        return WordPacksData.allPacks.compactMap { pack in
+            WordPackProgress.remainingCount(packID: pack.id, learning: learning, native: native, saved: saved, online: network.isConnected)
+                .map { (pack, $0) }
         }
     }
 
-    private var completedPacks: [WordPack] {
-        WordPacksData.allPacks.filter {
-            WordPacksData.words(packID: $0.id, learning: learning, native: native) != nil
-            && WordPackTracker.isCompleted(packID: $0.id, learning: learning, native: native)
-        }
+    private var availablePacks: [(pack: WordPack, remaining: Int)] {
+        packs.filter { $0.remaining > 0 }
+    }
+
+    private var completedPacks: [(pack: WordPack, remaining: Int)] {
+        packs.filter { $0.remaining == 0 }
     }
 
     var body: some View {
@@ -80,11 +45,7 @@ struct WordPacksDetailView: View {
                             .font(themeStore.regular(14))
                             .foregroundStyle(themeStore.secondaryText)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .onAppear {
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
-                                    withAnimation { hasSeenHint = true }
-                                }
-                            }
+                            .onDisappear { hasSeenHint = true }
                     }
 
                     if availablePacks.isEmpty && completedPacks.isEmpty {
@@ -97,8 +58,8 @@ struct WordPacksDetailView: View {
                     } else {
                         if !availablePacks.isEmpty {
                             VStack(spacing: 12) {
-                                ForEach(availablePacks) { pack in
-                                    packRow(pack, completed: false)
+                                ForEach(availablePacks, id: \.pack.id) { item in
+                                    packRow(item.pack, remaining: item.remaining)
                                 }
                             }
                         }
@@ -106,8 +67,8 @@ struct WordPacksDetailView: View {
                         if !completedPacks.isEmpty {
                             sectionHeader(String(localized: "Added"))
                             VStack(spacing: 12) {
-                                ForEach(completedPacks) { pack in
-                                    packRow(pack, completed: true)
+                                ForEach(completedPacks, id: \.pack.id) { item in
+                                    packRow(item.pack, remaining: 0)
                                 }
                             }
                         }
@@ -124,6 +85,9 @@ struct WordPacksDetailView: View {
                 ToolbarItem(placement: .navigationBarLeading) {
                     CloseButton()
                 }
+            }
+            .task(id: learning + native) {
+                await packStore.prefetchAll(learning: learning, native: native)
             }
             .fullScreenCover(item: $selectedPack) { pack in
                 WordPackDetailView(pack: pack)
@@ -142,10 +106,10 @@ struct WordPacksDetailView: View {
             .padding(.top, 4)
     }
 
-    private func packRow(_ pack: WordPack, completed: Bool) -> some View {
-        Button {
+    private func packRow(_ pack: WordPack, remaining: Int) -> some View {
+        let completed = remaining == 0
+        return Button {
             Haptics.menuTap()
-            if completed { return }
             selectedPack = pack
         } label: {
             HStack(spacing: 14) {
@@ -153,7 +117,7 @@ struct WordPacksDetailView: View {
                     .font(.system(size: 20, weight: completed ? .bold : .regular))
                     .symbolRenderingMode(.monochrome)
                     .symbolVariant(.none)
-                    .foregroundStyle(completed ? themeStore.accentBlue : themeStore.mainText)
+                    .foregroundStyle(completed ? themeStore.successStrong : themeStore.mainText)
                     .frame(width: 28, height: 28)
 
                 VStack(alignment: .leading, spacing: 4) {
@@ -166,9 +130,11 @@ struct WordPacksDetailView: View {
                         .foregroundStyle(themeStore.secondaryText)
                         .lineLimit(2)
 
-                    Text(String(localized: "\(pack.wordCount) words"))
-                        .font(themeStore.regular(12))
-                        .foregroundStyle(themeStore.secondaryText.opacity(0.7))
+                    if !completed {
+                        Text("\(remaining) words")
+                            .font(themeStore.medium(12))
+                            .foregroundStyle(themeStore.mainAccentColor)
+                    }
                 }
 
                 Spacer()
@@ -191,19 +157,13 @@ struct WordPacksDetailView: View {
 }
 
 enum WordPacksHome {
-    static func availableCount(learning: String, native: String) -> Int {
-        WordPacksData.allPacks.filter {
-            WordPacksData.words(packID: $0.id, learning: learning, native: native) != nil
-            && !WordPackTracker.isCompleted(packID: $0.id, learning: learning, native: native)
+    @MainActor
+    static func availableCount(learning: String, native: String, words: [StoredWord], online: Bool) -> Int {
+        let saved = WordPackProgress.dictionaryKeys(words, language: learning)
+        return WordPacksData.allPacks.filter {
+            (WordPackProgress.remainingCount(packID: $0.id, learning: learning, native: native, saved: saved, online: online) ?? 0) > 0
         }.count
     }
-}
-
-#Preview("Button") {
-    WordPacksButton(availableCount: 3)
-        .padding()
-        .environmentObject(ThemeStore())
-        .environmentObject(LanguageStore())
 }
 
 #Preview("Detail") {

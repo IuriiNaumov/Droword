@@ -2,8 +2,10 @@ import Foundation
 
 enum AppStorageKeys {
     static let isPremium = "isPremium"
+    static let hasRealPurchase = "hasRealPurchase"
     static let userName = "userName"
     static let appAppearance = "appAppearance"
+    nonisolated static let appLanguage = "appLanguage"
     static let hasCompletedOnboarding = "hasCompletedOnboarding"
     static let hasUsedTrial = "hasUsedTrial"
     static let trialStartDate = "trialStartDate"
@@ -21,6 +23,9 @@ enum AppStorageKeys {
     static let notifDailyReminderHour = "notifDailyReminderHour"
     static let notifDailyReminderMinute = "notifDailyReminderMinute"
     static let notifVocabEnabled = "notifVocabEnabled"
+    static let notifQuizEnabled = "notifQuizEnabled"
+    static let analyticsEnabled = "analyticsEnabled"
+    static let analyticsInstallID = "analyticsInstallID"
     static let notifVocabShowTranscription = "notifVocabShowTranscription"
     static let notifVocabShowTranslation = "notifVocabShowTranslation"
     static let notifVocabIncludeMastered = "notifVocabIncludeMastered"
@@ -30,6 +35,10 @@ enum AppStorageKeys {
     static let notifVocabEndHour = "notifVocabEndHour"
     static let notifVocabEndMinute = "notifVocabEndMinute"
     static let ttsVoice = "ttsVoice"
+    static func ttsVoice(for language: String) -> String { "ttsVoice.\(language)" }
+    static func knownBaseline(week: String, language: String) -> String { "knownBaseline.\(week).\(language)" }
+    static func learningPath(for language: String) -> String { "learningPath.v1.\(language)" }
+    static let weeklyRecapSeenWeek = "weeklyRecapSeenWeek"
     static let ttsRate = "ttsRate"
     static let ttsPrefetchPending = "ttsPrefetchPending"
     static let ttsPrefetchLater = "ttsPrefetchLater"
@@ -47,6 +56,9 @@ enum AppStorageKeys {
     static let fontScale = "fontScale"
     static let hasSeenFirstWords = "hasSeenFirstWords"
     static let hasSeenStudyExtrasPrompt = "hasSeenStudyExtrasPrompt"
+    static let hasSeenReminderInvite = "hasSeenReminderInvite"
+    static let studyTimeLog = "studyTimeLog"
+    static let reminderTimeOfferedDay = "reminderTimeOfferedDay"
     static let lastProPromptDate = "lastProPromptDate"
     static let hasRequestedReview = "hasRequestedReview"
     static let hasSeenPerfectQuizPaywall = "hasSeenPerfectQuizPaywall"
@@ -58,6 +70,8 @@ enum AppStorageKeys {
     static let showHomeNextReview = "showHomeNextReview"
     static let homeQuietedV1 = "homeQuietedV1"
     static let dailyLessonDoneDismissedDay = "dailyLessonDoneDismissedDay"
+    static let dailyLessonCelebratedDay = "dailyLessonCelebratedDay"
+    static let weekStripCelebratedDay = "weekStripCelebratedDay"
     static let wordPacksExpanded = "wordPacksExpanded"
     static let hasSeenWordPacksHint = "hasSeenWordPacksHint"
     static let learningGoal = "learningGoal"

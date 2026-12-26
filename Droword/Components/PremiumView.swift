@@ -16,14 +16,10 @@ struct PremiumView: View {
     @State private var appeared = false
     @State private var purchaseError: String?
     @State private var selectedFeature: ProFeature?
-    @State private var sparklesMoving = false
 
     private var trialDaysRemaining: Int? {
-        guard hasUsedTrial, !trialStartDate.isEmpty,
-              let start = DateFormatting.dayFormatter.date(from: trialStartDate) else { return nil }
-        let daysPassed = Calendar.current.dateComponents([.day], from: start, to: Date()).day ?? 0
-        let remaining = 7 - daysPassed
-        return remaining > 0 ? remaining : nil
+        guard !storeKit.isPurchased, hasUsedTrial else { return nil }
+        return TrialPeriod.daysRemaining(startDay: trialStartDate)
     }
 
     private enum Plan: String {
@@ -58,7 +54,10 @@ struct PremiumView: View {
         var id: ProFeature { feature }
     }
 
-    private static let baseFeatureRows: [FeatureRow] = [
+    private var featureRows: [FeatureRow] { [
+        FeatureRow(feature: .pathSteps, free: "1 / day", pro: "Unlimited"),
+        FeatureRow(feature: .mistakeDrills, free: "AI cards", pro: "Unlimited"),
+        FeatureRow(feature: .levelCheck, free: "Monthly", pro: "Any time"),
         FeatureRow(feature: .translations, free: "\(DailyLimitsManager.maxFreeTranslations) / day", pro: "Unlimited"),
         FeatureRow(feature: .voice, free: "\(DailyLimitsManager.maxFreeTTS) / day", pro: "Unlimited"),
         FeatureRow(feature: .suggestions, free: "\(DailyLimitsManager.maxFreeSuggestionFetches) / day", pro: "Unlimited"),
@@ -66,10 +65,14 @@ struct PremiumView: View {
         FeatureRow(feature: .scans, free: "\(DailyLimitsManager.maxFreePhotoScans) / day", pro: "Unlimited"),
         FeatureRow(feature: .themes, free: "Default only", pro: "All themes"),
         FeatureRow(feature: .seasonal, free: "—", pro: "All effects"),
-    ]
+    ] }
 
-    private var featureRows: [FeatureRow] {
-        Self.baseFeatureRows
+    private var isOnTrial: Bool {
+        isPremium && !storeKit.isPurchased
+    }
+
+    private var showsPurchase: Bool {
+        !isPremium || isOnTrial
     }
 
     var body: some View {
@@ -80,6 +83,8 @@ struct PremiumView: View {
                         .toolbar {
                             ToolbarItem(placement: .navigationBarLeading) {
                                 CloseButton()
+                                    .opacity(selectedFeature == nil ? 1 : 0.4)
+                                    .allowsHitTesting(selectedFeature == nil)
                             }
                         }
                 }
@@ -88,6 +93,8 @@ struct PremiumView: View {
                     .toolbar {
                         ToolbarItem(placement: .navigationBarLeading) {
                             SettingsBackButton()
+                                .opacity(selectedFeature == nil ? 1 : 0.4)
+                                .allowsHitTesting(selectedFeature == nil)
                         }
                     }
                     .navigationBarBackButtonHidden(true)
@@ -95,6 +102,7 @@ struct PremiumView: View {
             }
         }
         .onAppear {
+            Analytics.track("paywall_shown", ["wall": asWall ? "1" : "0"])
             withAnimation(.easeOut(duration: 0.4)) {
                 appeared = true
             }
@@ -107,6 +115,20 @@ struct PremiumView: View {
     private var premiumContent: some View {
         premiumScroll
             .accessibilityHidden(selectedFeature != nil)
+            .overlay {
+                if selectedFeature != nil {
+                    GeometryReader { geo in
+                        VStack(spacing: 0) {
+                            themeStore.appBg
+                                .frame(height: geo.safeAreaInsets.top)
+                            Spacer(minLength: 0)
+                        }
+                        .ignoresSafeArea()
+                    }
+                    .allowsHitTesting(false)
+                    .transition(.identity)
+                }
+            }
             .overlay {
                 if selectedFeature != nil {
                     Color.black.opacity(0.35)
@@ -124,6 +146,31 @@ struct PremiumView: View {
             .background(themeStore.appBg.ignoresSafeArea())
     }
 
+    private var pinnedCTA: some View {
+        VStack(spacing: 8) {
+            if !isPremium && !hasUsedTrial {
+                startTrialButton
+            } else {
+                subscribeButton(primary: true)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity)
+        .background(alignment: .top) {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [themeStore.appBg.opacity(0), themeStore.appBg], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 20)
+                themeStore.appBg
+            }
+            .padding(.top, -20)
+            .ignoresSafeArea(edges: .bottom)
+        }
+        .iPadContentWidth(600)
+        .opacity(appeared ? 1.0 : 0)
+    }
+
     private var premiumScroll: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 0) {
@@ -134,16 +181,24 @@ struct PremiumView: View {
                     proActiveFeatures
                         .padding(.top, 32)
 
-                    activeSection
-                        .padding(.top, 32)
+                    if isOnTrial {
+                        sectionTitle("Keep PRO after the trial")
+                            .padding(.top, 32)
+                        plansSection
+                            .padding(.top, 12)
+                        restorePurchasesButton
+                            .padding(.top, 16)
+                        subscriptionDisclosure
+                        legalLinks
+                    } else {
+                        activeSection
+                            .padding(.top, 32)
+                    }
                 } else {
                     comparisonSection
                         .padding(.top, 32)
 
                     if !hasUsedTrial {
-                        startTrialButton
-                            .padding(.top, 24)
-
                         HStack {
                             VStack { Divider() }
                             Text("or subscribe")
@@ -152,40 +207,57 @@ struct PremiumView: View {
                             VStack { Divider() }
                         }
                         .padding(.horizontal, 20)
-                        .padding(.top, 16)
+                        .padding(.top, 28)
                     }
 
                     plansSection
                         .padding(.top, hasUsedTrial ? 28 : 16)
 
-                    subscribeButton
-                        .padding(.top, 24)
-
-                    Button {
-                        Task { await storeKit.restorePurchases() }
-                    } label: {
-                        Text("Restore purchases")
-                            .font(themeStore.regular(13))
-                            .foregroundStyle(themeStore.secondaryText)
+                    if !hasUsedTrial {
+                        subscribeButton(primary: false)
+                            .padding(.horizontal, 20)
+                            .padding(.top, 16)
                     }
-                    .disabled(storeKit.isLoading)
-                    .padding(.top, 12)
+
+                    restorePurchasesButton
+                        .padding(.top, 16)
 
                     subscriptionDisclosure
 
                     legalLinks
                 }
             }
-            .padding(.bottom, 50)
+            .padding(.bottom, 24)
             .iPadContentWidth(600)
         }
+        .overlay(alignment: .top) {
+            LinearGradient(colors: [themeStore.appBg, themeStore.appBg.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 18)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .toolbarBackground(themeStore.appBg, for: .navigationBar)
+        .toolbarBackground(selectedFeature == nil ? .visible : .hidden, for: .navigationBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if showsPurchase {
+                pinnedCTA
+            }
+        }
+    }
+
+    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(themeStore.bold(20))
+            .foregroundStyle(themeStore.mainText)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
     }
 
     private func featurePlaque(_ feature: ProFeature) -> some View {
         GeometryReader { geo in
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
-                ProFeaturePlaque(initial: feature, sparklesMoving: sparklesMoving) {
+                ProFeaturePlaque(initial: feature) {
                     setFeature(nil)
                 }
                 .frame(height: (geo.size.height * 0.7).rounded())
@@ -198,12 +270,8 @@ struct PremiumView: View {
     }
 
     private func setFeature(_ feature: ProFeature?) {
-        sparklesMoving = false
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.88)) {
             selectedFeature = feature
-        } completion: {
-            guard feature != nil, selectedFeature == feature else { return }
-            sparklesMoving = true
         }
     }
 
@@ -218,7 +286,7 @@ struct PremiumView: View {
                 HStack(spacing: 10) {
                     proBadge
                     Text("is yours")
-                        .font(themeStore.bold(26))
+                        .font(themeStore.display(26))
                         .foregroundStyle(themeStore.mainText)
                 }
                 .scaleEffect(appeared ? 1.0 : 0.92)
@@ -229,7 +297,7 @@ struct PremiumView: View {
                         .font(themeStore.regular(15))
                         .foregroundStyle(themeStore.secondaryText)
                 } else {
-                    Text("Unlimited AI, themes, and extras")
+                    Text("Your level grows faster")
                         .font(themeStore.regular(15))
                         .foregroundStyle(themeStore.secondaryText)
                 }
@@ -238,12 +306,12 @@ struct PremiumView: View {
                     .scaleEffect(appeared ? 1.0 : 0.92)
                     .opacity(appeared ? 1.0 : 0)
 
-                Text("Add without a daily cap")
-                    .font(themeStore.bold(28))
+                Text("Your level grows faster")
+                    .font(themeStore.display(28))
                     .foregroundStyle(themeStore.mainText)
                     .multilineTextAlignment(.center)
 
-                Text("Unlimited AI cards, scans, voice, and stories")
+                Text("Unlimited path steps, drills on your mistakes, and AI cards")
                     .font(themeStore.regular(15))
                     .foregroundStyle(themeStore.secondaryText)
                     .multilineTextAlignment(.center)
@@ -279,7 +347,7 @@ struct PremiumView: View {
                     setFeature(row.feature)
                 } label: {
                     HStack(spacing: 0) {
-                        Text(row.feature.title)
+                        row.feature.titleText(accent: themeStore.mainAccentColor)
                             .font(themeStore.regular(15))
                             .foregroundStyle(themeStore.mainText)
                             .multilineTextAlignment(.leading)
@@ -323,6 +391,16 @@ struct PremiumView: View {
     private var proActiveFeatures: some View {
         VStack(spacing: 12) {
             proFeatureCard(
+                titlePrefix: "Grow",
+                titleAccent: "faster",
+                rows: [
+                    (.pathSteps, "Your path", "As many 2-minute steps as you want"),
+                    (.mistakeDrills, "Mistake drills", "Fix what keeps tripping you up"),
+                    (.levelCheck, "Level check", "Check your level any time")
+                ]
+            )
+
+            proFeatureCard(
                 titlePrefix: "Unlimited",
                 titleAccent: "AI",
                 rows: [
@@ -336,7 +414,7 @@ struct PremiumView: View {
                 titlePrefix: "More",
                 titleAccent: "style",
                 rows: [
-                    (.themes, "All themes", "Sunset, Green Owl, Liquid Glass"),
+                    (.themes, "All themes", "Green Owl, Liquid Glass, 8-bit"),
                     (.seasonal, "Seasonal effects", "Atmosphere that matches the season"),
                     (.icons, "App icons", "A whole shelf of icons, most of them PRO")
                 ]
@@ -377,7 +455,7 @@ struct PremiumView: View {
                             .frame(width: 28, height: 28)
 
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(row.title)
+                            (row.feature == .pathSteps ? row.feature.titleText(accent: themeStore.mainAccentColor) : Text(row.title))
                                 .font(themeStore.medium(16))
                                 .foregroundStyle(themeStore.mainText)
                             Text(row.subtitle)
@@ -430,6 +508,7 @@ struct PremiumView: View {
 
     private func planCard(plan: Plan, title: LocalizedStringKey, price: String, detail: LocalizedStringKey, badge: String?) -> some View {
         Button {
+            Haptics.selection()
             withAnimation(.easeOut(duration: 0.2)) {
                 selectedPlan = plan
             }
@@ -437,7 +516,8 @@ struct PremiumView: View {
             HStack {
                 ZStack {
                     Circle()
-                        .fill(selectedPlan == plan ? themeStore.mainAccentColor : Color(.separator).opacity(0.35))
+                        .strokeBorder(selectedPlan == plan ? themeStore.mainAccentColor : themeStore.secondaryText.opacity(0.35), lineWidth: 2)
+                        .background(Circle().fill(selectedPlan == plan ? themeStore.mainAccentColor : Color.clear))
                         .frame(width: 22, height: 22)
 
                     if selectedPlan == plan {
@@ -455,8 +535,8 @@ struct PremiumView: View {
 
                         if let badge {
                             Text(badge)
-                                .font(themeStore.bold(10))
-                                .foregroundStyle(themeStore.appBg)
+                                .font(themeStore.bold(12))
+                                .foregroundStyle(.white)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
                                 .background(Capsule().fill(themeStore.mainAccentColor))
@@ -475,13 +555,14 @@ struct PremiumView: View {
             }
             .padding(16)
             .background(
-                RoundedRectangle(cornerRadius: DesignRadius.small, style: .continuous)
-                    .fill(
-                        selectedPlan == plan
-                            ? themeStore.mainAccentColor.opacity(0.14)
-                            : themeStore.cardBg.opacity(0.85)
-                    )
+                RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
+                    .fill(selectedPlan == plan ? themeStore.mainAccentColor.opacity(0.1) : themeStore.cardBg)
             )
+            .overlay(
+                RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
+                    .strokeBorder(selectedPlan == plan ? themeStore.mainAccentColor : Color.clear, lineWidth: 2)
+            )
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(plan == .yearly ? "Yearly plan, \(price)" : "Monthly plan, \(price)"))
@@ -496,6 +577,7 @@ struct PremiumView: View {
                 trialStartDate = today
                 isPremium = true
                 TrialKeychain.save(startDate: today)
+                Analytics.track("trial_started")
                 Haptics.success()
                 dismiss()
             } label: {
@@ -512,14 +594,40 @@ struct PremiumView: View {
 
             Text("No credit card required")
                 .font(themeStore.regular(12))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(themeStore.secondaryText)
         }
-        .padding(.horizontal, 20)
-        .opacity(appeared ? 1.0 : 0)
     }
 
-    private var subscribeButton: some View {
-        VStack(spacing: 8) {
+    private var restorePurchasesButton: some View {
+        Button {
+            Task { await storeKit.restorePurchases() }
+        } label: {
+            if storeKit.isLoading {
+                ProgressView()
+                    .controlSize(.small)
+            } else {
+                Text("Restore purchases")
+                    .font(themeStore.regular(13))
+                    .foregroundStyle(themeStore.secondaryText)
+            }
+        }
+        .disabled(storeKit.isLoading)
+        .accessibilityLabel(Text("Restore purchases"))
+    }
+
+    private var selectedPlanPrice: String {
+        switch selectedPlan {
+        case .yearly:
+            guard let product = storeKit.yearlyProduct else { return "" }
+            return String(localized: "\(product.displayPrice) / year")
+        case .monthly:
+            guard let product = storeKit.monthlyProduct else { return "" }
+            return String(localized: "\(product.displayPrice) / month")
+        }
+    }
+
+    private func subscribeButton(primary: Bool) -> some View {
+        VStack(spacing: 6) {
             Button {
                 Task { await handlePurchase() }
             } label: {
@@ -529,27 +637,31 @@ struct PremiumView: View {
 
                     if storeKit.isLoading {
                         ProgressView()
-                            .tint(.white)
+                            .tint(primary ? .white : themeStore.mainText)
                     } else {
                         Text("Subscribe")
                     }
                 }
-                .duo3DStyle(themeStore.mainAccentColor, isDisabled: storeKit.isLoading)
+                .modifier(SubscribeLabelStyle(primary: primary, isLoading: storeKit.isLoading))
             }
             .buttonStyle(Duo3DButtonStyle())
             .disabled(storeKit.isLoading)
             .accessibilityLabel(Text(storeKit.isLoading ? "Processing" : "Subscribe"))
             .accessibilityHint(Text("Subscribe to Droword PRO"))
 
+            if primary, !selectedPlanPrice.isEmpty {
+                Text(selectedPlanPrice)
+                    .font(themeStore.regular(12))
+                    .foregroundStyle(themeStore.secondaryText)
+            }
+
             if let error = purchaseError {
                 Text(error)
                     .font(themeStore.regular(12))
-                    .foregroundStyle(Color.accentRed)
+                    .foregroundStyle(themeStore.errorStrong)
                     .multilineTextAlignment(.center)
             }
         }
-        .padding(.horizontal, 20)
-        .opacity(appeared ? 1.0 : 0)
     }
 
     private var activeSection: some View {
@@ -580,7 +692,6 @@ struct PremiumView: View {
                 VStack(spacing: 10) {
                     subscriptionDetailRow(label: "Plan", value: activePlanName)
                     subscriptionDetailRow(label: "Price", value: activePriceString)
-                    subscriptionDetailRow(label: "Renews", value: nextRenewalDateString)
                 }
             }
             .padding(18)
@@ -668,10 +779,6 @@ struct PremiumView: View {
         return "—"
     }
 
-    private var nextRenewalDateString: String {
-        return String(localized: "See Apple Settings")
-    }
-
     private var subscriptionDisclosure: some View {
         Text("Payment will be charged to your Apple ID account at confirmation of purchase. Subscription automatically renews unless it is canceled at least 24 hours before the end of the current period. Your account will be charged for renewal within 24 hours prior to the end of the current period. You can manage and cancel your subscriptions in your App Store account settings.")
             .font(themeStore.regular(11))
@@ -710,4 +817,18 @@ struct PremiumView: View {
         PremiumView()
     }
     .environmentObject(ThemeStore())
+}
+
+private struct SubscribeLabelStyle: ViewModifier {
+    @EnvironmentObject private var themeStore: ThemeStore
+    let primary: Bool
+    let isLoading: Bool
+
+    func body(content: Content) -> some View {
+        if primary {
+            content.duo3DStyle(themeStore.mainAccentColor, isDisabled: isLoading)
+        } else {
+            content.duo3DSecondaryStyle()
+        }
+    }
 }

@@ -10,9 +10,9 @@ enum HighlightedExample {
         baseFont: UIFont? = nil,
         highlightFont: UIFont? = nil
     ) -> AttributedString {
-        let regular = baseFont ?? UIFont(name: "Poppins-Regular", size: 16)
+        let regular = baseFont ?? UIFont(name: "Onest-Regular", size: 16)
             ?? .systemFont(ofSize: 16)
-        let bold = highlightFont ?? UIFont(name: "Poppins-Bold", size: regular.pointSize)
+        let bold = highlightFont ?? UIFont(name: "Onest-Bold", size: regular.pointSize)
             ?? .systemFont(ofSize: regular.pointSize, weight: .bold)
         let gold = highlightColor ?? UIColor(Color("AccentGold"))
 
@@ -77,7 +77,7 @@ enum HighlightedExample {
             guard needle.count >= 2, needle.count <= 40 else { continue }
             guard needle.split(whereSeparator: \.isWhitespace).count <= 3 else { continue }
             guard !sameWord(needle, headword) else { continue }
-            guard blob.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil else { continue }
+            guard containsWholeWord(needle, in: blob) else { continue }
             guard !seen.contains(where: { sameWord($0, needle) }) else { continue }
             seen.append(needle)
         }
@@ -137,6 +137,7 @@ enum HighlightedExample {
         link: URL? = nil
     ) {
         let ns = example as NSString
+        let spaced = example.contains(where: \.isWhitespace)
         var search = NSRange(location: 0, length: ns.length)
         while true {
             let found = ns.range(
@@ -145,13 +146,31 @@ enum HighlightedExample {
                 range: search
             )
             if found.location == NSNotFound { break }
-            if let stringRange = Range(found, in: example) {
+            if let stringRange = Range(found, in: example),
+               !spaced || isWholeWord(stringRange, in: example) {
                 paint(stringRange, in: example, attr: &attr, color: color, font: font, link: link)
             }
             let next = found.location + max(found.length, 1)
             if next >= ns.length { break }
             search = NSRange(location: next, length: ns.length - next)
         }
+    }
+
+    static func containsWholeWord(_ needle: String, in text: String) -> Bool {
+        let spaced = text.contains(where: \.isWhitespace)
+        var search = text.startIndex..<text.endIndex
+        while let found = text.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive], range: search) {
+            if !spaced || isWholeWord(found, in: text) { return true }
+            guard found.upperBound < text.endIndex else { return false }
+            search = text.index(after: found.lowerBound)..<text.endIndex
+        }
+        return false
+    }
+
+    static func isWholeWord(_ range: Range<String.Index>, in text: String) -> Bool {
+        let before = range.lowerBound > text.startIndex ? text[text.index(before: range.lowerBound)] : nil
+        let after = range.upperBound < text.endIndex ? text[range.upperBound] : nil
+        return !(before?.isLetter ?? false) && !(after?.isLetter ?? false)
     }
 
     private static func paint(

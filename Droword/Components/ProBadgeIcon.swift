@@ -74,50 +74,26 @@ struct ProPlusMark: View {
 
 struct ProPillBadge: View {
     @EnvironmentObject private var themeStore: ThemeStore
-    @Environment(\.colorScheme) private var colorScheme
     var prominent: Bool = false
 
     private var star: CGFloat { prominent ? 14 : 8 }
     private var labelSize: CGFloat { prominent ? 15 : 9 }
-    private var accent: Color { themeStore.mainAccentColor }
-    private var lip: CGFloat { prominent && themeStore.isDuolingo ? 4 : 0 }
-
-    private var labelColor: Color {
-        if prominent && themeStore.isGlass {
-            return colorScheme == .dark ? .white : .black
-        }
-        return .white
-    }
 
     var body: some View {
-        HStack(spacing: prominent ? 6 : 3) {
-            Image(systemName: "sparkle")
-                .font(.system(size: star, weight: .bold))
-
-            Text("PRO")
-                .font(themeStore.bold(labelSize))
-                .tracking(prominent ? 1.1 : 0.3)
-        }
-        .foregroundStyle(labelColor)
-        .padding(.horizontal, prominent ? 14 : 6)
-        .padding(.vertical, prominent ? 8 : 3)
-        .background {
-            if prominent && themeStore.isGlass {
-                Capsule().fill(accent.opacity(0.28))
-            } else if prominent && themeStore.isDuolingo {
-                ZStack {
-                    Capsule()
-                        .fill(darkerShade(of: accent, by: 0.16))
-                        .offset(y: lip)
-                    Capsule()
-                        .fill(accent)
-                }
-            } else {
-                Capsule().fill(accent)
+        Text("PRO")
+            .font(themeStore.display(labelSize))
+            .tracking(prominent ? 1.1 : 0.4)
+            .foregroundStyle(.white)
+            .padding(.horizontal, prominent ? 16 : 8)
+            .padding(.vertical, prominent ? 8 : 3)
+            .background { Capsule().sticker(.purple, unit: prominent ? 0.6 : 0.3) }
+            .overlay(alignment: .topTrailing) {
+                StickerStar(tone: .gold, size: star * 1.6)
+                    .rotationEffect(.degrees(14))
+                    .offset(x: star * 0.55, y: -star * 0.6)
             }
-        }
-        .padding(.bottom, lip)
-        .modifier(GlassCardModifier(isGlass: prominent && themeStore.isGlass, shape: .capsule))
+            .padding(.trailing, star * 0.5)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("PRO"))
     }
 }

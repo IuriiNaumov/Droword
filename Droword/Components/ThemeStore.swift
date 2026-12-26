@@ -1,6 +1,7 @@
 import SwiftUI
 import Combine
 import UIKit
+import WidgetKit
 
 final class ThemeStore: ObservableObject {
     enum Palette: String, CaseIterable, Identifiable {
@@ -44,7 +45,7 @@ final class ThemeStore: ObservableObject {
 
         var tileColors: [Color] {
             switch self {
-            case .colorful: return [Color(hex: "#F6F7FF"), Color(hex: "#DDE4FA")]
+            case .colorful: return [Color(hex: "#F6F5FF"), Color(hex: "#E4DDFF")]
             case .duolingo: return [Color(hex: "#FFFFFF"), Color(hex: "#F7F7F7"), Color(hex: "#58CC02")]
             case .pixel: return [Color(hex: "#F7F1DE"), Color(hex: "#D62828"), Color(hex: "#1C140C")]
             case .glass: return [Color(hex: "#E8F1FF"), Color(hex: "#9BB7E8")]
@@ -54,7 +55,7 @@ final class ThemeStore: ObservableObject {
 
         var tileAccent: Color {
             switch self {
-            case .colorful: return Color(hex: "#5B9BD5")
+            case .colorful: return Color(hex: "#7A5AF8")
             case .duolingo: return Color(hex: "#58CC02")
             case .pixel: return Color(hex: "#D62828")
             case .glass: return Color(hex: "#007AFF")
@@ -119,6 +120,26 @@ final class ThemeStore: ObservableObject {
         cached = palette == .custom
             ? Self.buildCustomColors(hex: customAccentHex)
             : Self.buildColors(for: palette)
+        writeWidgetTheme()
+    }
+
+    private func writeWidgetTheme() {
+        guard let defaults = UserDefaults(suiteName: "group.com.droword.shared") else { return }
+        let accent = UIColor(cached.mainAccentColor)
+        let light = Self.hexString(accent.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)))
+        let dark = Self.hexString(accent.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)))
+        guard defaults.string(forKey: "widget.accentLight") != light
+            || defaults.string(forKey: "widget.accentDark") != dark else { return }
+        defaults.set(light, forKey: "widget.accentLight")
+        defaults.set(dark, forKey: "widget.accentDark")
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    private static func hexString(_ color: UIColor) -> String {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        color.getRed(&r, green: &g, blue: &b, alpha: &a)
+        func channel(_ value: CGFloat) -> Int { Int((min(1, max(0, value)) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", channel(r), channel(g), channel(b))
     }
 
     private static func buildColors(for palette: Palette) -> Colors {
@@ -140,12 +161,12 @@ final class ThemeStore: ObservableObject {
                 secondaryText: Color("MainGrey"),
                 dividerColor: Color("Divider"),
                 tabTint: Color("AccentBlue"),
-                buttonShadow: Color(hex: "#3D7ABF"),
-                iconGreen: Color(hex: "#38B05B"),
-                iconGold: Color(hex: "#EBA130"),
-                iconPurple: Color(hex: "#7D71C8"),
-                iconPink: Color(hex: "#D86B94"),
-                iconBlue: Color(hex: "#5B9BD5")
+                buttonShadow: Color(hex: "#5536D6"),
+                iconGreen: Color(hex: "#22B15F"),
+                iconGold: Color(hex: "#F5B000"),
+                iconPurple: Color(hex: "#7A5AF8"),
+                iconPink: Color(hex: "#F2558F"),
+                iconBlue: Color(hex: "#3B82F6")
             )
         case .duolingo:
             return Colors(
@@ -306,6 +327,7 @@ final class ThemeStore: ObservableObject {
             : Self.buildColors(for: p)
         let stored = UserDefaults.standard.double(forKey: AppStorageKeys.fontScale)
         self.fontScale = stored > 0 ? CGFloat(stored) : 1.0
+        writeWidgetTheme()
     }
 
     var isDuolingo: Bool { palette == .duolingo }
@@ -318,7 +340,7 @@ final class ThemeStore: ObservableObject {
         if isDuolingo { return .duo }
         if isPixel { return .pixel }
         if isGlass { return .glass }
-        return .droword
+        return .flat
     }
 
     static var glassAPIAvailable: Bool {
@@ -340,6 +362,14 @@ final class ThemeStore: ObservableObject {
     var sheetBg: Color { appBg }
 
     var controlFace: Color { isDuolingo ? appBg : cardBg }
+
+    var fieldFill: Color {
+        switch palette {
+        case .duolingo, .pixel: return cardBg
+        case .glass: return Color(light: "#FFFFFF", dark: "#1C1C1E")
+        case .colorful, .custom: return controlFace
+        }
+    }
 
     var secondaryButtonBg: Color {
         let page = appBg
@@ -376,7 +406,7 @@ final class ThemeStore: ObservableObject {
     var buttonShadow: Color { cached.buttonShadow }
     var iconAccent: Color {
         switch palette {
-        case .colorful: return Color(hex: "#6A3AC4")
+        case .colorful: return Color(hex: "#7A5AF8")
         case .duolingo: return accentBlue
         case .pixel: return accentGold
         case .glass: return accentPurple
@@ -397,7 +427,7 @@ final class ThemeStore: ObservableObject {
 
     var toastBg: Color {
         switch palette {
-        case .colorful: return Color(light: "#E3E8FA", dark: "#262B47")
+        case .colorful: return Color(light: "#ECE7FF", dark: "#2A2447")
         case .duolingo: return Color(light: "#D7FFB8", dark: "#243819")
         case .pixel: return Color(light: "#FFFDF6", dark: "#1A2140")
         case .glass: return Color(light: "#E3F0FF", dark: "#1C2A3D")
@@ -448,11 +478,11 @@ final class ThemeStore: ObservableObject {
         return Color("MonoMedium")
     }
 
-    var fontBold: String { isPixel ? "PixelifySans-Bold" : "Poppins-Bold" }
-    var fontMedium: String { isPixel ? "PixelifySans-Medium" : "Poppins-Medium" }
-    var fontRegular: String { isPixel ? "PixelifySans-Regular" : "Poppins-Regular" }
-    var fontDisplay: String { isPixel ? "PixelifySans-Bold" : "Poppins-Black" }
-    var fontSemiBold: String { isPixel ? "PixelifySans-SemiBold" : "Poppins-SemiBold" }
+    var fontBold: String { isPixel ? "PixelifySans-Bold" : "Onest-Bold" }
+    var fontMedium: String { isPixel ? "PixelifySans-Medium" : "Onest-Medium" }
+    var fontRegular: String { isPixel ? "PixelifySans-Regular" : "Onest-Regular" }
+    var fontDisplay: String { isPixel ? "PixelifySans-Bold" : "Onest-ExtraBold" }
+    var fontSemiBold: String { isPixel ? "PixelifySans-SemiBold" : "Onest-SemiBold" }
 
     func bold(_ size: CGFloat) -> Font {
         customFont(name: fontBold, size: size)
@@ -464,6 +494,10 @@ final class ThemeStore: ObservableObject {
 
     func medium(_ size: CGFloat) -> Font {
         customFont(name: fontMedium, size: size)
+    }
+
+    func semibold(_ size: CGFloat) -> Font {
+        customFont(name: fontSemiBold, size: size)
     }
 
     func regular(_ size: CGFloat) -> Font {
@@ -569,10 +603,10 @@ final class ThemeStore: ObservableObject {
             isGlass: palette == .glass && Self.glassAPIAvailable,
             isDuolingo: palette == .duolingo,
             isPixel: palette == .pixel,
-            fontBold: palette == .pixel ? "PixelifySans-Bold" : "Poppins-Bold",
-            fontMedium: palette == .pixel ? "PixelifySans-Medium" : "Poppins-Medium",
-            fontRegular: palette == .pixel ? "PixelifySans-Regular" : "Poppins-Regular",
-            fontDisplay: palette == .pixel ? "PixelifySans-Bold" : "Poppins-Black"
+            fontBold: palette == .pixel ? "PixelifySans-Bold" : "Onest-Bold",
+            fontMedium: palette == .pixel ? "PixelifySans-Medium" : "Onest-Medium",
+            fontRegular: palette == .pixel ? "PixelifySans-Regular" : "Onest-Regular",
+            fontDisplay: palette == .pixel ? "PixelifySans-Bold" : "Onest-ExtraBold"
         )
     }
 }

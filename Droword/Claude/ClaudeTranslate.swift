@@ -21,11 +21,25 @@ func translateWithClaude(
     word: String,
     languageStore: LanguageStore
 ) async throws -> TranslationResult {
+    try await translateWithClaude(
+        word: word,
+        learningLanguage: languageStore.learningLanguage,
+        nativeLanguage: languageStore.nativeLanguage,
+        level: languageStore.learningLevel
+    )
+}
+
+func translateWithClaude(
+    word: String,
+    learningLanguage: String,
+    nativeLanguage: String,
+    level: String
+) async throws -> TranslationResult {
     let body: [String: Any] = [
         "word": word,
-        "learningLanguage": languageStore.learningLanguage,
-        "nativeLanguage": languageStore.nativeLanguage,
-        "level": languageStore.learningLevel
+        "learningLanguage": learningLanguage,
+        "nativeLanguage": nativeLanguage,
+        "level": level
     ]
 
     let request = try APIClient.makeRequest(endpoint: "translate", body: body)

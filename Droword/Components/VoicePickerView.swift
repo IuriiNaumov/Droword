@@ -76,16 +76,14 @@ struct VoicePickerView: View {
         withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
             selectedKey = option.key
         }
-
-        UserDefaults.standard.set(selectedKey, forKey: AppStorageKeys.ttsVoice)
     }
 
     private func preview(_ option: VoiceOption) {
-        let native = languageStore.nativeLanguage
-        let phrase = VoicePreviewCopy.phrase(for: native)
+        let learning = languageStore.learningLanguage
+        let phrase = VoicePreviewCopy.phrase(for: learning)
         Task {
             previewingKey = option.key
-            await AudioManager.shared.play(text: phrase, voiceKey: option.key, language: native)
+            await AudioManager.shared.play(text: phrase, voiceKey: option.key, language: learning)
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             if previewingKey == option.key { previewingKey = nil }
         }
@@ -94,15 +92,13 @@ struct VoicePickerView: View {
 
 #Preview {
     struct Demo: View {
-        @State private var key = "coral"
+        @State private var key = "es-ES-ElviraNeural"
         var body: some View {
             VoicePickerView(
                 selectedKey: $key,
                 options: [
-                    VoiceOption(key: "coral", title: "Coral", description: "soft, neutral"),
-                    VoiceOption(key: "alloy", title: "Alloy", description: "friendly, warm"),
-                    VoiceOption(key: "verse", title: "Verse", description: "energetic, expressive"),
-                    VoiceOption(key: "sage", title: "Sage", description: "calm, confident")
+                    VoiceOption(key: "es-ES-ElviraNeural", title: "Elvira", description: "Female voice"),
+                    VoiceOption(key: "es-ES-AlvaroNeural", title: "Álvaro", description: "Male voice")
                 ]
             )
         }

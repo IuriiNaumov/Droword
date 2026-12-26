@@ -5,7 +5,7 @@ struct AppCustomizationView: View {
     @AppStorage(AppStorageKeys.isPremium) private var isPremium: Bool = false
     @AppStorage(AppStorageKeys.appAppearance) private var storedAppearance: String = AppAppearance.system.rawValue
     @AppStorage(AppStorageKeys.seasonalEffectsEnabled) private var seasonalEffectsEnabled: Bool = false
-    @AppStorage(AppIconStyle.storageKey) private var storedIconStyle: String = AppIconStyle.classic.rawValue
+    @AppStorage(AppIconStyle.storageKey) private var storedIconStyle: String = AppIconStyle.defaultStyle.rawValue
 
     @State private var showPremiumWall = false
     @State private var showAppearanceSheet = false
@@ -172,7 +172,7 @@ struct AppCustomizationView: View {
             }
             AppIconChanger.apply(style) { applied in
                 storedIconStyle = style.rawValue
-                if style != .classic && !applied {
+                if style != AppIconStyle.defaultStyle && !applied {
                     withAnimation {
                         iconToast = String(localized: "Saved — home screen icon coming soon")
                     }

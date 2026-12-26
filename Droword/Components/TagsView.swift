@@ -13,6 +13,7 @@ struct TagsView: View {
     var onAddTag: (() -> Void)? = nil
     var sortOption: Binding<DictionarySortOption>? = nil
     var contentInset: CGFloat = 0
+    var wraps: Bool = false
     @State private var isDeleteMode: Bool = false
     @State private var scrollPosition: String?
 
@@ -25,7 +26,7 @@ struct TagsView: View {
         }
         let builtIn: [(name: String, color: Color, isCustom: Bool)] = [
             (BuiltInTag.suggested, themeStore.accentBlue, false),
-            (BuiltInTag.travel, themeStore.accentBlue, false),
+            (BuiltInTag.travel, themeStore.iconBlue, false),
             (BuiltInTag.movie, themeStore.accentPink, false),
             (BuiltInTag.street, themeStore.accentPurple, false),
             (BuiltInTag.socialMedia, themeStore.accentGold, false),
@@ -65,6 +66,19 @@ struct TagsView: View {
     private var rowInset: CGFloat { compact ? 10 : contentInset }
 
     var body: some View {
+        if wraps {
+            FlowLayout(spacing: 10) {
+                ForEach(visibleTags, id: \.name) { tag in
+                    tagChip(tag)
+                }
+            }
+            .padding(.vertical, 10)
+        } else {
+            scrollingRow
+        }
+    }
+
+    private var scrollingRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: rowSpacing) {
                 tagChips

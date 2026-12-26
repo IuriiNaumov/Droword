@@ -4,17 +4,16 @@ struct ProFeaturePlaque: View {
     @EnvironmentObject private var themeStore: ThemeStore
 
     let features: [ProFeature]
-    var sparklesMoving: Bool = true
     var onClose: () -> Void
 
     @State private var page: CGFloat
     @State private var drag: CGFloat = 0
     @State private var positioned = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
-    init(features: [ProFeature] = ProFeature.allCases, initial: ProFeature, sparklesMoving: Bool = true, onClose: @escaping () -> Void) {
+    init(features: [ProFeature] = ProFeature.allCases, initial: ProFeature, onClose: @escaping () -> Void) {
         self.features = features
-        self.sparklesMoving = sparklesMoving
         self.onClose = onClose
         _page = State(initialValue: CGFloat(features.firstIndex(of: initial) ?? 0))
     }
@@ -96,26 +95,26 @@ struct ProFeaturePlaque: View {
             }
     }
 
-    private func tint(_ feature: ProFeature) -> [Color] {
+    private func tint(_ feature: ProFeature) -> StickerTone {
         switch feature {
-        case .translations: return [themeStore.accentBlue, themeStore.accentBlue]
-        case .voice: return [themeStore.accentPink, themeStore.accentPink]
-        case .suggestions: return [themeStore.accentGold, themeStore.accentGold]
-        case .stories: return [themeStore.accentPurple, themeStore.accentPurple]
-        case .scans: return [themeStore.accentGreen, themeStore.accentGreen]
-        case .themes: return [themeStore.accentPurple, themeStore.accentPink]
-        case .seasonal: return [themeStore.accentRed, themeStore.accentRed]
-        case .icons: return [themeStore.accentBlue, themeStore.accentGreen]
+        case .pathSteps: return .purple
+        case .mistakeDrills: return .red
+        case .levelCheck: return .gold
+        case .translations: return .blue
+        case .voice: return .pink
+        case .suggestions: return .gold
+        case .stories: return .purple
+        case .scans: return .green
+        case .themes: return .pink
+        case .seasonal: return .red
+        case .icons: return .blue
         }
     }
 
     private func backdrop(_ feature: ProFeature) -> some View {
-        let colors = tint(feature)
-        return ZStack {
-            LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-                .opacity(0.85)
-            ProSparkleField(moving: sparklesMoving)
-        }
+        Rectangle()
+            .fill(tint(feature).face)
+            .opacity(colorScheme == .dark ? 0.3 : 0.22)
         .mask(
             LinearGradient(
                 stops: [
@@ -138,7 +137,7 @@ struct ProFeaturePlaque: View {
             .frame(width: width, height: topHeight)
 
             VStack(spacing: 8) {
-                Text(feature.title)
+                feature.titleText(accent: themeStore.mainAccentColor)
                     .font(themeStore.display(24))
                     .tracking(-0.4)
                     .foregroundStyle(themeStore.mainText)
@@ -193,9 +192,9 @@ struct ProFeaturePlaque: View {
         } label: {
             Image(systemName: "xmark")
                 .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(themeStore.mainText)
                 .frame(width: 38, height: 38)
-                .background(Circle().fill(Color.white.opacity(0.28)))
+                .background(Circle().fill(themeStore.appBg.opacity(0.7)))
         }
         .buttonStyle(.plain)
         .padding(16)

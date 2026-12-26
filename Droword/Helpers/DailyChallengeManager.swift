@@ -70,14 +70,19 @@ final class DailyChallengeManager: ObservableObject {
     @Published private(set) var totalCompleted: Int = 0
     @Published private(set) var isDismissedForToday: Bool = false
 
-    private init() {
-        totalCompleted = UserDefaults.standard.integer(forKey: totalCompletedKey)
+    private let defaults: UserDefaults
+    private let today: () -> String
+
+    init(defaults: UserDefaults = .standard, today: (() -> String)? = nil) {
+        self.defaults = defaults
+        self.today = today ?? { DateFormatting.todayString }
+        totalCompleted = defaults.integer(forKey: totalCompletedKey)
         loadOrGenerate()
         syncDismissedState()
     }
 
     var todayString: String {
-        DateFormatting.todayString
+        today()
     }
 
     var allCompleted: Bool {
@@ -94,12 +99,12 @@ final class DailyChallengeManager: ObservableObject {
 
     func dismissCompletedForToday() {
         guard allCompleted else { return }
-        UserDefaults.standard.set(todayString, forKey: dismissedDateKey)
+        defaults.set(todayString, forKey: dismissedDateKey)
         isDismissedForToday = true
     }
 
     private func syncDismissedState() {
-        isDismissedForToday = UserDefaults.standard.string(forKey: dismissedDateKey) == todayString
+        isDismissedForToday = defaults.string(forKey: dismissedDateKey) == todayString
     }
 
     func recordWordsAdded(count: Int) {
@@ -123,37 +128,39 @@ final class DailyChallengeManager: ObservableObject {
     }
 
     func updateStudyMinutes(_ totalMinutesToday: Int) {
+        refreshIfNeeded()
         guard let idx = challenges.firstIndex(where: { $0.type == .studyTime }) else { return }
         let wasCompleted = challenges[idx].isCompleted
         challenges[idx].currentValue = totalMinutesToday
         if !wasCompleted && challenges[idx].isCompleted {
             totalCompleted += 1
-            UserDefaults.standard.set(totalCompleted, forKey: totalCompletedKey)
+            defaults.set(totalCompleted, forKey: totalCompletedKey)
         }
         save()
     }
 
     private func updateChallenge(of type: ChallengeType, increment: Int) {
+        refreshIfNeeded()
         guard let idx = challenges.firstIndex(where: { $0.type == type && !$0.isCompleted }) else { return }
         let wasCompleted = challenges[idx].isCompleted
         challenges[idx].currentValue += increment
         if !wasCompleted && challenges[idx].isCompleted {
             totalCompleted += 1
-            UserDefaults.standard.set(totalCompleted, forKey: totalCompletedKey)
+            defaults.set(totalCompleted, forKey: totalCompletedKey)
         }
         save()
     }
 
     private func loadOrGenerate() {
         let today = todayString
-        let lastDate = UserDefaults.standard.string(forKey: lastDateKey) ?? ""
+        let lastDate = defaults.string(forKey: lastDateKey) ?? ""
 
-        if lastDate == today, let data = UserDefaults.standard.data(forKey: storageKey),
+        if lastDate == today, let data = defaults.data(forKey: storageKey),
            let decoded = try? JSONDecoder().decode([DailyChallenge].self, from: data) {
             challenges = decoded
         } else {
             challenges = generateChallenges(for: today)
-            UserDefaults.standard.set(today, forKey: lastDateKey)
+            defaults.set(today, forKey: lastDateKey)
             save()
         }
         syncDismissedState()
@@ -161,10 +168,10 @@ final class DailyChallengeManager: ObservableObject {
 
     func refreshIfNeeded() {
         let today = todayString
-        let lastDate = UserDefaults.standard.string(forKey: lastDateKey) ?? ""
+        let lastDate = defaults.string(forKey: lastDateKey) ?? ""
         if lastDate != today {
             challenges = generateChallenges(for: today)
-            UserDefaults.standard.set(today, forKey: lastDateKey)
+            defaults.set(today, forKey: lastDateKey)
             save()
         }
         syncDismissedState()
@@ -172,7 +179,7 @@ final class DailyChallengeManager: ObservableObject {
 
     private func save() {
         if let data = try? JSONEncoder().encode(challenges) {
-            UserDefaults.standard.set(data, forKey: storageKey)
+            defaults.set(data, forKey: storageKey)
         }
     }
 

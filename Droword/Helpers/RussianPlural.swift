@@ -21,8 +21,7 @@ enum RussianPlural {
     }
 
     static var prefersRussian: Bool {
-        let preferred = Locale.preferredLanguages.first ?? Locale.current.identifier
-        return preferred.lowercased().hasPrefix("ru")
+        AppLanguage.code == "ru"
     }
 
     static func packsReady(_ count: Int) -> String {

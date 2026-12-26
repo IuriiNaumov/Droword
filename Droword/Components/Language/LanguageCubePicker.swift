@@ -6,6 +6,7 @@ struct LanguageCubePicker: View {
     var title: LocalizedStringKey
     var languages: [LanguageOption]
     var blockedLanguage: String? = nil
+    var identifier: String? = nil
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
 
@@ -28,6 +29,7 @@ struct LanguageCubePicker: View {
                             selectedLanguage = lang.name
                         }
                     }
+                    .accessibilityIdentifier(identifier.map { "\($0).\(lang.name)" } ?? "")
                 }
             }
             .padding(.horizontal, 20)
@@ -56,21 +58,44 @@ struct LanguageLevelPicker: View {
                     .padding(.horizontal, 20)
             }
 
-            FlowLayout(spacing: 10) {
+            VStack(spacing: 8) {
                 ForEach(levels) { level in
-                    SelectionChip(
-                        title: LanguageLevels.localizedLabel(forCode: level.code),
-                        color: color ?? themeStore.mainAccentColor,
-                        isSelected: level.code == current,
-                        tintSelection: true
-                    ) {
-                        languageStore.learningLevel = level.code
-                    }
+                    levelRow(level, isSelected: level.code == current)
                 }
             }
             .padding(.horizontal, 20)
         }
         .padding(.bottom, 20)
+    }
+
+    private func levelRow(_ level: LanguageLevel, isSelected: Bool) -> some View {
+        let tint = color ?? themeStore.mainAccentColor
+        let shape = RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
+        return Button {
+            Haptics.selection()
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                languageStore.learningLevel = level.code
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Text(LanguageLevels.localizedLabel(forCode: level.code))
+                    .font(themeStore.medium(16))
+                    .foregroundStyle(themeStore.mainText)
+                Spacer(minLength: 8)
+                Text(level.code)
+                    .font(themeStore.medium(13))
+                    .foregroundStyle(isSelected ? tint : themeStore.secondaryText)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 15)
+            .background(shape.fill(isSelected ? tint.opacity(0.12) : (themeStore.isGlass ? Color.clear : themeStore.fieldFill)))
+            .overlay(shape.strokeBorder(isSelected ? tint : Color.clear, lineWidth: 2))
+            .modifier(GlassCardModifier(isGlass: themeStore.isGlass && !isSelected, cornerRadius: themeStore.cardRadius))
+            .pixelFrame(themeStore)
+            .contentShape(shape)
+        }
+        .buttonStyle(PressableButtonStyle(scale: 0.98))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -185,7 +210,7 @@ struct LanguagePairHero: View {
             } label: {
                 Image(systemName: "arrow.left.arrow.right")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(themeStore.mainAccentColor)
+                    .foregroundStyle(themeStore.mainText)
                     .frame(width: 44, height: 44)
                     .background(
                         Circle()

@@ -29,6 +29,7 @@ struct DailyChallengeDetailView: View {
                 }
             }
         }
+        .onAppear { Analytics.track("challenge_open") }
     }
 
     private var summaryHeader: some View {

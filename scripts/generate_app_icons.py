@@ -377,75 +377,124 @@ def write_primary(light: Image.Image, dark: Image.Image, tinted: Image.Image) ->
     print("wrote AppIcon.appiconset")
 
 
-def snowflake(draw: ImageDraw.ImageDraw, cx: float, cy: float, r: float, color, width: int) -> None:
-    hub = max(2, int(r * 0.12))
-    draw.ellipse((cx - hub, cy - hub, cx + hub, cy + hub), fill=color)
-    for deg in range(0, 360, 60):
-        rad = math.radians(deg)
-        ux, uy = math.cos(rad), math.sin(rad)
-        tip_x, tip_y = cx + ux * r, cy + uy * r
-        draw.line((cx, cy, tip_x, tip_y), fill=color, width=width)
-        for t, span in ((0.38, 0.28), (0.68, 0.22)):
-            bx, by = cx + ux * r * t, cy + uy * r * t
-            for extra in (-58, 58):
-                a = math.radians(deg + extra)
-                draw.line((bx, by, bx + math.cos(a) * r * span, by + math.sin(a) * r * span), fill=color, width=max(2, width - 1))
-        cap = max(2, int(width * 0.9))
-        draw.ellipse((tip_x - cap, tip_y - cap, tip_x + cap, tip_y + cap), fill=color)
-
-
-def snow_layer(flakes: list[tuple[float, float, float, int]], color) -> Image.Image:
-    layer = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    for x, y, r, a in flakes:
-        w = max(5, int(r * 0.14))
-        snowflake(d, x, y, r, (*color, a), w)
-    return layer
-
-
-def winter_quotes(base: Image.Image, quote, flake) -> Image.Image:
-    img = base.convert("RGBA")
-    img = Image.alpha_composite(
-        img,
-        snow_layer(
-            [
-                (188, 196, 96, 230),
-                (838, 250, 78, 210),
-                (760, 790, 68, 190),
-            ],
-            flake,
-        ),
+def _lerp(c1, c2, t: float) -> tuple[int, int, int]:
+    t = max(0.0, min(1.0, t))
+    return (
+        int(c1[0] + (c2[0] - c1[0]) * t),
+        int(c1[1] + (c2[1] - c1[1]) * t),
+        int(c1[2] + (c2[2] - c1[2]) * t),
     )
-    return paste_quotes(img, quote)
 
 
-def write_winter_primary() -> None:
-    plain = new_canvas(rgb("FFFFFF"))
-    plain = paste_quotes(plain, rgb("1C1C1E"))
-    save("AppIconPlain", plain)
+def _fract(x: float) -> float:
+    return x - math.floor(x)
 
-    light_bg = radial_gradient(rgb("B9D8FF"), rgb("3A7EDC"), 0.46, 0.30)
-    light_bg = soft_orb(light_bg, rgb("7BB4F4"), (-80, -140, 700, 620), 90, 110)
-    dark_bg = radial_gradient(rgb("2B5CA8"), rgb("0B1A38"), 0.42, 0.28)
-    dark_bg = soft_orb(dark_bg, rgb("4C8FE8"), (-60, -100, 560, 500), 80, 100)
-    light = winter_quotes(light_bg, rgb("FFFFFF"), rgb("FFFFFF"))
-    dark = winter_quotes(dark_bg, rgb("FFFFFF"), rgb("D7E8FF"))
-    tinted = winter_quotes(new_canvas(rgb("000000")), rgb("FFFFFF"), rgb("FFFFFF"))
-    save("AppIconClassic", light)
-    write_primary(light, dark, tinted)
+
+def _hash(col: float, row: float, salt: float) -> float:
+    return _fract(math.sin(col * 127.1 + row * 311.7 + salt * 74.9) * 43758.5453)
+
+
+def _knit_leaf(w: int, h: int, yarn, hi, lo, seed: float) -> Image.Image:
+    leaf = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    px = leaf.load()
+    for y in range(h):
+        b = (y + 0.5) / h * 2 - 1
+        edge = max(0.0, 1 - b * b) ** 0.55
+        if edge <= 0:
+            continue
+        for x in range(w):
+            a = ((x + 0.5) / w * 2 - 1) / edge
+            if abs(a) > 1:
+                continue
+            body = math.cos(a * math.pi / 2) ** 0.7
+            light = body * (0.78 + 0.22 * (1 - (b + 0.35) ** 2))
+            ply = 0.5 + 0.5 * math.sin((b * h * 0.33 + a * edge * w * 0.55) + seed)
+            t = max(0.0, min(1.0, light * (0.86 + 0.14 * ply)))
+            colr = _lerp(lo, yarn, t / 0.6) if t < 0.6 else _lerp(yarn, hi, (t - 0.6) / 0.4)
+            alpha = int(255 * min(1.0, (1 - abs(a)) * 6))
+            px[x, y] = (*colr, alpha)
+    return leaf
+
+
+def sweater_texture(yarn, hi, lo, deep, columns: int = 7) -> Image.Image:
+    scale = 2
+    W = SIZE * scale
+    sw = W / columns
+    rh = sw * 0.6
+    lw, lh = int(sw * 0.5), int(rh * 1.55)
+    pad = int(sw * 2)
+    canvas = Image.new("RGBA", (W + 2 * pad, W + 2 * pad), (*deep, 255))
+    sprites = []
+    for i in range(4):
+        tone = _lerp(yarn, hi, 0.05 * i)
+        leaf = _knit_leaf(lw, lh, tone, hi, lo, seed=i * 1.7)
+        sprites.append((leaf.rotate(27, resample=Image.Resampling.BICUBIC, expand=True),
+                        leaf.rotate(-27, resample=Image.Resampling.BICUBIC, expand=True)))
+    shadows = []
+    for left, right in sprites:
+        pair = []
+        for s in (left, right):
+            sh = Image.new("RGBA", s.size, (0, 0, 0, 0))
+            sh.putalpha(s.getchannel("A").point(lambda p: int(p * 0.55)))
+            pair.append(sh.filter(ImageFilter.GaussianBlur(5 * scale)))
+        shadows.append(pair)
+
+    rows = int(W / rh) + 3
+    for row in range(-1, rows):
+        for col in range(-1, columns + 1):
+            cx = (col + 0.5) * sw + (_hash(col, row, 1.1) - 0.5) * sw * 0.05
+            cy = row * rh + (_hash(col, row, 2.2) - 0.5) * rh * 0.06
+            k = int(_hash(col, row, 3.3) * len(sprites)) % len(sprites)
+            for side, dx in ((0, -0.215), (1, 0.215)):
+                sprite = sprites[k][side]
+                shadow = shadows[k][side]
+                x = int(cx + dx * sw - sprite.width / 2) + pad
+                y = int(cy - sprite.height / 2) + pad
+                canvas.alpha_composite(shadow, (x, y + 4 * scale))
+                canvas.alpha_composite(sprite, (x, y))
+
+    canvas = canvas.crop((pad, pad, pad + W, pad + W))
+    img = canvas.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
+    img = soft_orb(img, rgb("E6FFD8"), (-160, -240, 720, 460), 40, 120)
+    img = vignette(img, 22)
+    fiber = Image.effect_noise((SIZE, SIZE), 18).convert("L")
+    fiber_rgba = Image.merge("RGBA", (fiber, fiber, fiber, Image.new("L", (SIZE, SIZE), 22)))
+    return ImageChops.overlay(img, fiber_rgba)
+
+
+def felt_fill(color) -> Image.Image:
+    base = Image.new("RGBA", (SIZE, SIZE), (*color, 255))
+    fuzz = Image.effect_noise((SIZE, SIZE), 40).convert("L").filter(ImageFilter.GaussianBlur(0.6))
+    fuzz_rgba = Image.merge("RGBA", (fuzz, fuzz, fuzz, Image.new("L", (SIZE, SIZE), 40)))
+    return ImageChops.overlay(base, fuzz_rgba)
+
+
+def write_knit_primary() -> None:
+    main = paste_quotes(new_canvas(rgb("FFFFFF")), rgb("1C1C1E"))
+    save("AppIconPlain", main)
+    save("AppIconClassic", main)
+
+    knit = compose(
+        sweater_texture(rgb("66C866"), rgb("A8EE96"), rgb("3A9A45"), rgb("1F6B2C")),
+        felt_fill(rgb("1E1E1E")),
+        shadow=True,
+    )
+    save("AppIconChristmas", knit)
+    tinted = paste_quotes(new_canvas(rgb("000000")), rgb("FFFFFF"))
+    write_primary(main, main, tinted)
 
 
 def main() -> None:
     import sys
 
     if "primary" in sys.argv[1:]:
-        write_winter_primary()
+        write_knit_primary()
         return
 
     for stale in ROOT.glob("AppIconEmber*"):
         stale.unlink()
 
-    write_winter_primary()
+    write_knit_primary()
 
     save("AppIconNight", compose(bg_night(), rgb("F8F7FF")))
     save("AppIconGrain", compose(bg_grain(), rgb("F7F7F5")))

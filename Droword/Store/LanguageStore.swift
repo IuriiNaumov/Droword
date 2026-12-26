@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import WidgetKit
 
 final class LanguageStore: ObservableObject {
     private static let nativeKey = "nativeLanguage"
@@ -20,6 +21,7 @@ final class LanguageStore: ObservableObject {
             UserDefaults.standard.set(learningLanguage, forKey: Self.learningKey)
             Self.shared?.set(learningLanguage, forKey: Self.learningKey)
             syncCurrentLevelMirror()
+            if oldValue != learningLanguage { WidgetCenter.shared.reloadAllTimelines() }
         }
     }
 
@@ -42,17 +44,19 @@ final class LanguageStore: ObservableObject {
     private static let cefrOrder = ["A1", "A2", "B1", "B2", "C1", "C2"]
 
     var learningLevel: String {
-        get {
-            if let stored = levelsByLanguage[learningLanguage],
-               LanguageLevels.levels(for: learningLanguage).contains(where: { $0.code == stored }) {
-                return stored
-            }
-            return LanguageLevels.defaultLevel(for: learningLanguage)
-        }
+        get { level(for: learningLanguage) }
         set {
             levelsByLanguage[learningLanguage] = newValue
             syncCurrentLevelMirror()
         }
+    }
+
+    func level(for language: String) -> String {
+        if let stored = levelsByLanguage[language],
+           LanguageLevels.levels(for: language).contains(where: { $0.code == stored }) {
+            return stored
+        }
+        return LanguageLevels.defaultLevel(for: language)
     }
 
     func recordLearningSample(_ sample: Double) {
@@ -65,17 +69,21 @@ final class LanguageStore: ObservableObject {
         let today = DateFormatting.dayFormatter.string(from: Date())
         if UserDefaults.standard.string(forKey: dayKey) == today { return }
 
-        guard let idx = Self.cefrOrder.firstIndex(of: learningLevel) else { return }
+        guard let next = Self.autoLevel(current: learningLevel, score: learningScore) else { return }
+        learningLevel = next.level
+        learningScore = next.score
+        UserDefaults.standard.set(today, forKey: dayKey)
+    }
 
-        if learningScore >= 0.78, idx < Self.cefrOrder.count - 1 {
-            learningLevel = Self.cefrOrder[idx + 1]
-            learningScore = 0.55
-            UserDefaults.standard.set(today, forKey: dayKey)
-        } else if learningScore <= 0.28, idx > 0 {
-            learningLevel = Self.cefrOrder[idx - 1]
-            learningScore = 0.45
-            UserDefaults.standard.set(today, forKey: dayKey)
+    static func autoLevel(current: String, score: Double) -> (level: String, score: Double)? {
+        guard let idx = cefrOrder.firstIndex(of: current) else { return nil }
+        if score >= 0.78, idx < cefrOrder.count - 1 {
+            return (cefrOrder[idx + 1], 0.55)
         }
+        if score <= 0.28, idx > 0 {
+            return (cefrOrder[idx - 1], 0.45)
+        }
+        return nil
     }
 
     init() {
@@ -101,6 +109,8 @@ final class LanguageStore: ObservableObject {
         self.levelsByLanguage = dict
         self.learningScore = savedScore ?? 0.0
 
+        defaults.set(nativeLanguage, forKey: Self.nativeKey)
+        defaults.set(learningLanguage, forKey: Self.learningKey)
         Self.shared?.set(nativeLanguage, forKey: Self.nativeKey)
         Self.shared?.set(learningLanguage, forKey: Self.learningKey)
         syncCurrentLevelMirror()
@@ -148,12 +158,12 @@ enum LanguageLevels {
 
     static func localizedLabel(forCode code: String) -> LocalizedStringKey {
         switch code {
-        case "A1": return "Beginner"
-        case "A2": return "Elementary"
-        case "B1": return "Pre-Intermediate"
-        case "B2": return "Intermediate"
-        case "C1": return "Upper-Intermediate"
-        case "C2": return "Advanced"
+        case "A1": return "Just starting"
+        case "A2": return "I know the basics"
+        case "B1": return "I can get by"
+        case "B2": return "I can chat freely"
+        case "C1": return "I'm fluent"
+        case "C2": return "Almost native"
         default:   return LocalizedStringKey(code)
         }
     }

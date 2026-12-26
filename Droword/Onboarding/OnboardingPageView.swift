@@ -22,8 +22,6 @@ struct OnboardingPageView: View {
     let containerSize: CGSize
 
     @State private var showArt = false
-    @State private var showTitle = false
-    @State private var showSubtitle = false
 
     var body: some View {
         VStack {
@@ -32,30 +30,25 @@ struct OnboardingPageView: View {
             VStack(spacing: 22) {
                 illustration
                     .opacity(showArt ? 1 : 0)
-                    .offset(y: showArt ? 0 : 20)
-                    .animation(.spring(response: 0.6, dampingFraction: 0.85), value: showArt)
+                    .animation(.easeOut(duration: 0.35), value: showArt)
 
                 VStack(spacing: 10) {
                     Text(model.title)
                         .font(themeStore.display(32))
                         .foregroundStyle(themeStore.mainText)
                         .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .opacity(showTitle ? 1 : 0)
-                        .offset(y: showTitle ? 0 : 12)
-                        .animation(.spring(response: 0.55, dampingFraction: 0.9), value: showTitle)
+                        .lineLimit(3)
+                        .minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     Text(model.subtitle)
                         .font(themeStore.regular(16))
                         .foregroundStyle(themeStore.mainText.opacity(0.75))
                         .multilineTextAlignment(.center)
-                        .lineLimit(3)
-                        .opacity(showSubtitle ? 1 : 0)
-                        .offset(y: showSubtitle ? 0 : 12)
-                        .animation(.spring(response: 0.55, dampingFraction: 0.92), value: showSubtitle)
+                        .lineLimit(6)
                 }
                 .padding(.horizontal, 6)
-                .frame(maxWidth: .infinity, minHeight: 110, alignment: .top)
+                .frame(maxWidth: .infinity, minHeight: 168, alignment: .top)
             }
 
             Spacer(minLength: 0)
@@ -68,7 +61,7 @@ struct OnboardingPageView: View {
     }
 
     private var illustration: some View {
-        let size = min(containerSize.width * 0.65, 300)
+        let size = min(containerSize.width * 0.65, containerSize.height * 0.4, 300)
         let px = dragOffset.width * 0.25
         let py = dragOffset.height * 0.18
 
@@ -88,21 +81,9 @@ struct OnboardingPageView: View {
 
     private func stagedReveal() {
         showArt = false
-        showTitle = false
-        showSubtitle = false
         DispatchQueue.main.async {
-            withAnimation(.spring(response: 0.6, dampingFraction: 0.85)) {
+            withAnimation(.easeOut(duration: 0.35)) {
                 showArt = true
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                withAnimation(.spring(response: 0.6, dampingFraction: 0.9)) {
-                    showTitle = true
-                }
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-                withAnimation(.spring(response: 0.6, dampingFraction: 0.92)) {
-                    showSubtitle = true
-                }
             }
         }
     }

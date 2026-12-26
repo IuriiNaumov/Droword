@@ -5,8 +5,22 @@ struct DailyLessonCard: View {
 
     let plan: DailyLessonPlan
     var onStart: () -> Void
+    var onQuickStart: (() -> Void)? = nil
+    var onListen: (() -> Void)? = nil
+    var onUseWords: (() -> Void)? = nil
     var onAddWords: (() -> Void)? = nil
     var onDismissDone: (() -> Void)? = nil
+    var celebrate: Bool = false
+    var onCelebrated: (() -> Void)? = nil
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var cardScale: CGFloat = 1
+    @State private var heartScale: CGFloat = 1
+    @State private var glow = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var burst = 0
+    @State private var celebrating = false
+    @State private var celebrationTask: Task<Void, Never>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -20,7 +34,11 @@ struct DailyLessonCard: View {
                         if plan.isDone {
                             Image(systemName: "heart.fill")
                                 .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(themeStore.accentPink)
+                                .foregroundStyle(themeStore.mainText)
+                                .scaleEffect(heartScale)
+                                .background {
+                                    StarBurst(trigger: burst, radius: 48, starSize: 14, ringColor: themeStore.mainAccentColor)
+                                }
                                 .accessibilityHidden(true)
                         }
                     }
@@ -97,6 +115,19 @@ struct DailyLessonCard: View {
                 }
             }
 
+            if !plan.isDone, plan.canStart, plan.slippingCount > 0 {
+                HStack(spacing: 8) {
+                    Image(systemName: "hourglass")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(themeStore.mainText)
+                    Text(slippingLine)
+                        .font(themeStore.semibold(13))
+                        .foregroundStyle(themeStore.mainText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+            }
+
             if plan.isDone {
                 doneExtras
             } else if !plan.topicLabels.isEmpty, plan.canStart {
@@ -143,25 +174,84 @@ struct DailyLessonCard: View {
             }
 
             if !plan.isDone {
+                let ctaLayout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: DesignSpacing.buttonGap))
+                    : AnyLayout(HStackLayout(spacing: DesignSpacing.buttonGap))
+                ctaLayout {
+                    Button {
+                        Haptics.buttonPress()
+                        if plan.canStart {
+                            onStart()
+                        } else {
+                            onAddWords?()
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if plan.canStart {
+                                Image(systemName: "bolt.fill")
+                                    .font(.system(size: 14, weight: .bold))
+                            } else {
+                                AddPlusIcon()
+                            }
+                            Text(ctaTitle)
+                                .font(themeStore.bold(16))
+                        }
+                        .duo3DStyle(themeStore.mainAccentColor)
+                    }
+                    .buttonStyle(Duo3DButtonStyle())
+                    .accessibilityIdentifier("lesson.start")
+
+                    if plan.canStart, let onListen {
+                        Button {
+                            Haptics.softTap()
+                            onListen()
+                        } label: {
+                            if dynamicTypeSize.isAccessibilitySize {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "headphones")
+                                        .font(.system(size: 18, weight: .semibold))
+                                    Text("Listen with headphones")
+                                }
+                                .duo3DSecondaryStyle()
+                            } else {
+                                Image(systemName: "headphones")
+                                    .font(.system(size: 18, weight: .semibold))
+                                    .frame(height: 20)
+                                    .duo3DSecondaryStyle()
+                                    .frame(width: 60)
+                            }
+                        }
+                        .buttonStyle(Duo3DButtonStyle())
+                        .accessibilityLabel(Text("Listen with headphones"))
+                    }
+                }
+
+                if plan.canGoQuick, let onQuickStart {
+                    Button {
+                        Haptics.softTap()
+                        onQuickStart()
+                    } label: {
+                        Text("Short on time? 2-minute round")
+                            .font(themeStore.semibold(14))
+                            .foregroundStyle(themeStore.mainAccentColor)
+                            .frame(maxWidth: .infinity)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, -4)
+                }
+            } else if let onUseWords {
                 Button {
                     Haptics.buttonPress()
-                    if plan.canStart {
-                        onStart()
-                    } else {
-                        onAddWords?()
-                    }
+                    onUseWords()
                 } label: {
                     HStack(spacing: 8) {
-                        if plan.canStart {
-                            Image(systemName: "bolt.fill")
-                                .font(.system(size: 14, weight: .bold))
-                        } else {
-                            AddPlusIcon()
-                        }
-                        Text(ctaTitle)
+                        Image(systemName: "mic.fill")
+                            .font(.system(size: 14, weight: .bold))
+                        Text("Bonus: use today's words")
                             .font(themeStore.bold(16))
                     }
-                    .duo3DStyle(themeStore.mainAccentColor)
+                    .duo3DSecondaryStyle()
                 }
                 .buttonStyle(Duo3DButtonStyle())
             }
@@ -173,9 +263,72 @@ struct DailyLessonCard: View {
                 .fill(themeStore.isGlass ? Color.clear : themeStore.cardBg)
         )
         .modifier(GlassCardModifier(isGlass: themeStore.isGlass, cornerRadius: themeStore.cardRadius))
+        .overlay {
+            RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
+                .fill(themeStore.mainAccentColor.opacity(glow ? 0.12 : 0))
+                .overlay(
+                    RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
+                        .strokeBorder(themeStore.mainAccentColor.opacity(glow ? 1 : 0), lineWidth: 2)
+                )
+                .allowsHitTesting(false)
+        }
+        .overlay {
+            if !plan.isDone {
+                StarBurst(trigger: burst, radius: 130, starSize: 20, ringColor: themeStore.mainAccentColor)
+            }
+        }
         .pixelFrame(themeStore)
+        .scaleEffect(cardScale)
+        .onChange(of: celebrate, initial: true) { _, ready in
+            if ready {
+                playCelebration()
+            } else if celebrating {
+                celebrationTask?.cancel()
+            }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(plan.subtitle.isEmpty ? plan.title : "\(plan.title). \(plan.subtitle)"))
+    }
+
+    private func playCelebration() {
+        guard !celebrating else { return }
+        celebrating = true
+        guard !reduceMotion else {
+            Haptics.success()
+            onCelebrated?()
+            return
+        }
+        if plan.isDone { heartScale = 0 }
+        celebrationTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else {
+                heartScale = 1
+                celebrating = false
+                return
+            }
+            Haptics.lessonComplete()
+            withAnimation(.easeInOut(duration: 0.5)) { cardScale = 0.95 }
+            try? await Task.sleep(for: .milliseconds(600))
+            burst += 1
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.45)) {
+                cardScale = 1.04
+                heartScale = 1.6
+                glow = true
+            }
+            try? await Task.sleep(for: .milliseconds(220))
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) {
+                cardScale = 1
+                heartScale = 1
+            }
+            try? await Task.sleep(for: .milliseconds(280))
+            burst += 1
+            withAnimation(.spring(response: 0.25, dampingFraction: 0.4)) { heartScale = 1.35 }
+            try? await Task.sleep(for: .milliseconds(160))
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { heartScale = 1 }
+            withAnimation(.easeOut(duration: 0.8)) { glow = false }
+            celebrating = false
+            onCelebrated?()
+        }
     }
 
     private var ctaTitle: LocalizedStringKey {
@@ -189,7 +342,7 @@ struct DailyLessonCard: View {
             HStack(spacing: 8) {
                 Image(systemName: "timer")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(themeStore.mainAccentColor)
+                    .foregroundStyle(themeStore.mainText)
                 Text(wordsReadyLine(count: plan.nextReviewCount, date: date))
                     .font(themeStore.medium(13))
                     .foregroundStyle(themeStore.mainText)
@@ -199,6 +352,10 @@ struct DailyLessonCard: View {
                 .font(themeStore.medium(13))
                 .foregroundStyle(themeStore.mainText)
         }
+    }
+
+    private var slippingLine: String {
+        String(localized: "\(plan.slippingCount) words are slipping away — save them")
     }
 
     private func wordsReadyLine(count: Int, date: Date) -> String {
@@ -242,7 +399,7 @@ struct DailyLessonCard: View {
 #Preview {
     DailyLessonCard(plan: DailyLessonPlan(
         title: "Today's lesson",
-        subtitle: "8 words · 3 due · Mixed",
+        subtitle: "3 new · 5 to review",
         words: [],
         minutes: 4,
         styleLabel: "Mixed",
@@ -254,7 +411,7 @@ struct DailyLessonCard: View {
         tomorrowWords: [],
         nextReviewCount: 0,
         nextReviewDate: nil
-    ), onStart: {})
+    ), onStart: {}, onListen: {})
         .padding()
         .environmentObject(ThemeStore())
 }
