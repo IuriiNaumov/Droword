@@ -19,6 +19,10 @@ enum UITestSeed {
         guard isActive else { return }
         SplashGate.skip = true
         seedDefaults()
+        if MarketingSeed.isActive {
+            MarketingSeed.apply()
+            return
+        }
         seedWords()
         seedPath()
         seedPack()

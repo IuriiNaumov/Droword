@@ -24,6 +24,10 @@ enum HighlightedExample {
         guard !lemma.isEmpty else { return attr }
 
         paintSubstring(lemma, in: example, attr: &attr, color: gold, font: bold)
+        if let bare = bareWord(lemma) {
+            paintTokens(equalTo: bare, in: example, attr: &attr, color: gold, font: bold)
+            paintRegularInflections(of: bare, in: example, attr: &attr, color: gold, font: bold)
+        }
 
         for form in forms {
             let needle = form.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -55,6 +59,10 @@ enum HighlightedExample {
             let lemma = item.word.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !lemma.isEmpty else { continue }
             paintSubstring(lemma, in: text, attr: &attr, color: highlightColor, font: highlightFont, link: item.link)
+            if let bare = bareWord(lemma) {
+                paintTokens(equalTo: bare, in: text, attr: &attr, color: highlightColor, font: highlightFont, link: item.link)
+                paintRegularInflections(of: bare, in: text, attr: &attr, color: highlightColor, font: highlightFont, link: item.link)
+            }
             for form in item.forms {
                 let needle = form.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard needle.count >= 2, !sameWord(needle, lemma) else { continue }
@@ -67,6 +75,12 @@ enum HighlightedExample {
             paintRegularInflections(of: lemma, in: text, attr: &attr, color: highlightColor, font: highlightFont, link: item.link)
         }
         return attr
+    }
+
+    static func bareWord(_ lemma: String) -> String? {
+        let bare = WordPackProgress.key(lemma)
+        guard bare.count >= 2, !bare.contains(where: \.isWhitespace), bare != lemma.lowercased() else { return nil }
+        return bare
     }
 
     static func relevantForms(_ forms: [String]?, headword: String, texts: [String]) -> [String] {

@@ -217,6 +217,15 @@ struct HighlightTests {
         #expect(highlighted("我喜欢猫。", word: "猫") == ["猫"])
     }
 
+    @Test func aHeadwordWithAnArticleStillLightsUpTheNoun() {
+        #expect(highlighted("Compramos una sandía enorme.", word: "La sandía") == ["sandía"])
+        #expect(highlighted("Tengo dos sandías.", word: "La sandía") == ["sandías"])
+        #expect(highlighted("Ich sehe einen Hund.", word: "der Hund") == ["Hund"])
+        #expect(highlighted("Caminamos por la orilla.", word: "La orilla") == ["la orilla"])
+        #expect(highlighted("Un achat rapide.", word: "le chat").isEmpty)
+        #expect(HighlightedExample.bareWord("chat") == nil)
+    }
+
     @Test func keepsOnlyFormsThatReallyAppear() {
         let forms = HighlightedExample.relevantForms(
             ["suis", "es", "être", "sommes", "Sommes", "a very long phrase with many words"],
