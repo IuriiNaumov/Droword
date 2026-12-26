@@ -1,0 +1,11 @@
+.DS_Store
+xcuserdata/
+.derivedData/
+DerivedData/
+.icon-preview/
+
+node_modules/
+.wrangler/
+.test-build/
+.dev.vars
+.env
