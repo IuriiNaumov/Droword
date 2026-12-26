@@ -49,7 +49,7 @@ Support: `hello@droword.app`
 | **`Droword​Widget/`** | Виджеты: плюс «Add a new word» (Home + lock circular), 3 последних слова, Today’s lesson (прямоугольный на lock) |
 | **`droword-worker/`** | API-прокси к Claude + OpenAI TTS |
 | **`docs/`** | Privacy / Terms / Support (URL для App Store) |
-| **`marketing/app-store/`** | Постеры, listing-копирайт, `compose.py` для скринов |
+| **`marketing/app-store/`** | Постеры и listing-копирайт. Новые постеры: `capture_run.py <lang>` + UI-тест `MarketingScreenshots` снимают экраны на демо-данных (`seed/<lang>.json`), `compose_v3.py` собирает постеры для 12 языков и всех устройств |
 | **`scripts/`** | Утилиты (иконки, one-shot скрипты) |
 | **`AGENTS.md`** | Контекст для ИИ-агентов (главная карта) |
 
