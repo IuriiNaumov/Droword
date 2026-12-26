@@ -56,7 +56,7 @@ function level(value: unknown): string {
 
 const PLAN_MODEL = "claude-sonnet-5-5";
 
-export async function askClaude(env: LearnEnv, prompt: string, maxTokens: number, model = "claude-haiku-4-5"): Promise<any | null> {
+export async function askClaude(env: LearnEnv, prompt: string, maxTokens: number, model = "claude-haiku-5-5"): Promise<any | null> {
   return (await askOnce(env, prompt, maxTokens, model)) ?? (await askOnce(env, prompt, maxTokens, model));
 }
 
@@ -70,7 +70,8 @@ async function askOnce(env: LearnEnv, prompt: string, maxTokens: number, model: 
     },
     body: JSON.stringify({
       model,
-      max_tokens: maxTokens,
+      max_tokens: Math.ceil(maxTokens * 1.3),
+      ...(model.startsWith("claude-haiku") ? { thinking: { type: "disabled" }, output_config: { effort: "low" } } : { output_config: { effort: "medium" } }),
       system: "You are a warm, precise language tutor. You always return strictly valid JSON without explanations.",
       messages: [{ role: "user", content: prompt }],
     }),

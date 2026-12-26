@@ -91,7 +91,7 @@ test("extract-words: needs text or an image, sends pasted text to the model", as
   const content = calls[0].prompt as unknown as { type: string; text: string }[];
   assert.equal(content.length, 1);
   assert.match(content[0].text, /TEXT:\nJe vais au marché\./);
-  assert.equal(calls[0].model, "claude-sonnet-4-6");
+  assert.equal(calls[0].model, "claude-sonnet-5-5");
 });
 
 test("extract-words: an image goes first, a huge image is refused", async () => {

@@ -14,6 +14,9 @@ export interface Env {
   EVENTS?: { writeDataPoint(point: { blobs?: string[]; doubles?: number[]; indexes?: string[] }): void };
 }
 
+const FAST_MODEL = "claude-haiku-5-5";
+const FAST_OPTIONS = { thinking: { type: "disabled" }, output_config: { effort: "low" } };
+
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -200,8 +203,9 @@ Return ONLY valid JSON:
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-haiku-4-5",
-      max_tokens: 1024,
+      model: FAST_MODEL,
+      max_tokens: 1400,
+      ...FAST_OPTIONS,
       system: "You always return strictly valid JSON without explanations.",
       messages: [{ role: "user", content: prompt }],
     }),
@@ -356,8 +360,9 @@ STRICT:
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-haiku-4-5",
-      max_tokens: 1800,
+      model: FAST_MODEL,
+      max_tokens: 2400,
+      ...FAST_OPTIONS,
       system: "You always return strictly valid JSON without explanations.",
       messages: [{ role: "user", content: prompt }],
     }),
@@ -472,8 +477,9 @@ Return ONLY valid JSON:
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-haiku-4-5",
-      max_tokens: 1500,
+      model: FAST_MODEL,
+      max_tokens: 2000,
+      ...FAST_OPTIONS,
       system: "You always return strictly valid JSON without explanations.",
       messages: [{ role: "user", content: prompt }],
     }),
@@ -546,8 +552,9 @@ async function requestStory(env: Env, prompt: string): Promise<Record<string, un
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-haiku-4-5",
-      max_tokens: 1500,
+      model: FAST_MODEL,
+      max_tokens: 2000,
+      ...FAST_OPTIONS,
       system: "You always return strictly valid JSON without explanations.",
       messages: [{ role: "user", content: prompt }],
     }),
@@ -691,8 +698,9 @@ If you find no vocabulary, return { "words": [] }.`;
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-sonnet-4-6",
-      max_tokens: 8192,
+      model: "claude-sonnet-5-5",
+      max_tokens: 12000,
+      output_config: { effort: "medium" },
       system: "You always return strictly valid JSON without explanations.",
       messages: [
         {
@@ -748,8 +756,9 @@ async function claudeJSON(
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-haiku-4-5",
+      model: FAST_MODEL,
       max_tokens: maxTokens,
+      ...FAST_OPTIONS,
       system: "You always return strictly valid JSON without explanations.",
       messages: [{ role: "user", content: prompt }],
     }),
@@ -1016,8 +1025,9 @@ Return ONLY valid JSON:
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-haiku-4-5",
-      max_tokens: 256,
+      model: FAST_MODEL,
+      max_tokens: 400,
+      ...FAST_OPTIONS,
       system: "You always return strictly valid JSON without explanations.",
       messages: [{ role: "user", content: prompt }],
     }),
@@ -1109,8 +1119,9 @@ Return ONLY valid JSON:
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-haiku-4-5",
-      max_tokens: 300,
+      model: FAST_MODEL,
+      max_tokens: 450,
+      ...FAST_OPTIONS,
       system: "You always return strictly valid JSON without explanations.",
       messages: [{ role: "user", content: prompt }],
     }),
@@ -1195,8 +1206,9 @@ Return ONLY valid JSON:
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-haiku-4-5",
-      max_tokens: 900,
+      model: FAST_MODEL,
+      max_tokens: 1200,
+      ...FAST_OPTIONS,
       system: "You always return strictly valid JSON without explanations.",
       messages: [{ role: "user", content: prompt }],
     }),

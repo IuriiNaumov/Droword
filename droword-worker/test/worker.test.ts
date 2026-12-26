@@ -62,7 +62,7 @@ test("path: too few steps or a broken reply is an error", async () => {
   assert.equal((await handlePath(post("/path", french), env)).status, 502);
   fakeClaude(["not json", "still not json", "nope", "nope"]);
   assert.equal((await handlePath(post("/path", french), env)).status, 502);
-  assert.deepEqual(calls.map((c) => c.model), ["claude-sonnet-5-5", "claude-sonnet-5-5", "claude-haiku-4-5", "claude-haiku-4-5"]);
+  assert.deepEqual(calls.map((c) => c.model), ["claude-sonnet-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-haiku-5-5"]);
 });
 
 test("step: broken exercises are dropped or repaired", async () => {

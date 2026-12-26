@@ -197,6 +197,8 @@ Wrappers:
 | `WordPackStore` | `POST /pack` | Word pack cards for any language pair (`droword-worker/src/packs.ts`: headwords then full cards on `claude-sonnet-5-5` with a Haiku fallback, dedup, capitalized; edge-cached only with 15+ cards) |
 | `AudioManager` | `POST /tts` | Azure Neural TTS with a native voice per language (`AZURE_VOICES` in the worker: coral / alloy → female, verse / sage → male); falls back to OpenAI `gpt-4o-mini-tts` when Azure secrets are missing or Azure fails (`TTSCache` on disk by text+voice+language; replay is instant). `POST /voices` returns the live Azure voice list for the learning language; Voice & Speech shows those native voices, the choice is saved per learning language (`AppStorageKeys.ttsVoice(for:)`), and the preview speaks `VoicePreviewCopy` in the learning language. Offline it falls back to a female / male pair |
 
+Models: fast routes (translate, suggest, story, forms, conjugate, check-sentence, step, check-answer, level-check) use `claude-haiku-5-5` with thinking off and `effort: "low"` (`FAST_MODEL` / `FAST_OPTIONS` in `index.ts`, `askClaude` in `learn.ts`); photo / text extraction, the path plan, and packs use `claude-sonnet-5-5` with `effort: "medium"`. Haiku 5.5 takes no `temperature` and no prefill.
+
 Prompts and CEFR/script rules live in **`droword-worker/src/index.ts`** (path / step prompts in `learn.ts`, packs in `packs.ts`). Rate limits / body size / key check in `guard.ts`. Worker README: `droword-worker/README.md`.
 
 ### Free vs Pro limits (client-side)
