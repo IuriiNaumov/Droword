@@ -34,6 +34,10 @@ struct LearningPathState: Codable, Equatable {
     var finishedTitles: [String] = []
     var lastStepDay: String? = nil
     var native: String? = nil
+    var completedPaths: Int? = nil
+    var freeCheck: Bool? = nil
+    var finishCelebrated: Bool? = nil
+    var alphabetCleared: Bool? = nil
 }
 
 struct PathReminder: Equatable {
@@ -111,6 +115,31 @@ final class LearningPathStore: ObservableObject {
         Array(state.steps.filter { state.done[$0.id] == nil }.dropFirst())
     }
 
+    var isFinished: Bool {
+        hasPath && nextStep == nil
+    }
+
+    var pathsDone: Int {
+        state.completedPaths ?? 0
+    }
+
+    var needsFinishCelebration: Bool {
+        isFinished && state.finishCelebrated != true
+    }
+
+    func markFinishCelebrated() {
+        state.finishCelebrated = true
+        save()
+    }
+
+    func startNextPath() {
+        state.steps = []
+        state.done = [:]
+        state.contents = state.contents.filter { $0.key.hasPrefix(Self.fixPrefix) }
+        state.finishCelebrated = nil
+        save()
+    }
+
     var doneCount: Int {
         state.steps.filter { state.done[$0.id] != nil }.count
     }
@@ -133,7 +162,13 @@ final class LearningPathStore: ObservableObject {
 
     func needsPath(level: String, native: String? = nil) -> Bool {
         let nativeChanged = native != nil && state.native != nil && state.native != native
-        return state.steps.isEmpty || state.level != level || nextStep == nil || nativeChanged
+        let levelChanged = state.level != level && (doneCount == 0 || isFinished)
+        return state.steps.isEmpty || levelChanged || nativeChanged || hasOldAlphabetSteps
+    }
+
+    var hasOldAlphabetSteps: Bool {
+        guard state.alphabetCleared != true else { return false }
+        return state.steps.contains { ($0.id.hasPrefix("script-") || $0.teachesScript) && state.done[$0.id] == nil }
     }
 
     func ensurePath(learningLanguage: String, nativeLanguage: String, level: String, knownWords: [String]) async {
@@ -162,6 +197,7 @@ final class LearningPathStore: ObservableObject {
                 doneTitles: Array(state.finishedTitles.suffix(30))
             )
             guard language == learningLanguage, loadingKey == key else { return }
+            state.alphabetCleared = true
             replacePath(steps, level: level, native: nativeLanguage)
         } catch is CancellationError {
         } catch {
@@ -237,6 +273,11 @@ final class LearningPathStore: ObservableObject {
                 state.finishedTitles.removeFirst(state.finishedTitles.count - 60)
             }
             state.lastStepDay = Self.dayKey(now)
+            if nextStep == nil {
+                state.completedPaths = pathsDone + 1
+                state.freeCheck = true
+                state.finishCelebrated = nil
+            }
         }
         save()
     }
@@ -289,7 +330,12 @@ final class LearningPathStore: ObservableObject {
         return Array(labels.filter { seen.insert($0.lowercased()).inserted }.prefix(24))
     }
 
+    var hasFreeCheck: Bool {
+        state.freeCheck == true
+    }
+
     func levelCheckDue(wordCount: Int, now: Date = Date()) -> Bool {
+        if hasFreeCheck { return true }
         guard wordCount >= Self.levelCheckMinWords else { return false }
         guard let last = state.checks.last else { return true }
         return now.timeIntervalSince(last.date) >= Self.levelCheckInterval
@@ -297,6 +343,7 @@ final class LearningPathStore: ObservableObject {
 
     func record(_ result: LevelResult) {
         state.checks.append(result)
+        state.freeCheck = nil
         save()
     }
 

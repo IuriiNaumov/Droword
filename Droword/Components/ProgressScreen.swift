@@ -91,6 +91,9 @@ struct PathProgressCard: View {
                 if let next = path.nextStep {
                     row(icon: "map", title: String(localized: "Next step"), value: next.title)
                 }
+                if path.pathsDone > 0 {
+                    row(icon: "flag.checkered", title: String(localized: "Paths done"), value: "\(path.pathsDone)")
+                }
                 if openMistakes > 0 {
                     row(icon: "arrow.triangle.2.circlepath", title: String(localized: "Work on it"), value: String(localized: "\(openMistakes) mistakes"))
                 }

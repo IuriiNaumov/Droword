@@ -3,7 +3,7 @@ import ObjectiveC
 import SwiftUI
 
 extension Notification.Name {
-    static let appLanguageChanged = Notification.Name("appLanguageChanged")
+    nonisolated static let appLanguageChanged = Notification.Name("appLanguageChanged")
 }
 
 nonisolated enum AppLanguage {

@@ -40,10 +40,8 @@ private enum WidgetData {
               let words = try? JSONDecoder().decode([WidgetWord].self, from: data) else {
             return []
         }
-        guard let language = defaults.string(forKey: "learningLanguage"), !language.isEmpty else {
-            return words
-        }
-        return words.filter { $0.fromLanguage == nil || $0.fromLanguage == language }
+        let language = defaults.string(forKey: "learningLanguage")
+        return words.filter { WordDue.isInLanguage($0.fromLanguage, learning: language) }
     }
 }
 
@@ -191,10 +189,7 @@ struct Provider: TimelineProvider {
     private func buildEntry() -> SimpleEntry {
         let words = WidgetData.words()
         let now = Date()
-        let dueWords = words.filter { word in
-            guard word.introduced, let due = word.dueDate else { return false }
-            return due <= now
-        }
+        let dueWords = words.filter { WordDue.isDue(introduced: $0.introduced, dueDate: $0.dueDate, now: now) }
         let picked = Self.pickWordOfTheDay(dueWords: dueWords, allWords: words)
 
         let today: String = {

@@ -159,10 +159,27 @@ a.btn{display:block;text-align:center;text-decoration:none;font-weight:600;borde
   });
 }
 
+function findWord(text: string, word: string): number {
+  if (!word) return -1;
+  const lower = text.toLowerCase();
+  const needle = word.toLowerCase();
+  const spaced = /\s/.test(text);
+  let from = 0;
+  while (true) {
+    const index = lower.indexOf(needle, from);
+    if (index < 0) return -1;
+    const before = lower.slice(0, index);
+    const after = lower.slice(index + needle.length);
+    const letter = /[\p{L}\p{M}\p{N}]/u;
+    if (!spaced || (!letter.test(Array.from(before).pop() ?? "") && !letter.test(Array.from(after)[0] ?? ""))) return index;
+    from = index + 1;
+  }
+}
+
 function highlight(example: string, word: string): string {
   const safe = escapeHTML(example);
   const target = escapeHTML(word);
-  const index = safe.toLowerCase().indexOf(target.toLowerCase());
+  const index = findWord(safe, target);
   if (index < 0) return safe;
   return `${safe.slice(0, index)}<b>${safe.slice(index, index + target.length)}</b>${safe.slice(index + target.length)}`;
 }

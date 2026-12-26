@@ -76,7 +76,6 @@ struct DetailedStatsView: View {
         let words = store.words
         let now = Date()
         let cal = Calendar.current
-        let weekStart = cal.date(byAdding: .day, value: -6, to: cal.startOfDay(for: now)) ?? now
 
         dueToday = words.filter {
             WordDue.isDue(introduced: $0.introduced, dueDate: $0.dueDate, now: now)

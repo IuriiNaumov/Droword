@@ -19,15 +19,9 @@ struct ConjugationSheet: View {
         case finished
     }
 
-    private struct DrillItem: Equatable {
-        let tense: String
-        let person: String
-        let form: String
-    }
-
     @State private var phase: Phase = .loading
     @State private var tenses: [ConjugationTense] = []
-    @State private var drill: [DrillItem] = []
+    @State private var drill: [ConjugationDrill.Item] = []
     @State private var drillIndex = 0
     @State private var answer = ""
     @State private var status: FormTextFieldStatus = .normal
@@ -293,10 +287,7 @@ struct ConjugationSheet: View {
     }
 
     private func startDrill() {
-        let items = tenses.flatMap { tense in
-            tense.rows.map { DrillItem(tense: tense.name, person: $0.person, form: $0.form) }
-        }
-        drill = Array(items.shuffled().prefix(8))
+        drill = ConjugationDrill.items(from: tenses)
         guard !drill.isEmpty else { return }
         drillIndex = 0
         correctCount = 0
@@ -309,18 +300,18 @@ struct ConjugationSheet: View {
 
     private func check() {
         guard phase == .drill, status == .normal else { return }
-        let expected = drill[drillIndex].form
-        let typed = answer.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !typed.isEmpty else { return }
-        if QuizAnswerMatching.isExactMatch(typed, expected: expected) {
+        switch ConjugationDrill.grade(answer, item: drill[drillIndex]) {
+        case .normal:
+            return
+        case .correct:
             status = .correct
             correctCount += 1
             Haptics.quizCorrect(streak: correctCount)
-        } else if QuizAnswerMatching.isAlmostMatch(typed, expected: expected) {
+        case .almost:
             status = .almost
             correctCount += 1
             Haptics.quizAlmost()
-        } else {
+        case .wrong:
             status = .wrong
             Haptics.quizWrong()
         }

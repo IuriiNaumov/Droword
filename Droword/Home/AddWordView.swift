@@ -98,6 +98,7 @@ struct AddWordView: View {
                 .disabled(word.trimmingCharacters(in: .whitespaces).isEmpty || isAdding)
                 .accessibilityLabel(Text(isAdding ? "Adding word" : "Add word"))
                 .accessibilityHint(Text("Adds the word to your dictionary"))
+                .accessibilityIdentifier("addword.submit")
                 .padding(.horizontal, DesignSpacing.screenInset)
                 .padding(.bottom, 12)
                 .iPadContentWidth(600)
@@ -314,7 +315,8 @@ struct AddWordView: View {
         guard !trimmedWord.isEmpty else { return }
 
         let isDuplicate = store.words.contains {
-            $0.word.lowercased() == trimmedWord.lowercased()
+            $0.fromLanguage == languageStore.learningLanguage
+                && $0.word.lowercased() == trimmedWord.lowercased()
         }
         if isDuplicate {
             showDuplicateAlert = true

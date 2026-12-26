@@ -8,13 +8,43 @@ struct WordPack: Identifiable {
 }
 
 enum WordPackProgress {
-    static func dictionaryKeys(_ words: [StoredWord]) -> Set<String> {
-        Set(words.map { $0.word.lowercased() })
+    static let expectedSize = 20
+
+    static func expectedSize(for packID: String) -> Int {
+        packID == "verbs" ? 10 : expectedSize
     }
 
-    static func remainingCount(packID: String, learning: String, native: String, saved: Set<String>) -> Int? {
-        guard let words = WordPacksData.words(packID: packID, learning: learning, native: native) else { return nil }
-        return words.filter { !saved.contains($0.word.lowercased()) }.count
+    private static let articles: Set<String> = [
+        "le", "la", "les", "un", "une", "des", "el", "los", "las", "il", "lo", "gli", "i",
+        "o", "a", "os", "as", "der", "die", "das", "den", "dem", "ein", "eine", "de", "het",
+        "en", "ett", "the", "an", "to", "ο", "η", "το", "οι", "τα"
+    ]
+
+    static func key(_ word: String) -> String {
+        var text = word.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        for prefix in ["l'", "l’"] where text.hasPrefix(prefix) {
+            text = String(text.dropFirst(prefix.count))
+        }
+        let parts = text.split(separator: " ", maxSplits: 1).map(String.init)
+        if parts.count == 2, articles.contains(parts[0]) {
+            text = parts[1]
+        }
+        return text
+    }
+
+    static func dictionaryKeys(_ words: [StoredWord], language: String) -> Set<String> {
+        Set(words.filter { $0.fromLanguage == language }.map { key($0.word) })
+    }
+
+    static func isSaved(_ word: StarterWord, in saved: Set<String>) -> Bool {
+        saved.contains(key(word.word))
+    }
+
+    static func remainingCount(packID: String, learning: String, native: String, saved: Set<String>, online: Bool) -> Int? {
+        guard let words = WordPacksData.words(packID: packID, learning: learning, native: native) else {
+            return online ? expectedSize(for: packID) : nil
+        }
+        return words.filter { !isSaved($0, in: saved) }.count
     }
 }
 
@@ -23,6 +53,8 @@ struct WordPacksData {
     static let allPacks: [WordPack] = [
         WordPack(id: "basics", icon: "star",
                  titleKey: "Basics", descriptionKey: "Essential everyday words"),
+        WordPack(id: "verbs", icon: "figure.walk",
+                 titleKey: "Top 10 verbs", descriptionKey: "The verbs you'll use most"),
         WordPack(id: "food", icon: "pizza.slice",
                  titleKey: "Food & Drinks", descriptionKey: "What to eat and drink"),
         WordPack(id: "travel", icon: "suitcase",
@@ -40,6 +72,7 @@ struct WordPacksData {
         case "travel": return "Travel"
         case "shopping": return "Shopping"
         case "daily_life": return "Daily life"
+        case "verbs": return "Verbs"
         default: return nil
         }
     }
@@ -52,12 +85,21 @@ struct WordPacksData {
         case "Food": hex = "#38B05B"
         case "Shopping": hex = "#7D71C8"
         case "Daily life": hex = "#E04F4F"
+        case "Verbs": hex = "#F2558F"
         default: hex = "#5B9BD5"
         }
         TagStore.shared.ensureTag(name: name, colorHex: hex)
     }
 
+    @MainActor
     static func words(packID: String, learning: String, native: String) -> [StarterWord]? {
+        if let remote = WordPackStore.shared.cached(pack: packID, learning: learning, native: native) {
+            return remote
+        }
+        return builtIn(packID: packID, learning: learning, native: native)
+    }
+
+    static func builtIn(packID: String, learning: String, native: String) -> [StarterWord]? {
         let key = "\(learning)→\(native)"
         let bank: [StarterWord]?
         switch packID {
@@ -71,7 +113,14 @@ struct WordPacksData {
         guard let bank else { return nil }
         let factsPack = packID == "daily_life" ? "dailyLife" : packID
         return bank.enumerated().map { index, word in
-            WordPackFacts.apply(word, pack: factsPack, index: index, learning: learning, native: native)
+            var card = WordPackFacts.apply(word, pack: factsPack, index: index, learning: learning, native: native)
+            if learning != "English" {
+                card.example = nil
+                card.collocations = []
+                card.synonyms = []
+                card.antonyms = []
+            }
+            return card
         }
     }
 

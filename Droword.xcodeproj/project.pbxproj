@@ -141,6 +141,20 @@
 			);
 			target = DEF079DC2EB6F9FC0091D68C /* Droword */;
 		};
+		DE5D36C72F469E8400E0D021 /* Exceptions for "Droword" folder in "DrowordShare" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Helpers/ShareRouting.swift,
+			);
+			target = DE5B96462F66896200282E6E /* DrowordShare */;
+		};
+		DE5D36C82F469E8400E0D022 /* Exceptions for "Droword" folder in "Droword​WidgetExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Domain/WordDue.swift,
+			);
+			target = DE5B968A2F66BAB300282E6E /* Droword​WidgetExtension */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -192,6 +206,8 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				DE5D36C62F469E8400E0D020 /* Exceptions for "Droword" folder in "Droword" target */,
+				DE5D36C72F469E8400E0D021 /* Exceptions for "Droword" folder in "DrowordShare" target */,
+				DE5D36C82F469E8400E0D022 /* Exceptions for "Droword" folder in "Droword​WidgetExtension" target */,
 			);
 			path = Droword;
 			sourceTree = "<group>";

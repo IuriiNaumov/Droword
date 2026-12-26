@@ -15,6 +15,7 @@ extension ThemeStore {
         case "Food": return accentGreen
         case "Shopping": return accentPurple
         case "Daily life": return accentRed
+        case "Verbs": return accentPink
         default:
             let store = TagStore.shared
             let currentRevision = store.tags.count

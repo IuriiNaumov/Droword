@@ -1,6 +1,6 @@
 import Foundation
 
-struct StarterWord {
+struct StarterWord: Codable {
     let word: String
     let translation: String
     let type: String

@@ -143,6 +143,7 @@ struct SuggestedWordsView: View {
             addingWordID = word.id
             Task {
                 await suggested.accept(word, store: store, languageStore: languageStore)
+                Analytics.track("suggestion_added")
                 badgeStore.recordSuggestedWordAccepted()
                 addingWordID = nil
                 if expandedID == word.id { expandedID = nil }
@@ -172,7 +173,7 @@ struct SuggestedWordsView: View {
 
     @ViewBuilder
     private func details(_ word: SuggestedWord) -> some View {
-        let meta = [word.transcription, word.type.map(WordTypeLabel.display)]
+        let meta = [word.transcription, word.type.map { WordTypeLabel.display($0) }]
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
         VStack(alignment: .leading, spacing: 8) {

@@ -95,8 +95,10 @@ enum StoryWordPicker {
             .sorted { $0.dateAdded > $1.dateAdded }
 
         var picked: [StoredWord] = []
+        var seen = Set<String>()
         for word in due + rest where picked.count < limit {
-            if !picked.contains(where: { $0.id == word.id }) {
+            let key = word.word.trimmingCharacters(in: .whitespaces).lowercased()
+            if seen.insert(key).inserted {
                 picked.append(word)
             }
         }

@@ -2,6 +2,7 @@ import { allowIP, bodyTooLarge, clipText, imageTooLarge, keysEqual, limits, take
 import { handleShareGet } from "./share";
 import { handleEvents } from "./events";
 import { handleCheckAnswer, handleLevelCheck, handlePath, handleStep } from "./learn";
+import { handlePack } from "./packs";
 
 export interface Env {
   ANTHROPIC_API_KEY: string;
@@ -504,21 +505,36 @@ Return ONLY valid JSON:
 
   try {
     const parsed = JSON.parse(jsonMatch[0]);
-    const used = Array.isArray(parsed.usedWords) ? parsed.usedWords : [];
-    if (used.length >= 2) {
+    parsed.usedWords = candidatesUsed(parsed.usedWords, words);
+    if (parsed.usedWords.length >= 2) {
       return jsonResponse(parsed);
     }
     const retry = await requestStory(
       env,
       `${prompt}\n\nRewrite the story so exactly 2 candidate words appear naturally in the sentences. usedWords must list those 2 words.`
     );
-    if (retry && Array.isArray(retry.usedWords) && retry.usedWords.length >= used.length) {
-      return jsonResponse(retry);
+    if (retry && typeof retry.story === "string") {
+      retry.usedWords = candidatesUsed(retry.usedWords, words);
+      if ((retry.usedWords as string[]).length >= parsed.usedWords.length) {
+        return jsonResponse(retry);
+      }
     }
     return jsonResponse(parsed);
   } catch {
     return errorResponse("Failed to parse Claude response", 502);
   }
+}
+
+function candidatesUsed(value: unknown, candidates: string[]): string[] {
+  if (!Array.isArray(value)) return [];
+  const byKey = new Map(candidates.map((candidate) => [candidate.trim().toLocaleLowerCase(), candidate]));
+  const used: string[] = [];
+  for (const item of value) {
+    if (typeof item !== "string") continue;
+    const match = byKey.get(item.trim().toLocaleLowerCase());
+    if (match && !used.includes(match)) used.push(match);
+  }
+  return used;
 }
 
 async function requestStory(env: Env, prompt: string): Promise<Record<string, unknown> | null> {
@@ -1033,8 +1049,19 @@ Return ONLY valid JSON:
 
   try {
     const parsed = JSON.parse(jsonMatch[0]) as { forms?: unknown };
+    const haystack = sentences.join("\n").toLocaleLowerCase();
+    const headword = word.toLocaleLowerCase();
+    const seen = new Set<string>();
     const forms = Array.isArray(parsed.forms)
-      ? parsed.forms.filter((form): form is string => typeof form === "string" && form.trim().length > 0)
+      ? parsed.forms
+          .filter((form): form is string => typeof form === "string")
+          .map((form) => form.trim())
+          .filter((form) => {
+            const key = form.toLocaleLowerCase();
+            if (!form || key === headword || seen.has(key) || !haystack.includes(key)) return false;
+            seen.add(key);
+            return true;
+          })
       : [];
     return jsonResponse({ forms });
   } catch {
@@ -1285,6 +1312,8 @@ export default {
           return await handleCheckAnswer(request, env);
         case "/level-check":
           return await handleLevelCheck(request, env);
+        case "/pack":
+          return await handlePack(request, env);
         case "/events":
           return await handleEvents(request, env.EVENTS);
         default:

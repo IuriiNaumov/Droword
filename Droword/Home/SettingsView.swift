@@ -35,11 +35,8 @@ struct SettingsView: View {
     }
 
     private var trialDaysRemaining: Int? {
-        guard !hasRealPurchase, hasUsedTrial, !trialStartDate.isEmpty,
-              let start = DateFormatting.dayFormatter.date(from: trialStartDate) else { return nil }
-        let daysPassed = Calendar.current.dateComponents([.day], from: start, to: Date()).day ?? 0
-        let remaining = 7 - daysPassed
-        return remaining > 0 ? remaining : nil
+        guard !hasRealPurchase, hasUsedTrial else { return nil }
+        return TrialPeriod.daysRemaining(startDay: trialStartDate)
     }
 
     var body: some View {

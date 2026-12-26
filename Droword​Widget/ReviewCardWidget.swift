@@ -69,10 +69,10 @@ private enum ReviewWidgetData {
         let graded = Set(inbox().map(\.id))
         return words
             .filter { word in
-                guard let id = word.id, !graded.contains(id), word.introduced == true,
+                guard let id = word.id, !graded.contains(id),
                       let translation = word.translation, !translation.isEmpty,
-                      let due = word.dueDate, due <= now else { return false }
-                return language.isEmpty || word.fromLanguage == nil || word.fromLanguage == language
+                      WordDue.isDue(introduced: word.introduced == true, dueDate: word.dueDate, now: now) else { return false }
+                return WordDue.isInLanguage(word.fromLanguage, learning: language)
             }
             .sorted { ($0.dueDate ?? .distantPast) < ($1.dueDate ?? .distantPast) }
     }

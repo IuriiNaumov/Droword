@@ -52,3 +52,38 @@ enum VerbDetector {
         return markers.contains { type.contains($0) }
     }
 }
+
+enum ConjugationDrill {
+    struct Item: Equatable {
+        let tense: String
+        let person: String
+        let form: String
+    }
+
+    static func items(from tenses: [ConjugationTense], limit: Int = 8) -> [Item] {
+        var seen = Set<String>()
+        let all = tenses.flatMap { tense in
+            tense.rows.compactMap { row -> Item? in
+                let form = row.form.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !form.isEmpty, form != "-", form != "—" else { return nil }
+                guard seen.insert(tense.name + "|" + row.person).inserted else { return nil }
+                return Item(tense: tense.name, person: row.person, form: form)
+            }
+        }
+        return Array(all.shuffled().prefix(limit))
+    }
+
+    static func grade(_ typed: String, item: Item) -> FormTextFieldStatus {
+        var answer = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !answer.isEmpty else { return .normal }
+        let prefix = item.person.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() + " "
+        if prefix.count > 1,
+           !item.form.lowercased().hasPrefix(prefix),
+           answer.lowercased().hasPrefix(prefix) {
+            answer = String(answer.dropFirst(prefix.count))
+        }
+        if QuizAnswerMatching.isExactMatch(answer, expected: item.form) { return .correct }
+        if QuizAnswerMatching.isAlmostMatch(answer, expected: item.form) { return .almost }
+        return .wrong
+    }
+}

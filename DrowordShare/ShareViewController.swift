@@ -131,32 +131,6 @@ class ShareViewController: UIViewController {
         }
     }
 
-    private static func shouldExtractPassage(_ text: String) -> Bool {
-        if text.count > 80 { return true }
-        let lines = text.components(separatedBy: .newlines).filter {
-            !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }
-        if lines.count >= 2 { return true }
-        let words = text.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }
-        return words.count >= 6
-    }
-
-    private static func firstUsableToken(from text: String) -> String {
-        let firstLine = text
-            .components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .first { !$0.isEmpty } ?? text
-
-        if firstLine.count <= 80 {
-            return firstLine
-        }
-
-        let token = firstLine
-            .components(separatedBy: .whitespacesAndNewlines)
-            .first { !$0.isEmpty } ?? String(firstLine.prefix(80))
-        return token
-    }
-
     private func openApp(withSharedImage image: UIImage) {
         guard saveSharedImage(image) else {
             done()
@@ -172,7 +146,7 @@ class ShareViewController: UIViewController {
             nil,
             true
         )
-        openApp(url: URL(string: "droword://scan"))
+        openApp(url: ShareRouting.scanURL)
     }
 
     private static func clearSharedImage() {
@@ -219,24 +193,20 @@ class ShareViewController: UIViewController {
 
     private func openApp(withSharedText text: String) {
         let defaults = UserDefaults(suiteName: "group.com.droword.shared")
-        let extractPassage = Self.shouldExtractPassage(text)
+        let extractPassage = ShareRouting.shouldExtractPassage(text)
         let deepLink: URL?
 
         if extractPassage {
             defaults?.set(text, forKey: "pendingSharedText")
             defaults?.removeObject(forKey: "pendingSharedWord")
             Self.clearSharedImage()
-            deepLink = URL(string: "droword://extract")
+            deepLink = ShareRouting.extractURL
         } else {
-            let word = Self.firstUsableToken(from: text)
+            let word = ShareRouting.firstUsableToken(from: text)
             defaults?.set(word, forKey: "pendingSharedWord")
             defaults?.removeObject(forKey: "pendingSharedText")
             Self.clearSharedImage()
-            guard let encoded = word.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
-                done()
-                return
-            }
-            deepLink = URL(string: "droword://add?word=\(encoded)")
+            deepLink = ShareRouting.addURL(word: word)
         }
 
         openApp(url: deepLink)

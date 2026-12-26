@@ -70,6 +70,7 @@ struct StoryView: View {
                 }
             }
         }
+        .onAppear { Analytics.track("story_open") }
         .task {
             guard story == nil else { return }
             if let saved = StoryArchive.today() {

@@ -5,7 +5,7 @@ enum AppStorageKeys {
     static let hasRealPurchase = "hasRealPurchase"
     static let userName = "userName"
     static let appAppearance = "appAppearance"
-    static let appLanguage = "appLanguage"
+    nonisolated static let appLanguage = "appLanguage"
     static let hasCompletedOnboarding = "hasCompletedOnboarding"
     static let hasUsedTrial = "hasUsedTrial"
     static let trialStartDate = "trialStartDate"

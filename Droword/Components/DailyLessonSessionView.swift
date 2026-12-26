@@ -11,7 +11,7 @@ struct DailyLessonSessionView: View {
     @State private var trickyDone = false
 
     private var trickyWords: [StoredWord] {
-        Array(plan.words.filter(WordMastery.isLeech).prefix(2))
+        Array(plan.words.filter { WordMastery.isLeech($0) }.prefix(2))
     }
 
     var body: some View {

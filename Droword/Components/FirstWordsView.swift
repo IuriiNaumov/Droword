@@ -14,11 +14,15 @@ struct FirstWordsView: View {
     @State private var wordsOpacity: Double = 0
     @State private var buttonOpacity: Double = 0
 
+    @ObservedObject private var packStore = WordPackStore.shared
+
     private var starterWords: [StarterWord] {
-        StarterWordBank.words(
-            learning: languageStore.learningLanguage,
-            native: languageStore.nativeLanguage
-        ) ?? []
+        if let bank = StarterWordBank.words(learning: languageStore.learningLanguage, native: languageStore.nativeLanguage) {
+            return bank
+        }
+        _ = packStore.revision
+        let basics = packStore.cached(pack: "basics", learning: languageStore.learningLanguage, native: languageStore.nativeLanguage) ?? []
+        return Array(basics.prefix(5))
     }
 
     var body: some View {
@@ -99,6 +103,10 @@ struct FirstWordsView: View {
                 .padding(.top, 12)
                 .opacity(buttonOpacity)
             }
+        }
+        .task(id: languageStore.learningLanguage + languageStore.nativeLanguage) {
+            guard StarterWordBank.words(learning: languageStore.learningLanguage, native: languageStore.nativeLanguage) == nil else { return }
+            await packStore.load(pack: "basics", learning: languageStore.learningLanguage, native: languageStore.nativeLanguage)
         }
         .onAppear {
             Haptics.mediumImpact()

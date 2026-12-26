@@ -54,11 +54,13 @@ function level(value: unknown): string {
   return LEVELS.includes(code) ? code : "A1";
 }
 
-async function askClaude(env: LearnEnv, prompt: string, maxTokens: number): Promise<any | null> {
-  return (await askOnce(env, prompt, maxTokens)) ?? (await askOnce(env, prompt, maxTokens));
+const PLAN_MODEL = "claude-sonnet-5-5";
+
+export async function askClaude(env: LearnEnv, prompt: string, maxTokens: number, model = "claude-haiku-4-5"): Promise<any | null> {
+  return (await askOnce(env, prompt, maxTokens, model)) ?? (await askOnce(env, prompt, maxTokens, model));
 }
 
-async function askOnce(env: LearnEnv, prompt: string, maxTokens: number): Promise<any | null> {
+async function askOnce(env: LearnEnv, prompt: string, maxTokens: number, model: string): Promise<any | null> {
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -67,7 +69,7 @@ async function askOnce(env: LearnEnv, prompt: string, maxTokens: number): Promis
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-haiku-4-5",
+      model,
       max_tokens: maxTokens,
       system: "You are a warm, precise language tutor. You always return strictly valid JSON without explanations.",
       messages: [{ role: "user", content: prompt }],
@@ -122,6 +124,10 @@ function needsReading(base: Base): boolean {
   return learning !== script(base.nativeLanguage) || learning === "cjk";
 }
 
+export function needsReadingFor(learningLanguage: string, nativeLanguage: string): boolean {
+  return needsReading({ learningLanguage, nativeLanguage, level: "A1" });
+}
+
 function readingRule(base: Base): string {
   return `a "reading" in Latin letters for every ${base.learningLanguage} text (${
     base.learningLanguage === "中文" ? "pinyin with tone marks" : base.learningLanguage === "日本語" ? "Hepburn romaji" : "standard romanization"
@@ -138,9 +144,7 @@ export async function handlePath(request: Request, env: LearnEnv): Promise<Respo
   const { base, raw } = read;
   const known = words(raw?.knownWords, 40);
   const done = words(raw?.doneTitles, 30);
-  const scriptFirst = needsReading(base) && base.level === "A1" && known.length < 10 && done.length === 0;
-
-  const prompt = `Plan the next small steps for a learner of ${base.learningLanguage} at CEFR ${base.level}. Their native language is ${base.nativeLanguage}.${scriptFirst ? `\nThey cannot read the ${base.learningLanguage} writing system yet, so step 1 MUST teach its first letters or characters and how they sound.` : ""}
+  const prompt = `Plan the next small steps for a learner of ${base.learningLanguage} at CEFR ${base.level}. Their native language is ${base.nativeLanguage}.${needsReading(base) ? `\nEvery text they see comes with a Latin-letter reading, so do not plan steps about the alphabet, letters or the writing system.` : ""}
 ${known.length ? `Words they already saved: ${known.join(", ")}.` : "They are just starting."}
 ${done.length ? `Steps they already finished (do not repeat them): ${done.join("; ")}.` : ""}
 
@@ -148,15 +152,15 @@ Make exactly 12 steps in the order a good ${base.level} course teaches them for 
 - Mix kinds: about 6 "grammar" (one rule or form), 3 "phrases" (useful chunks for a real situation), 2 "listening" (a short everyday dialog), 1 "speaking" (say something about yourself).
 - Start from what a ${base.level} learner needs first. A1 starts with greetings, saying who you are, the most basic verbs and articles of ${base.learningLanguage}.
 - Respect ${base.learningLanguage} specifics (for example articles and gender for French, particles for Japanese, cases for Russian or German, tones for Chinese).
-${scriptFirst ? `- Step 1 must be "grammar": the first letters or characters of the ${base.learningLanguage} writing system and how they sound.\n` : ""}- Every step teaches something different. Use the standard language, not regional dialect forms. Never repeat the same form twice in a title.
-- "title": short, in ${base.nativeLanguage}, max 5 words, may include a ${base.learningLanguage} example in it (e.g. "Артикли le, la, les").
+- Every step teaches something different. Use the standard language, not regional dialect forms. Never repeat the same form twice in a title.
+- "title": short, in ${base.nativeLanguage}, max 5 words, may include a ${base.learningLanguage} example in it (e.g. "Артикли le, la, les"). Any example in a title is a correct, natural ${base.learningLanguage} phrase, never a word-by-word gloss.
 - "goal": one line in ${base.nativeLanguage}, max 12 words: what the learner can do after the step.
 - "id": short lowercase slug in English, unique.
 
 Return ONLY valid JSON:
 { "steps": [ { "id": "...", "kind": "grammar", "title": "...", "goal": "..." } ] }`;
 
-  const parsed = await askClaude(env, prompt, 1400);
+  const parsed = (await askClaude(env, prompt, 1400, PLAN_MODEL)) ?? (await askClaude(env, prompt, 1400));
   if (!parsed) return fail("Upstream error");
   const steps = Array.isArray(parsed.steps)
     ? parsed.steps

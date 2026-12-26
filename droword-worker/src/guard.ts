@@ -68,6 +68,7 @@ const PATH_LIMITS: Record<string, Window> = {
   "/step": { max: 10, seconds: 60 },
   "/check-answer": { max: 12, seconds: 60 },
   "/level-check": { max: 4, seconds: 60 },
+  "/pack": { max: 10, seconds: 60 },
   "/events": { max: 20, seconds: 60 },
 };
 
@@ -84,6 +85,7 @@ const DAY_LIMITS: Record<string, number> = {
   "/step": 80,
   "/check-answer": 80,
   "/level-check": 10,
+  "/pack": 40,
   "/events": 400,
 };
 

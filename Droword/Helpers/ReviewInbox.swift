@@ -20,6 +20,24 @@ enum ReviewInbox {
         save(Array(entries.suffix(200)))
     }
 
+    static func graded(_ word: StoredWord, by entry: Entry) -> StoredWord? {
+        guard word.introduced, word.id == entry.id else { return nil }
+        let state = SchedulingState(
+            easeFactor: word.easeFactor,
+            intervalDays: word.intervalDays,
+            repetitions: word.repetitions,
+            lapses: word.lapses
+        )
+        let result = SRSScheduler.scheduleQuiz(state: state, correct: entry.remembered, now: entry.date)
+        var copy = word
+        copy.easeFactor = result.state.easeFactor
+        copy.intervalDays = result.state.intervalDays
+        copy.repetitions = result.state.repetitions
+        copy.lapses = result.state.lapses
+        copy.dueDate = result.dueDate
+        return copy
+    }
+
     static func drain() -> [Entry] {
         let entries = load()
         if !entries.isEmpty {
@@ -51,21 +69,15 @@ extension WordsStore {
         guard !entries.isEmpty else { return 0 }
         var applied = 0
         for entry in entries {
-            guard let word = words.first(where: { $0.id == entry.id }), word.introduced else { continue }
-            let state = SchedulingState(
-                easeFactor: word.easeFactor,
-                intervalDays: word.intervalDays,
-                repetitions: word.repetitions,
-                lapses: word.lapses
-            )
-            let result = SRSScheduler.scheduleQuiz(state: state, correct: entry.remembered, now: entry.date)
+            guard let word = words.first(where: { $0.id == entry.id }),
+                  let graded = ReviewInbox.graded(word, by: entry) else { continue }
             updateScheduling(
                 for: word.id,
-                easeFactor: result.state.easeFactor,
-                intervalDays: result.state.intervalDays,
-                repetitions: result.state.repetitions,
-                lapses: result.state.lapses,
-                dueDate: result.dueDate
+                easeFactor: graded.easeFactor,
+                intervalDays: graded.intervalDays,
+                repetitions: graded.repetitions,
+                lapses: graded.lapses,
+                dueDate: graded.dueDate
             )
             applied += 1
         }

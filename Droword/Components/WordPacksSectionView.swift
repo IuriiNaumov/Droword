@@ -10,14 +10,17 @@ struct WordPacksDetailView: View {
     @AppStorage(AppStorageKeys.hasSeenWordPacksHint) private var hasSeenHint: Bool = false
 
     @State private var selectedPack: WordPack?
+    @ObservedObject private var packStore = WordPackStore.shared
+    @ObservedObject private var network = NetworkMonitor.shared
 
     private var learning: String { languageStore.learningLanguage }
     private var native: String { languageStore.nativeLanguage }
 
     private var packs: [(pack: WordPack, remaining: Int)] {
-        let saved = WordPackProgress.dictionaryKeys(store.words)
+        _ = packStore.revision
+        let saved = WordPackProgress.dictionaryKeys(store.words, language: learning)
         return WordPacksData.allPacks.compactMap { pack in
-            WordPackProgress.remainingCount(packID: pack.id, learning: learning, native: native, saved: saved)
+            WordPackProgress.remainingCount(packID: pack.id, learning: learning, native: native, saved: saved, online: network.isConnected)
                 .map { (pack, $0) }
         }
     }
@@ -82,6 +85,9 @@ struct WordPacksDetailView: View {
                 ToolbarItem(placement: .navigationBarLeading) {
                     CloseButton()
                 }
+            }
+            .task(id: learning + native) {
+                await packStore.prefetchAll(learning: learning, native: native)
             }
             .fullScreenCover(item: $selectedPack) { pack in
                 WordPackDetailView(pack: pack)
@@ -151,10 +157,11 @@ struct WordPacksDetailView: View {
 }
 
 enum WordPacksHome {
-    static func availableCount(learning: String, native: String, words: [StoredWord]) -> Int {
-        let saved = WordPackProgress.dictionaryKeys(words)
+    @MainActor
+    static func availableCount(learning: String, native: String, words: [StoredWord], online: Bool) -> Int {
+        let saved = WordPackProgress.dictionaryKeys(words, language: learning)
         return WordPacksData.allPacks.filter {
-            (WordPackProgress.remainingCount(packID: $0.id, learning: learning, native: native, saved: saved) ?? 0) > 0
+            (WordPackProgress.remainingCount(packID: $0.id, learning: learning, native: native, saved: saved, online: online) ?? 0) > 0
         }.count
     }
 }

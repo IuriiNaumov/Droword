@@ -15,6 +15,42 @@ struct LearningPathTests {
         return store
     }
 
+    @Test func alphabetChartsHaveEveryLetterInOrder() {
+        func count(_ language: String) -> Int {
+            (AlphabetChart.sections(for: language) ?? []).flatMap(\.letters).compactMap { $0 }.count
+        }
+        #expect(count("Русский") == 33)
+        #expect(count("Українська") == 33)
+        #expect(count("Ελληνικά") == 24)
+        #expect(count("日本語") == 46)
+        #expect(count("한국어") == 31)
+        #expect(count("العربية") == 28)
+        #expect(count("עברית") == 22)
+        #expect(count("हिन्दी") == 43)
+        #expect(count("ไทย") == 44)
+        #expect(AlphabetChart.sections(for: "中文") == nil)
+        #expect(AlphabetChart.sections(for: "Français") == nil)
+        let russian = AlphabetChart.sections(for: "Русский")?.first?.letters.compactMap { $0 } ?? []
+        #expect(russian.first?.glyph == "А а")
+        #expect(russian.last?.glyph == "Я я")
+        #expect(russian.map(\.latin).allSatisfy { !$0.isEmpty })
+    }
+
+    @Test func oldAlphabetPathsRebuildOnce() {
+        let path = store()
+        #expect(!path.hasOldAlphabetSteps)
+        path.replacePath([PathStep(id: "cyrillic", kind: .grammar, title: "Cyrillic letters А–Л", goal: "")], level: "A1")
+        #expect(path.hasOldAlphabetSteps)
+        #expect(path.needsPath(level: "A1"))
+
+        path.replacePath([PathStep(id: "script-2", kind: .grammar, title: "Буквы: В Е Н", goal: "")], level: "A1")
+        #expect(path.hasOldAlphabetSteps)
+
+        path.replacePath([PathStep(id: "greetings", kind: .phrases, title: "Привет", goal: "")], level: "A1")
+        #expect(!path.hasOldAlphabetSteps)
+        #expect(!path.needsPath(level: "A1"))
+    }
+
     @Test func walksStepsInOrderOncePerDay() {
         let path = store()
         let today = TestWords.date("2026-12-24 10:00")
@@ -35,10 +71,33 @@ struct LearningPathTests {
         let path = store()
         #expect(!path.needsPath(level: "A1"))
         #expect(path.needsPath(level: "A2"))
+        path.markDone(path.state.steps[0])
+        #expect(!path.needsPath(level: "A2"))
         for step in path.state.steps { path.markDone(step) }
         #expect(path.nextStep == nil)
-        #expect(path.needsPath(level: "A1"))
+        #expect(path.isFinished)
+        #expect(!path.needsPath(level: "A1"))
+        #expect(path.needsPath(level: "A2"))
         #expect(path.state.finishedTitles == ["Bonjour", "Articles", "Au café"])
+
+        path.startNextPath()
+        #expect(path.needsPath(level: "A1"))
+    }
+
+    @Test func finishingAPathCountsAndGivesAFreeLevelCheck() {
+        let path = store()
+        #expect(!path.levelCheckDue(wordCount: 0))
+        for step in path.state.steps { path.markDone(step) }
+        #expect(path.pathsDone == 1)
+        #expect(path.hasFreeCheck)
+        #expect(path.levelCheckDue(wordCount: 0))
+        #expect(path.needsFinishCelebration)
+        path.markFinishCelebrated()
+        #expect(!path.needsFinishCelebration)
+
+        path.record(LevelResult(date: Date(), level: "A2", correct: 8, total: 12))
+        #expect(!path.hasFreeCheck)
+        #expect(!path.levelCheckDue(wordCount: 40))
     }
 
     @Test func mistakesGroupIntoWeakTopicsAndClearAfterAFixDrill() {
@@ -191,5 +250,13 @@ struct PathReminderTests {
             path: path
         )
         #expect(!quizDay.opensPath)
+    }
+
+    @Test func oldAlphabetStepsAreRecognized() {
+        #expect(PathStep(id: "b", kind: .grammar, title: "Cyrillic letters А–Л and sounds", goal: "").teachesScript)
+        #expect(PathStep(id: "c", kind: .grammar, title: "Хирагана: あ、い、う", goal: "").teachesScript)
+        #expect(!PathStep(id: "d", kind: .grammar, title: "Артикли le, la, les", goal: "").teachesScript)
+        #expect(!PathStep(id: "e", kind: .phrases, title: "Write a letter", goal: "").teachesScript)
+        #expect(PathStep(id: "f", kind: .grammar, title: "x", goal: "") == (try? JSONDecoder().decode(PathStep.self, from: Data(#"{"id":"f","kind":"script","title":"x"}"#.utf8))))
     }
 }

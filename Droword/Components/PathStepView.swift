@@ -101,7 +101,7 @@ struct PathStepView: View {
 
     private var progressValue: Double? {
         switch phase {
-        case .exercise(let index): return Double(index)
+        case .exercise(let index): return Double(index + (answered ? 1 : 0))
         case .question: return Double(exercises.count)
         default: return nil
         }

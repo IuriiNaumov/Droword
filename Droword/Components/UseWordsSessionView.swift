@@ -59,6 +59,7 @@ struct UseWordsSessionView: View {
                 }
             }
         }
+        .onAppear { Analytics.track("use_words_open") }
         .onAppear(perform: buildSteps)
         .onDisappear { listener.stop() }
         .onChange(of: listener.status) { _, status in

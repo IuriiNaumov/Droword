@@ -226,6 +226,7 @@ extension ShareWordCardView {
         case "Food": return Color.accentGreen
         case "Shopping": return Color.accentPurple
         case "Daily life": return Color.accentRed
+        case "Verbs": return Color.accentPink
         default:
             if let custom = TagStore.shared.tags.first(where: { $0.name.caseInsensitiveCompare(tag) == .orderedSame }),
                let color = Color(fromHexString: custom.colorHex) {

@@ -1,11 +1,17 @@
 import Foundation
 
+@MainActor
 enum UITestSeed {
-    static let flag = "-uiTesting"
-    static let learning = "Français"
+    nonisolated static let flag = "-uiTesting"
+    static let noAIFlag = "-uiTestingNoAI"
+    static let russianFlag = "-uiTestingRussian"
     static let native = "English"
 
-    static var isActive: Bool {
+    static var learning: String {
+        ProcessInfo.processInfo.arguments.contains(russianFlag) ? "Русский" : "Français"
+    }
+
+    nonisolated static var isActive: Bool {
         ProcessInfo.processInfo.arguments.contains(flag)
     }
 
@@ -15,6 +21,13 @@ enum UITestSeed {
         seedDefaults()
         seedWords()
         seedPath()
+        seedPack()
+        UserDefaults.standard.removeObject(forKey: "dailyLimits.translations")
+        if ProcessInfo.processInfo.arguments.contains(noAIFlag) {
+            while DailyLimitsManager.canTranslate {
+                DailyLimitsManager.recordTranslation()
+            }
+        }
     }
 
     private static func seedDefaults() {
@@ -43,6 +56,8 @@ enum UITestSeed {
         for key in flags { defaults.set(true, forKey: key) }
         WordsICloudSync.isEnabled = false
         defaults.removeObject(forKey: AppStorageKeys.appLanguage)
+        defaults.set(false, forKey: AppStorageKeys.isPremium)
+        defaults.set(true, forKey: AppStorageKeys.showWordPacks)
         defaults.set(false, forKey: AppStorageKeys.notifGlobalEnabled)
         defaults.set(false, forKey: AppStorageKeys.analyticsEnabled)
         defaults.set(false, forKey: AppStorageKeys.seasonalEffectsEnabled)
@@ -82,6 +97,16 @@ enum UITestSeed {
         if let data = try? JSONEncoder().encode(words) {
             try? data.write(to: container.appendingPathComponent("words.json"), options: .atomic)
         }
+    }
+
+    static let packWords = [
+        StarterWord(word: "la lune", translation: "moon", type: "noun", transcription: nil, example: "La lune brille."),
+        StarterWord(word: "le soleil", translation: "sun", type: "noun", transcription: nil, example: "Le soleil est chaud."),
+        StarterWord(word: "l'étoile", translation: "star", type: "noun", transcription: nil, example: "Une étoile brille.")
+    ]
+
+    private static func seedPack() {
+        WordPackStore.shared.store(packWords, pack: "basics", learning: learning, native: native)
     }
 
     static let firstStep = PathStep(id: "articles", kind: .grammar, title: "Le, la, les", goal: "Pick the right article")

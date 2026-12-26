@@ -13,6 +13,19 @@ struct PathStep: Codable, Equatable, Hashable, Identifiable {
     let title: String
     let goal: String
 
+    private static let scriptHints = [
+        "alphabet", "letter", "cyrillic", "hiragana", "katakana", "kana", "hangul", "script",
+        "алфавит", "букв", "кириллиц", "хираган", "катакан", "хангыл", "иероглиф",
+        "buchstab", "letra", "lettre", "letter", "alfabet", "abecedario", "lettera",
+        "ひらがな", "カタカナ", "字母", "한글", "글자", "حروف", "अक्षर"
+    ]
+
+    var teachesScript: Bool {
+        guard kind == .grammar else { return false }
+        let text = title.lowercased()
+        return Self.scriptHints.contains { text.contains($0) }
+    }
+
     init(id: String, kind: Kind, title: String, goal: String) {
         self.id = id
         self.kind = kind

@@ -138,10 +138,17 @@ final class SpeechListener: ObservableObject {
         let a = normalize(heard)
         let b = normalize(target)
         guard !a.isEmpty, !b.isEmpty else { return false }
-        if a == b || a.contains(b) { return true }
+        if a == b || containsWords(a, b) { return true }
         let stripped = normalize(stripArticle(target))
-        if !stripped.isEmpty, a.contains(stripped) { return true }
-        return similarity(a, stripped.isEmpty ? b : stripped) >= 0.75
+        if !stripped.isEmpty, containsWords(a, stripped) { return true }
+        let heardWord = normalize(stripArticle(heard))
+        let targetWord = stripped.isEmpty ? b : stripped
+        guard heardWord.first == targetWord.first else { return false }
+        return similarity(heardWord, targetWord) >= 0.75
+    }
+
+    private static func containsWords(_ text: String, _ part: String) -> Bool {
+        (" " + text + " ").contains(" " + part + " ")
     }
 
     private static func normalize(_ text: String) -> String {

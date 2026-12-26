@@ -268,6 +268,13 @@ final class QuizSessionManager: ObservableObject {
         for (i, item) in nonCloze.enumerated() {
             directionMap[item.id] = reversedFlags[i]
         }
+
+        if UITestSeed.isActive {
+            for item in queue {
+                exerciseTypes[item.id] = .multipleChoice
+                directionMap[item.id] = false
+            }
+        }
     }
 
     private static func isSentenceBuildingEligible(example: String?) -> Bool {
@@ -574,8 +581,14 @@ enum ClozeMatcher {
         let target = word.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !target.isEmpty else { return nil }
 
-        if let r = example.range(of: target, options: [.caseInsensitive, .diacriticInsensitive]) {
-            return (r, String(example[r]))
+        let spaced = example.contains(where: \.isWhitespace)
+        var search = example.startIndex..<example.endIndex
+        while let r = example.range(of: target, options: [.caseInsensitive, .diacriticInsensitive], range: search) {
+            if !spaced || HighlightedExample.isWholeWord(r, in: example) {
+                return (r, String(example[r]))
+            }
+            guard r.upperBound < example.endIndex else { break }
+            search = example.index(after: r.lowerBound)..<example.endIndex
         }
 
         let fWord = target.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)

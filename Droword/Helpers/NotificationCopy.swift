@@ -139,8 +139,10 @@ enum NotificationCopy {
     private typealias Table = [String: String]
     private typealias Pair = (title: Table, body: Table)
 
+    nonisolated(unsafe) static var languageOverride: String?
+
     private static var languageCode: String {
-        AppLanguage.code
+        languageOverride ?? AppLanguage.code
     }
 
     private static func t(_ table: Table) -> String {

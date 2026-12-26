@@ -29,8 +29,6 @@ struct CloseButton: View {
             }
         } label: {
             CloseButtonIcon()
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Close"))

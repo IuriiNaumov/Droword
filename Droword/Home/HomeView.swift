@@ -129,6 +129,11 @@ struct HomeView: View {
     }
 
     private var pathLine: String {
+        if learningPath.isFinished {
+            return learningPath.hasFreeCheck
+                ? String(localized: "Path done! Check your level")
+                : String(localized: "Path done! 12 more steps are ready")
+        }
         guard let next = learningPath.nextStep else {
             return String(localized: "Your path: grammar, phrases, listening")
         }
@@ -145,7 +150,11 @@ struct HomeView: View {
         }
         if showHomeReading,
            network.isConnected,
-           store.words.filter({ $0.translation?.isEmpty == false }).count >= 3 {
+           StoryWordPicker.candidates(
+               from: store.words,
+               learningLanguage: languageStore.learningLanguage,
+               preferredTags: []
+           ).count >= 3 {
             items.append(.init(id: "reading", icon: "book.pages", title: String(localized: "Reading"), subtitle: DuoChaosCopy.readingSubtitle()) {
                 showStory = true
             })
@@ -154,7 +163,8 @@ struct HomeView: View {
             let packsReady = WordPacksHome.availableCount(
                 learning: languageStore.learningLanguage,
                 native: languageStore.nativeLanguage,
-                words: store.words
+                words: store.words,
+                online: network.isConnected
             )
             if packsReady > 0 {
                 items.append(.init(id: "packs", icon: "rectangle.stack", title: String(localized: "Word Packs"), subtitle: RussianPlural.packsReady(packsReady)) {
@@ -1029,18 +1039,13 @@ struct HomeView: View {
     }
 
     private func enqueueSoftCover(_ cover: HomeSoftCover) {
-        guard !softCoverQueuedOrPresented(cover) else { return }
-        softCoverQueue.append(cover)
-        softCoverQueue.sort { $0.priority < $1.priority }
+        HomeSoftCover.enqueue(cover, into: &softCoverQueue, presented: presentedSoftCover)
         presentNextSoftCoverIfNeeded()
     }
 
     private func presentNextSoftCoverIfNeeded() {
-        guard presentedSoftCover == nil else { return }
-        guard activeMilestone == nil else { return }
-        guard !hardCoverBlocking else { return }
-        guard let next = softCoverQueue.first else { return }
-        softCoverQueue.removeFirst()
+        let blocked = activeMilestone != nil || hardCoverBlocking
+        guard let next = HomeSoftCover.next(from: &softCoverQueue, presented: presentedSoftCover, blocked: blocked) else { return }
         presentedSoftCover = next
     }
 

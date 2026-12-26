@@ -51,8 +51,6 @@ struct DrowordApp: App {
 
     @AppStorage(AppStorageKeys.appAppearance) private var storedAppearance: String = AppAppearance.system.rawValue
     @AppStorage(AppStorageKeys.isPremium) private var isPremium: Bool = false
-    @AppStorage(AppStorageKeys.hasUsedTrial) private var hasUsedTrial: Bool = false
-    @AppStorage(AppStorageKeys.trialStartDate) private var trialStartDate: String = ""
     @Environment(\.scenePhase) private var scenePhase
     @State private var languageCode = AppLanguage.code
 
@@ -293,48 +291,24 @@ struct DrowordApp: App {
     }
 
     private func checkTrialPeriod() {
-        let df = DateFormatting.dayFormatter
-
-        if !hasUsedTrial, let keychainDate = TrialKeychain.loadStartDate() {
-            hasUsedTrial = true
-            trialStartDate = keychainDate
-        }
-
-        guard hasUsedTrial, !trialStartDate.isEmpty,
-              let start = df.date(from: trialStartDate) else { return }
-
-        let daysSinceStart = Calendar.current.dateComponents([.day], from: start, to: Date()).day ?? 0
-        if daysSinceStart > 7 && isPremium {
-            let hasPurchased = UserDefaults.standard.bool(forKey: "hasRealPurchase")
-            if !hasPurchased {
-                isPremium = false
-                UserDefaults.standard.set(false, forKey: AppStorageKeys.seasonalEffectsEnabled)
-                if let savedPalette = UserDefaults.standard.string(forKey: "appThemePalette"),
-                   savedPalette != ThemeStore.Palette.colorful.rawValue {
-                    UserDefaults.standard.set(ThemeStore.Palette.colorful.rawValue, forKey: "appThemePalette")
-                }
-            }
-        }
+        guard !UITestSeed.isActive else { return }
+        TrialPeriod.reconcile(keychainStart: TrialKeychain.loadStartDate())
     }
 
     private func handleIncomingURL(_ url: URL) {
-        if let payload = SharedWordLink.payload(from: url) {
+        guard let link = IncomingLink.parse(url) else { return }
+        switch link {
+        case .sharedWord(let payload):
             SplashGate.skip = true
             SplashGate.pendingSharedCard = payload
             NotificationCenter.default.post(name: .skipSplash, object: nil)
             NotificationCenter.default.post(name: .sharedCardReceived, object: nil)
-            return
-        }
-        if let list = SharedWordLink.listPayload(from: url) {
+        case .sharedList(let list):
             SplashGate.skip = true
             SplashGate.pendingSharedList = list
             NotificationCenter.default.post(name: .skipSplash, object: nil)
             NotificationCenter.default.post(name: .sharedCardReceived, object: nil)
-            return
-        }
-        guard url.scheme == "droword" else { return }
-        let host = url.host ?? ""
-        if host == "extract" {
+        case .extract:
             SharedScanInbox.clear()
             let defaults = UserDefaults(suiteName: "group.com.droword.shared")
             let text = defaults?.string(forKey: "pendingSharedText") ?? ""
@@ -344,44 +318,32 @@ struct DrowordApp: App {
                 object: nil,
                 userInfo: ["text": text]
             )
-            return
-        }
-        if host == "scan" {
+        case .scan:
             SplashGate.skip = true
             SplashGate.pendingScan = true
             NotificationCenter.default.post(name: .skipSplash, object: nil)
             NotificationCenter.default.post(name: .openScan, object: nil)
-            return
-        }
-        if host == "add" {
+        case .add(let linkWord):
             SharedScanInbox.clear()
-            let word = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-                .queryItems?.first(where: { $0.name == "word" })?.value ?? ""
             let defaults = UserDefaults(suiteName: "group.com.droword.shared")
+            let pending = defaults?.string(forKey: "pendingSharedWord") ?? ""
+            defaults?.removeObject(forKey: "pendingSharedWord")
+            let word = linkWord.isEmpty ? pending : linkWord
             SplashGate.skip = true
             SplashGate.pendingAddWord = word
             NotificationCenter.default.post(name: .skipSplash, object: nil)
-            if word.isEmpty, let pending = defaults?.string(forKey: "pendingSharedWord"), !pending.isEmpty {
-                defaults?.removeObject(forKey: "pendingSharedWord")
-                NotificationCenter.default.post(
-                    name: .sharedWordReceived,
-                    object: nil,
-                    userInfo: ["word": pending]
-                )
-            } else {
-                NotificationCenter.default.post(
-                    name: .sharedWordReceived,
-                    object: nil,
-                    userInfo: ["word": word]
-                )
-            }
-            return
+            NotificationCenter.default.post(
+                name: .sharedWordReceived,
+                object: nil,
+                userInfo: ["word": word]
+            )
+        case .other(let host):
+            NotificationCenter.default.post(
+                name: .openFromWidget,
+                object: nil,
+                userInfo: ["host": host]
+            )
         }
-        NotificationCenter.default.post(
-            name: .openFromWidget,
-            object: nil,
-            userInfo: ["host": host]
-        )
     }
 }
 
