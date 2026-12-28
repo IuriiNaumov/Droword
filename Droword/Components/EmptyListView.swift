@@ -26,6 +26,7 @@ struct EmptyListView: View {
                         illustration
                     } else if let icon, let art = StickerArt(systemName: icon) {
                         StickerIcon(art: art, size: 150)
+                        .stickerMotion(delay: 0.05)
                     } else if let icon {
                         HaloIcon(symbol: icon, color: themeStore.iconAccent, size: 168)
                     }

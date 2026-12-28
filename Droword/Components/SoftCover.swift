@@ -20,8 +20,17 @@ struct SoftCoverHero: View {
     let systemName: String
     let color: Color
     var iconScale: CGFloat = 1
+    var animated = true
 
     var body: some View {
+        if animated {
+            symbol.stickerMotion(delay: 0.08)
+        } else {
+            symbol
+        }
+    }
+
+    private var symbol: some View {
         StickerSymbol(systemName: systemName, size: 76, color: color)
             .scaleEffect(iconScale)
     }

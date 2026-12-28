@@ -111,7 +111,8 @@ struct MilestoneCelebrationView: View {
                         StarBurst(trigger: burst, radius: 112, starSize: 24, ringColor: themeStore.mainAccentColor)
                         SoftCoverHero(
                             systemName: milestone.symbol,
-                            color: themeStore.iconAccent
+                            color: themeStore.iconAccent,
+                            animated: false
                         )
                         .scaleEffect(1.5)
                         .scaleEffect(x: 1 / squash, y: squash, anchor: .bottom)

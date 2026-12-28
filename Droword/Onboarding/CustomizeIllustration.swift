@@ -12,15 +12,19 @@ struct CustomizeIllustration: View {
     var body: some View {
         ZStack {
             StickerStar(tone: .gold, size: size * 0.16)
+                .stickerTwinkle(phase: 0, delay: 0.3)
                 .offset(x: size * 0.33 + px * 0.1, y: -size * 0.25 + py * 0.05)
 
             StickerStar(tone: .pink, size: size * 0.11)
+                .stickerTwinkle(phase: 1.6, delay: 0.38)
                 .offset(x: -size * 0.34 + px * 0.06, y: -size * 0.22 + py * 0.04)
 
             StickerStar(tone: .purple, size: size * 0.13)
+                .stickerTwinkle(phase: 3.1, delay: 0.46)
                 .offset(x: -size * 0.28 + px * 0.05, y: size * 0.24 + py * 0.03)
 
             StickerStar(tone: .blue, size: size * 0.09)
+                .stickerTwinkle(phase: 4.6, delay: 0.54)
                 .offset(x: size * 0.30 + px * 0.05, y: size * 0.25 + py * 0.03)
 
             HStack(spacing: size * 0.045) {
@@ -31,10 +35,10 @@ struct CustomizeIllustration: View {
                         .offset(y: index == 1 ? -size * 0.02 : size * 0.01)
                 }
             }
+            .stickerMotion(delay: 0.05)
             .offset(x: px * 0.08, y: py * 0.05)
         }
         .frame(width: size, height: size)
-        .allowsHitTesting(false)
     }
 }
 

@@ -24,6 +24,7 @@ struct PracticeEmptyContent: View {
                     illustration
                 } else if let art = StickerArt(systemName: icon) {
                     StickerIcon(art: art, size: 150)
+                        .stickerMotion(delay: 0.05)
                 } else {
                     HaloIcon(symbol: icon, color: themeStore.iconAccent, size: 168)
                 }

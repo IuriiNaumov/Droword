@@ -7,10 +7,14 @@ struct SplashView: View {
     var onFinished: () -> Void
 
     @State private var shown = false
-    @State private var eyesOpen = false
-    @State private var gaze: CGFloat = 0
-    @State private var winking = false
+    @State private var open = false
+    @State private var wordIndex: Int?
+    @State private var snap = false
+    @State private var burst = 0
+    @State private var wordmark = false
     @State private var leaving = false
+
+    static let words = ["hola", "bonjour", "привет", "hello"]
 
     private let quoteWidth: CGFloat = 58
 
@@ -24,83 +28,103 @@ struct SplashView: View {
         colorScheme == .dark ? .white : Color(hex: "#16161D")
     }
 
+    private var gap: CGFloat {
+        open ? 176 : quoteWidth * 0.448
+    }
+
     var body: some View {
         ZStack {
             splashBg.ignoresSafeArea()
 
-            HStack(spacing: quoteWidth * 0.448) {
-                quote(winks: false)
-                quote(winks: true)
-                    .rotationEffect(.degrees(winking ? -6 : 0), anchor: .bottom)
+            VStack(spacing: 22) {
+                ZStack {
+                    StarBurst(trigger: burst, radius: 110, starSize: 20, ringColor: Color("AccentBlue"))
+                    HStack(spacing: 0) {
+                        quote
+                            .rotationEffect(.degrees(open ? -8 : 0), anchor: .bottomTrailing)
+                        ZStack {
+                            if let wordIndex {
+                                Text(verbatim: Self.words[wordIndex])
+                                    .font(.custom("Onest-ExtraBold", size: 34))
+                                    .foregroundStyle(Color("AccentBlue"))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.5)
+                                    .fixedSize()
+                                    .id(wordIndex)
+                                    .transition(.asymmetric(
+                                        insertion: .scale(scale: 0.3).combined(with: .opacity).combined(with: .offset(y: 10)),
+                                        removal: .scale(scale: 1.2).combined(with: .opacity).combined(with: .offset(y: -10))
+                                    ))
+                            }
+                        }
+                        .frame(width: gap)
+                        quote
+                            .rotationEffect(.degrees(open ? 8 : 0), anchor: .bottomLeading)
+                    }
+                    .scaleEffect(snap ? 1.12 : 1)
+                }
+
+                Text(verbatim: "droword")
+                    .font(.custom("Onest-ExtraBold", size: 30))
+                    .tracking(-0.4)
+                    .foregroundStyle(inkColor)
+                    .opacity(wordmark ? 1 : 0)
+                    .offset(y: wordmark ? 0 : 12)
+                    .scaleEffect(wordmark ? 1 : 0.8)
             }
-            .scaleEffect(leaving ? 1.12 : (shown ? 1 : 0.6))
-            .offset(y: shown ? 0 : 14)
+            .scaleEffect(leaving ? 1.1 : (shown ? 1 : 0.6))
             .opacity(leaving ? 0 : (shown ? 1 : 0))
         }
         .allowsHitTesting(false)
         .task { await play() }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Droword"))
+        .accessibilityLabel(Text(verbatim: "Droword"))
     }
 
-    private func quote(winks: Bool) -> some View {
+    private var quote: some View {
         QuoteGlyph()
             .fill(inkColor)
             .frame(width: quoteWidth, height: quoteHeight)
-            .overlay(alignment: .topLeading) {
-                eye(winks: winks)
-            }
-    }
-
-    private func eye(winks: Bool) -> some View {
-        let holeWidth = quoteWidth * 0.367
-        let holeHeight = quoteHeight * 0.277
-        let pupilWidth = quoteWidth * 0.28
-        let pupilHeight = quoteWidth * 0.35
-        let closed = winks && winking
-        return ZStack(alignment: .top) {
-            Ellipse()
-                .fill(inkColor)
-                .frame(width: pupilWidth, height: pupilHeight)
-                .scaleEffect(x: eyesOpen ? 1 : 0.01, y: eyesOpen ? (closed ? 0.01 : 1) : 0.01)
-                .offset(x: gaze * holeWidth * 0.14, y: holeHeight * 0.53 - pupilHeight / 2)
-            UnevenRoundedRectangle(bottomTrailingRadius: holeHeight * 0.4)
-                .fill(inkColor)
-                .frame(width: holeWidth + 2, height: holeHeight * 0.8 + 1)
-                .offset(x: -1, y: -1)
-                .scaleEffect(x: 1, y: closed ? 1 : 0.001, anchor: .top)
-        }
-        .frame(width: holeWidth, height: holeHeight, alignment: .topLeading)
-        .offset(x: quoteWidth * 0.633, y: quoteHeight * 0.263)
     }
 
     @MainActor
     private func play() async {
         if reduceMotion {
-            eyesOpen = true
-            withAnimation(.easeOut(duration: 0.2)) { shown = true }
-            try? await Task.sleep(for: .milliseconds(700))
+            withAnimation(.easeOut(duration: 0.25)) {
+                shown = true
+                wordmark = true
+            }
+            try? await Task.sleep(for: .milliseconds(800))
             onFinished()
             return
         }
 
-        try? await Task.sleep(for: .milliseconds(120))
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.6)) { shown = true }
-        try? await Task.sleep(for: .milliseconds(320))
-
-        withAnimation(.spring(response: 0.22, dampingFraction: 0.55)) { eyesOpen = true }
+        try? await Task.sleep(for: .milliseconds(100))
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.62)) {
+            shown = true
+            open = true
+        }
         try? await Task.sleep(for: .milliseconds(260))
 
-        withAnimation(.easeInOut(duration: 0.16)) { gaze = -1 }
-        try? await Task.sleep(for: .milliseconds(200))
-        withAnimation(.easeInOut(duration: 0.18)) { gaze = 0.6 }
-        try? await Task.sleep(for: .milliseconds(200))
+        for index in Self.words.indices {
+            Haptics.sparkleTick()
+            withAnimation(.spring(response: 0.26, dampingFraction: 0.6)) { wordIndex = index }
+            try? await Task.sleep(for: .milliseconds(240))
+        }
+
+        withAnimation(.easeIn(duration: 0.12)) { wordIndex = nil }
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.58)) { open = false }
+        try? await Task.sleep(for: .milliseconds(170))
 
         Haptics.softTap()
-        withAnimation(.easeIn(duration: 0.09)) { winking = true }
-        try? await Task.sleep(for: .milliseconds(230))
-        withAnimation(.spring(response: 0.24, dampingFraction: 0.5)) { winking = false }
-        try? await Task.sleep(for: .milliseconds(300))
+        burst += 1
+        withAnimation(.spring(response: 0.2, dampingFraction: 0.45)) { snap = true }
+        try? await Task.sleep(for: .milliseconds(120))
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.55)) {
+            snap = false
+            wordmark = true
+        }
+        try? await Task.sleep(for: .milliseconds(620))
 
         withAnimation(.easeIn(duration: 0.2)) { leaving = true }
         try? await Task.sleep(for: .milliseconds(160))

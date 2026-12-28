@@ -140,12 +140,14 @@ struct HaloIcon: View {
 struct EmptyDictionaryArt: View {
     var body: some View {
         StickerIcon(art: .cards, size: 150)
+            .stickerMotion(delay: 0.05)
     }
 }
 
 struct EmptyPracticeArt: View {
     var body: some View {
         StickerBulb(size: 150)
+            .stickerMotion(delay: 0.05)
     }
 }
 
