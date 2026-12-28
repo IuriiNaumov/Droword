@@ -38,7 +38,7 @@ Personal dictionary + SRS language app (SwiftUI). AI via Cloudflare Worker. Full
 - Put new `@AppStorage` keys in `AppStorageKeys`.
 - Leave worker CEFR/script prompt rules intact unless the task is explicitly about them.
 - Home: one lesson hero (`DailyLessonCard`); due reviews live inside the lesson queue.
-- Splash: the two quote marks open wide, greetings in four languages pop in between them in the brand violet, then the quotes snap shut into the logo with a sticker-star burst and «droword» rises under it. Reduce Motion: a short fade.
+- Splash: words only — greetings in four languages pop in one after another in the brand violet, then «droword» lands last in ink. No quotes, stars, or bursts. Reduce Motion: a short fade.
 - Green Owl only: white pages (`appBg`), gray blocks (`cardBg` `#F7F7F7`), `duo3DStyle` CTAs, `cardRadius`/`chipRadius`. No gray stroke borders on Duo cards.
 - Practice correct/wrong = toast greens/reds (`successStrong` / `errorStrong` → `accentGreen` / `accentRed`).
 - Empty states: tip + strong Add CTA (`EmptyListView` / `PracticeEmptyContent`).
