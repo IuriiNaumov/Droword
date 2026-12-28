@@ -8,8 +8,8 @@ struct ProFeatureIconCluster: View {
         (.classic, 0, -96, 86),
         (.owl, -86, 4, 72),
         (.pixel, 86, 4, 72),
-        (.crystal, -40, 104, 60),
-        (.wordLime, 40, 104, 60)
+        (.sticker, -40, 104, 60),
+        (.aura, 40, 104, 60)
     ]
 
     var body: some View {

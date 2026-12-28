@@ -3,12 +3,16 @@ import SwiftUI
 struct HapticSettingsView: View {
     @EnvironmentObject private var themeStore: ThemeStore
     @AppStorage(AppStorageKeys.hapticFeel) private var hapticFeel: String = HapticFeel.soft.rawValue
+    @AppStorage(AppStorageKeys.soundEffects) private var soundEffects: Bool = true
 
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 20) {
                 Text("Haptics")
                     .sheetTitle()
+
+                soundRow
+                    .padding(.horizontal)
 
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(HapticFeel.allCases) { feel in
@@ -27,6 +31,39 @@ struct HapticSettingsView: View {
         }
         .navigationBarBackButtonHidden(true)
         .enableSwipeBack()
+    }
+
+    private var soundRow: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "speaker.wave.2")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(themeStore.mainText)
+                .frame(width: 22)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Sound effects")
+                    .font(themeStore.medium(16))
+                    .foregroundStyle(themeStore.mainText)
+                Text("Short sounds for answers and finished lessons. Quiet when the phone is on silent.")
+                    .font(themeStore.regular(13))
+                    .foregroundStyle(themeStore.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            Toggle("", isOn: $soundEffects)
+                .labelsHidden()
+                .tint(themeStore.mainAccentColor)
+                .accessibilityLabel(Text("Sound effects"))
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
+                .fill(themeStore.isGlass ? Color.clear : themeStore.cardBg)
+        )
+        .modifier(GlassCardModifier(isGlass: themeStore.isGlass, cornerRadius: themeStore.cardRadius))
+        .onChange(of: soundEffects) { _, isOn in
+            if isOn { SoundFX.correct0.play() }
+        }
     }
 
     private func hapticRow(_ feel: HapticFeel) -> some View {

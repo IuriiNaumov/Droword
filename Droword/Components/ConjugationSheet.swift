@@ -3,6 +3,7 @@ import SwiftUI
 struct ConjugationSheet: View {
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var languageStore: LanguageStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var store: WordsStore
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AppStorageKeys.isPremium) private var isPremium: Bool = false
@@ -19,6 +20,7 @@ struct ConjugationSheet: View {
         case finished
     }
 
+    @State private var panelTitle = ""
     @State private var phase: Phase = .loading
     @State private var tenses: [ConjugationTense] = []
     @State private var drill: [ConjugationDrill.Item] = []
@@ -34,19 +36,33 @@ struct ConjugationSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    header
-                    content
+            Group {
+                if phase == .loading {
+                    loadingView
+                } else {
+                    CenteredPage(centered: phase != .table, spacing: 20) {
+                        header
+                    } content: {
+                        content
+                    }
                 }
-                .padding(.horizontal, DesignSpacing.screenInset)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
-                .frame(maxWidth: 560)
-                .frame(maxWidth: .infinity)
             }
             .background(themeStore.appBg.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom) { footer }
+            .safeAreaInset(edge: .bottom) {
+                Group {
+                    if phase == .drill, status != .normal {
+                        QuizAnswerPanel(
+                            outcome: status == .wrong ? .wrong : (status == .almost ? .almost : .correct),
+                            title: panelTitle,
+                            onContinue: next
+                        )
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    } else {
+                        footer
+                    }
+                }
+                .animation(.spring(response: 0.38, dampingFraction: 0.82), value: status)
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
@@ -63,29 +79,31 @@ struct ConjugationSheet: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Conjugation")
-                .font(themeStore.display(28))
-                .foregroundStyle(themeStore.mainText)
-            if let word {
-                Text(verbatim: [word.word, word.translation].compactMap { $0 }.joined(separator: " — "))
-                    .font(themeStore.regular(16))
-                    .foregroundStyle(themeStore.secondaryText)
-            }
+        PageTitle(
+            title: Text("Conjugation"),
+            subtitle: word.map { Text(verbatim: [$0.word, $0.translation].compactMap { $0 }.joined(separator: " — ")) }
+        )
+    }
+
+    private var loadingView: some View {
+        VStack(spacing: 16) {
+            ProgressView()
+                .controlSize(.large)
+            Text("Looking up the forms…")
+                .font(themeStore.medium(15))
+                .foregroundStyle(themeStore.secondaryText)
+                .multilineTextAlignment(.center)
+                .storyShimmer(active: !reduceMotion)
         }
+        .padding(.horizontal, DesignSpacing.screenInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder
     private var content: some View {
         switch phase {
         case .loading:
-            HStack(spacing: 10) {
-                ProgressView()
-                Text("Looking up the forms…")
-                    .font(themeStore.regular(15))
-                    .foregroundStyle(themeStore.secondaryText)
-            }
-            .padding(.top, 24)
+            EmptyView()
         case .notVerb:
             message("This doesn't look like a verb, so there's nothing to conjugate.")
         case .failed:
@@ -209,8 +227,8 @@ struct ConjugationSheet: View {
                 }
                 .buttonStyle(Duo3DButtonStyle())
             case .drill:
-                Button(action: status == .normal ? check : next) {
-                    Text(status == .normal ? "Check" : "Continue")
+                Button(action: check) {
+                    Text("Check")
                         .duo3DStyle(themeStore.mainAccentColor, isDisabled: status == .normal && answer.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 .buttonStyle(Duo3DButtonStyle())
@@ -304,14 +322,17 @@ struct ConjugationSheet: View {
         case .normal:
             return
         case .correct:
+            panelTitle = DuoChaosCopy.correct()
             status = .correct
             correctCount += 1
             Haptics.quizCorrect(streak: correctCount)
         case .almost:
+            panelTitle = DuoChaosCopy.almost()
             status = .almost
             correctCount += 1
             Haptics.quizAlmost()
         case .wrong:
+            panelTitle = DuoChaosCopy.wrongReveal(drill[drillIndex].form)
             status = .wrong
             Haptics.quizWrong()
         }

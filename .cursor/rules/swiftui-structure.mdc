@@ -22,3 +22,21 @@ Reuse goes in `Helpers/` or `Domain/`, not copied into the view.
 - Formatting, matching, scheduling, and other pure functions live next to the existing helper that owns that job.
 - A control used by two screens (`pixelFrame`, `duo3DStyle`, `FormTextField`) lives in `Helpers/` or `Components/`, and the screens call it.
 - Do not add a second copy of a button, chip, or text style inside a screen.
+
+## Page title
+
+Every page title and its subtitle are centered horizontally at the top: settings and sheets through `.sheetTitle()`, other pages through `PageTitle` (`Components/PageTitle.swift`: optional accent eyebrow, `display` title, `secondaryText` subtitle). The only exception is the two tab roots, Practice and Dictionary: their big `zoomerTitle(38)` stays on the left edge (Select sits on the right of Dictionary). Do not add any other left-aligned page title.
+
+## Page layout
+
+Quiz-like pages (Practice, Level check, a path step's exercises and question, Conjugation drill) follow one layout:
+
+- **Top:** the title and the progress (`N/total` + segmented bar) stay put at the top.
+- **Center:** the task (prompt, options, field, feedback, result) is centered vertically in the space that is left. Long content scrolls.
+- **Bottom:** actions are pinned to the bottom (`safeAreaInset(edge: .bottom)`): the primary button (Check / Continue), then a full-width secondary one (`duo3DSecondaryStyle`, e.g. «Don't know»). No plain text buttons under the options.
+
+Use `CenteredPage` (`Components/CenteredPage.swift`): `centered: true` pins the header and centers the content; `centered: false` is for reading pages (step intro, dialog, verb tables) that start at the top.
+
+## Loading
+
+A loading screen has no title. The animation sits in the middle of the screen with one short line under it (`medium(15)` / `secondaryText`, shimmer unless Reduce Motion), like `StoryWritingView` in Reading. Examples: `LevelCheckLoadingView`, `PackDealingView`, Scan's extracting state. Do not put a spinner under the page title at the top.

@@ -5,10 +5,12 @@ struct QuizComboBadge: View {
 
     let streak: Int
     var scale: CGFloat = 1
+    var message: String? = nil
 
     @State private var ring = false
 
     private var label: String {
+        if let message { return message }
         if streak >= 7 { return DuoChaosCopy.comboOnFire() }
         return "x\(streak)"
     }
@@ -27,7 +29,8 @@ struct QuizComboBadge: View {
                 .font(themeStore.bold(streak >= 7 ? 13 : 14))
                 .tracking(streak >= 7 ? 0.6 : 0)
                 .foregroundStyle(streak >= 7 ? Color.white : StreakFireStyle.red)
-                .contentTransition(.numericText())
+                .lineLimit(1)
+                .contentTransition(message == nil ? .numericText() : .opacity)
         }
         .padding(.horizontal, streak >= 7 ? 12 : 10)
         .padding(.vertical, 6)
@@ -49,6 +52,7 @@ struct QuizComboBadge: View {
             }
         }
         .scaleEffect(scale)
+        .animation(.spring(response: 0.42, dampingFraction: 0.7), value: message)
         .onAppear {
             guard streak >= 7 else { return }
             withAnimation(.easeOut(duration: 0.48)) {
@@ -60,7 +64,12 @@ struct QuizComboBadge: View {
 }
 
 #Preview {
-    QuizComboBadge(streak: 5)
-        .padding()
-        .environmentObject(ThemeStore())
+    VStack(spacing: 16) {
+        QuizComboBadge(streak: 5)
+        QuizComboBadge(streak: 5, message: "5 streak — Keep it up")
+        QuizComboBadge(streak: 7)
+        QuizComboBadge(streak: 10, message: "10 in a row. Unreal")
+    }
+    .padding()
+    .environmentObject(ThemeStore())
 }

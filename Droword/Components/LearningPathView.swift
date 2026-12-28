@@ -34,12 +34,16 @@ struct LearningPathView: View {
                         weakSection
                         roadSection
                     } else if path.isLoadingPath {
-                        HStack(spacing: 10) {
+                        VStack(spacing: 16) {
                             ProgressView()
+                                .controlSize(.large)
                             Text("Planning your path…")
-                                .font(themeStore.regular(15))
+                                .font(themeStore.medium(15))
                                 .foregroundStyle(themeStore.secondaryText)
+                                .multilineTextAlignment(.center)
                         }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 48)
                     } else {
                         failedCard
                     }
@@ -144,22 +148,20 @@ struct LearningPathView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Your path")
-                .font(themeStore.display(32))
-                .foregroundStyle(themeStore.mainText)
-            Text(verbatim: "\(languageStore.learningLanguage) · \(languageStore.learningLevel)")
-                .font(themeStore.regular(16))
-                .foregroundStyle(themeStore.secondaryText)
+        VStack(spacing: 6) {
+            PageTitle(
+                title: Text("Your path"),
+                subtitle: Text(verbatim: "\(languageStore.learningLanguage) · \(languageStore.learningLevel)")
+            )
             if path.hasPath {
-                ProgressView(value: Double(path.doneCount), total: Double(max(path.state.steps.count, 1)))
-                    .tint(themeStore.mainAccentColor)
+                QuizSegmentedBar.steps(path.stepsDone, current: path.nextStepIndex)
                     .padding(.top, 6)
                 Text("\(path.doneCount) of \(path.state.steps.count) steps")
                     .font(themeStore.regular(14))
                     .foregroundStyle(themeStore.secondaryText)
             }
         }
+        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder

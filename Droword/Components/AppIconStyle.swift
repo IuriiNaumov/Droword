@@ -4,23 +4,20 @@ import UIKit
 enum AppIconStyle: String, CaseIterable, Identifiable {
     case classic
     case christmas
-    case night
-    case grain
-    case neon
-    case aurora
-    case sun
-    case ocean
-    case forest
+    case sticker
+    case bauhaus
+    case riso
+    case comic
+    case closeup
+    case denim
+    case checker
+    case paper
+    case aura
+    case led
     case glass
     case owl
     case pixel
-    case crystal
     case pride
-    case wordInk
-    case wordPaper
-    case wordSky
-    case wordLime
-    case wordCoral
 
     var id: String { rawValue }
 
@@ -28,23 +25,20 @@ enum AppIconStyle: String, CaseIterable, Identifiable {
         switch self {
         case .classic: return String(localized: "Main")
         case .christmas: return String(localized: "Christmas")
-        case .night: return String(localized: "Night")
-        case .grain: return String(localized: "Grain")
-        case .neon: return String(localized: "Neon")
-        case .aurora: return String(localized: "Aurora")
-        case .sun: return String(localized: "Sun")
-        case .ocean: return String(localized: "Ocean")
-        case .forest: return String(localized: "Forest")
+        case .sticker: return String(localized: "Sticker")
+        case .bauhaus: return String(localized: "Bauhaus")
+        case .riso: return String(localized: "Riso")
+        case .comic: return String(localized: "Comic")
+        case .closeup: return String(localized: "Close-up")
+        case .denim: return String(localized: "Denim")
+        case .checker: return String(localized: "Checkerboard")
+        case .paper: return String(localized: "Paper")
+        case .aura: return String(localized: "Aura")
+        case .led: return String(localized: "LED")
         case .glass: return String(localized: "Liquid Glass")
         case .owl: return String(localized: "Green Owl")
         case .pixel: return String(localized: "8-bit")
-        case .crystal: return String(localized: "Crystal")
         case .pride: return "Pride"
-        case .wordInk: return String(localized: "Ink")
-        case .wordPaper: return String(localized: "Paper")
-        case .wordSky: return String(localized: "Sky")
-        case .wordLime: return String(localized: "Lime")
-        case .wordCoral: return String(localized: "Coral")
         }
     }
 
@@ -52,23 +46,20 @@ enum AppIconStyle: String, CaseIterable, Identifiable {
         switch self {
         case .classic: return "AppIconClassic"
         case .christmas: return nil
-        case .night: return "AppIconNight"
-        case .grain: return "AppIconGrain"
-        case .neon: return "AppIconNeon"
-        case .aurora: return "AppIconAurora"
-        case .sun: return "AppIconSun"
-        case .ocean: return "AppIconOcean"
-        case .forest: return "AppIconForest"
+        case .sticker: return "AppIconSticker"
+        case .bauhaus: return "AppIconBauhaus"
+        case .riso: return "AppIconRiso"
+        case .comic: return "AppIconComic"
+        case .closeup: return "AppIconCloseup"
+        case .denim: return "AppIconDenim"
+        case .checker: return "AppIconChecker"
+        case .paper: return "AppIconPaper"
+        case .aura: return "AppIconAura"
+        case .led: return "AppIconLED"
         case .glass: return "AppIconGlass"
         case .owl: return "AppIconOwl"
         case .pixel: return "AppIconPixel"
-        case .crystal: return "AppIconCrystal"
         case .pride: return "AppIconPride"
-        case .wordInk: return "AppIconWordInk"
-        case .wordPaper: return "AppIconWordPaper"
-        case .wordSky: return "AppIconWordSky"
-        case .wordLime: return "AppIconWordLime"
-        case .wordCoral: return "AppIconWordCoral"
         }
     }
 
@@ -83,23 +74,20 @@ enum AppIconStyle: String, CaseIterable, Identifiable {
         switch self {
         case .classic: return Color(hex: "#1C1C1E")
         case .christmas: return Color(hex: "#3BB54A")
-        case .night: return Color(hex: "#A78BFA")
-        case .grain: return Color(hex: "#8E8E93")
-        case .neon: return Color(hex: "#32D74B")
-        case .aurora: return Color(hex: "#7C3AED")
-        case .sun: return Color(hex: "#E85D2C")
-        case .ocean: return Color(hex: "#2EC4B6")
-        case .forest: return Color(hex: "#58CC02")
+        case .sticker: return Color(hex: "#7A5AF8")
+        case .bauhaus: return Color(hex: "#E8412C")
+        case .riso: return Color(hex: "#FF4F9A")
+        case .comic: return Color(hex: "#FFB000")
+        case .closeup: return Color(hex: "#7A5AF8")
+        case .denim: return Color(hex: "#2E4E86")
+        case .checker: return Color(hex: "#B9A6FF")
+        case .paper: return Color(hex: "#F2483D")
+        case .aura: return Color(hex: "#FF5FA2")
+        case .led: return Color(hex: "#7CFF6B")
         case .glass: return Color(hex: "#007AFF")
         case .owl: return Color(hex: "#58CC02")
         case .pixel: return Color(hex: "#E03131")
-        case .crystal: return Color(hex: "#7B6CFF")
         case .pride: return Color(hex: "#E40303")
-        case .wordInk: return Color(hex: "#1C1C1E")
-        case .wordPaper: return Color(hex: "#B9A98A")
-        case .wordSky: return Color(hex: "#3D72C4")
-        case .wordLime: return Color(hex: "#7CB518")
-        case .wordCoral: return Color(hex: "#E8457C")
         }
     }
 
@@ -109,7 +97,12 @@ enum AppIconStyle: String, CaseIterable, Identifiable {
     static var customizationCases: [AppIconStyle] { allCases }
 
     static func resolved(_ raw: String) -> AppIconStyle {
-        if raw == "ember" { return .sun }
+        if ["ember", "sun", "wordCoral", "jelly"].contains(raw) { return .comic }
+        if ["night", "ocean", "wordSky", "chrome"].contains(raw) { return .aura }
+        if ["grain", "wordInk", "neon"].contains(raw) { return .led }
+        if ["forest", "wordLime", "clay"].contains(raw) { return .closeup }
+        if ["wordPaper", "gold"].contains(raw) { return .paper }
+        if raw == "crystal" { return .glass }
         if raw == "anime" { return .classic }
         if ["progress", "gay", "bi", "trans", "lesbian"].contains(raw) { return .pride }
         if ["hearts", "glasses", "dizzy", "sleepy"].contains(raw) { return .classic }
@@ -230,7 +223,7 @@ enum AppIconChanger {
         AppIconArtwork(style: .classic, size: 72)
         AppIconArtwork(style: .owl, size: 72)
         AppIconArtwork(style: .pixel, size: 72)
-        AppIconArtwork(style: .crystal, size: 72)
+        AppIconArtwork(style: .sticker, size: 72)
     }
     .padding()
 }

@@ -212,9 +212,10 @@ struct AddWordView: View {
             }
         }
         .onAppear {
-            wordPlaceholder = String(localized: wordPlaceholders.randomElement() ?? "Enter a word")
-            translationPlaceholder = String(localized: translationPlaceholders.randomElement() ?? "Enter translation")
-            commentPlaceholder = String(localized: commentPlaceholders.randomElement() ?? "Add a memory hint")
+            let fixed = UITestSeed.isActive
+            wordPlaceholder = String(localized: (fixed ? wordPlaceholders.first : wordPlaceholders.randomElement()) ?? "Enter a word")
+            translationPlaceholder = String(localized: (fixed ? translationPlaceholders.first : translationPlaceholders.randomElement()) ?? "Enter translation")
+            commentPlaceholder = String(localized: (fixed ? commentPlaceholders.first : commentPlaceholders.randomElement()) ?? "Add a memory hint")
 
             if !initialWord.isEmpty && word.isEmpty {
                 word = initialWord

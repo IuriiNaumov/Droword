@@ -12,6 +12,7 @@ extension EnvironmentValues {
 }
 
 struct QuizFeedbackBadge: View {
+    @Environment(\.quizFeedbackInPanel) private var inPanel
     @State private var bounce: CGFloat = 0.85
     @State private var lockedText: String
 
@@ -25,6 +26,14 @@ struct QuizFeedbackBadge: View {
     }
 
     var body: some View {
+        if inPanel && StatusMark.Kind.from(systemName: icon) != nil {
+            EmptyView()
+        } else {
+            badge
+        }
+    }
+
+    private var badge: some View {
         AppToastChrome(icon: icon, text: lockedText, tint: color, inset: false, fullWidth: true)
             .scaleEffect(bounce)
             .transition(.opacity.combined(with: .scale(scale: 0.96)))

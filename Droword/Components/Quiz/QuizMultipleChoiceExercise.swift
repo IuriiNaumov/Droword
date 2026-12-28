@@ -144,12 +144,11 @@ struct QuizOptionButton: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                if hasAnswered && isThisCorrect {
+                if hasAnswered && isSelected {
+                    QuizPickedSticker(isCorrect: isThisCorrect, ringColor: themeStore.successStrong)
+                        .transition(.scale(scale: 0.2).combined(with: .opacity))
+                } else if hasAnswered && isThisCorrect {
                     StatusMark(kind: .correct, tint: themeStore.successStrong)
-                        .transition(.scale.combined(with: .opacity))
-                }
-                if hasAnswered && isSelected && !isThisCorrect {
-                    StatusMark(kind: .wrong, tint: themeStore.errorStrong)
                         .transition(.scale.combined(with: .opacity))
                 }
             }
@@ -210,4 +209,30 @@ struct QuizOptionButton: View {
     )
     .padding()
     .environmentObject(ThemeStore())
+}
+
+struct QuizPickedSticker: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let isCorrect: Bool
+    let ringColor: Color
+
+    @State private var burst = 0
+
+    var body: some View {
+        Color.clear
+            .frame(width: 22, height: 22)
+            .overlay {
+                StickerIcon(art: isCorrect ? .correct : .wrong, size: 34)
+                    .rotationEffect(.degrees(isCorrect ? -10 : 8))
+            }
+            .background {
+                if isCorrect {
+                    StarBurst(trigger: burst, radius: 44, starSize: 11, ringColor: ringColor)
+                }
+            }
+            .accessibilityHidden(true)
+            .onAppear {
+                if isCorrect && !reduceMotion { burst += 1 }
+            }
+    }
 }

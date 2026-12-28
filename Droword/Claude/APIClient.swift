@@ -30,13 +30,13 @@ enum APIClient {
         return String(bytes: encoded.map { $0 ^ mask }, encoding: .utf8) ?? ""
     }
 
-    static func makeRequest(endpoint: String, body: [String: Any]) throws -> URLRequest {
+    static func makeRequest(endpoint: String, body: [String: Any], timeout: TimeInterval = 15) throws -> URLRequest {
         guard let url = URL(string: "\(baseURL)/\(endpoint)") else {
             throw URLError(.badURL)
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.timeoutInterval = 15
+        request.timeoutInterval = timeout
         request.addValue("application/json", forHTTPHeaderField: "Content-Type")
         request.addValue(appKey, forHTTPHeaderField: "X-App-Key")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)

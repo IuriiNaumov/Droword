@@ -131,7 +131,7 @@ final class AudioLessonPlayer: ObservableObject {
     private func speak(_ text: String, language: String) async {
         guard !text.isEmpty, !Task.isCancelled else { return }
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: SpeechListener.localeIdentifier(for: language))
+        utterance.voice = AVSpeechSynthesisVoice(language: SpeechLocale.localeIdentifier(for: language))
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.95
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             let delegate = SpeechFinishDelegate { continuation.resume() }
@@ -169,11 +169,21 @@ final class AudioLessonPlayer: ObservableObject {
 
     private func updateNowPlaying() {
         guard index < items.count else { return }
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = [
+        var info: [String: Any] = [
             MPMediaItemPropertyTitle: items[index].word,
             MPMediaItemPropertyArtist: "Droword",
             MPNowPlayingInfoPropertyPlaybackRate: isPaused ? 0.0 : 1.0
         ]
+        if let artwork = Self.appIconArtwork() {
+            info[MPMediaItemPropertyArtwork] = artwork
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
+    private static func appIconArtwork() -> MPMediaItemArtwork? {
+        let style = AppIconChanger.currentStyle
+        guard let image = UIImage(named: style.alternateIconName ?? "AppIconChristmas") ?? UIImage(named: "AppIconChristmas") else { return nil }
+        return MPMediaItemArtwork(boundsSize: image.size) { _ in image }
     }
 
     private static func silentWAV(seconds: Double) -> Data? {
@@ -237,35 +247,38 @@ struct AudioLessonView: View {
     @State private var started = false
 
     var body: some View {
-        ZStack {
-            themeStore.appBg.ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                HStack {
+        NavigationStack {
+            ZStack {
+                themeStore.appBg.ignoresSafeArea()
+                lessonBody
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
                     CloseButton()
-                    Spacer()
                 }
-                .padding(.horizontal, DesignSpacing.screenInset)
-                .padding(.top, 8)
-
-                if !player.items.isEmpty, player.phase != .preparing {
-                    progress
-                        .padding(.horizontal, DesignSpacing.screenInset)
-                        .padding(.top, 12)
-                }
-
-                Spacer(minLength: 20)
-                content
-                    .padding(.horizontal, DesignSpacing.screenInset)
-                Spacer(minLength: 20)
-
-                footer
-                    .padding(.horizontal, DesignSpacing.screenInset)
-                    .padding(.bottom, 16)
             }
         }
         .onAppear(perform: begin)
         .onDisappear { player.stop() }
+    }
+
+    private var lessonBody: some View {
+        VStack(spacing: 0) {
+            if !player.items.isEmpty, player.phase != .preparing {
+                progress
+                    .padding(.horizontal, DesignSpacing.screenInset)
+                    .padding(.top, 12)
+            }
+
+            Spacer(minLength: 20)
+            content
+                .padding(.horizontal, DesignSpacing.screenInset)
+            Spacer(minLength: 20)
+
+            footer
+                .padding(.horizontal, DesignSpacing.screenInset)
+                .padding(.bottom, 16)
+        }
     }
 
     private var progress: some View {

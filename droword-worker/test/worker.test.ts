@@ -143,11 +143,22 @@ test("check-answer and level-check keep only usable data", async () => {
   assert.equal(check.mistakes[0].label, "Согласование");
   assert.equal((await handleCheckAnswer(post("/check-answer", { ...french, answer: "" }), env)).status, 400);
 
-  const questions = Array.from({ length: 12 }, (_, i) => ({ level: "B1", prompt: `Q${i}`, options: ["a", "b", "c"], answer: i < 3 ? "z" : "a" }));
-  fakeClaude([{ questions }]);
+  const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
+  const questions = Array.from({ length: 24 }, (_, i) => ({ level: levels[Math.floor(i / 4)], prompt: `Q${i} ___`, options: ["a", "b", "c"], answer: i % 4 === 0 && i < 12 ? "z" : "a" }));
+  fakeClaude([{ questions }, { good: questions.map((_, i) => i).filter((i) => i !== 23) }]);
   const level = await (await handleLevelCheck(post("/level-check", french), env)).json();
-  assert.equal(level.questions.length, 9);
-  fakeClaude([{ questions: questions.slice(0, 5) }, null]);
+  assert.equal(level.questions.length, 18);
+  assert.equal(level.questions.filter((q: any) => q.level === "C2").length, 3);
+  assert.equal(level.questions.some((q: any) => q.prompt.startsWith("Q23 ")), false);
+
+  const repeated = { level: "B1", prompt: "Если бы у меня было время, я ___ тебе помог.", options: ["помог бы", "помогу", "помогаю"], answer: "помог бы" };
+  fakeClaude([{ questions: [repeated, ...questions] }, null, null]);
+  const kept = await (await handleLevelCheck(post("/level-check", french), env)).json();
+  assert.equal(kept.questions.some((q: any) => q.prompt === repeated.prompt), false);
+
+  fakeClaude([{ questions }, { good: [0, 1, 2] }]);
+  assert.equal((await handleLevelCheck(post("/level-check", french), env)).status, 502);
+  fakeClaude([{ questions: questions.map((q) => ({ ...q, level: "B1" })) }, null, null]);
   assert.equal((await handleLevelCheck(post("/level-check", french), env)).status, 502);
 });
 

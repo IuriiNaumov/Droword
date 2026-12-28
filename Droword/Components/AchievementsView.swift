@@ -5,6 +5,7 @@ struct AchievementsView: View {
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var badgeStore: BadgeStore
     @Environment(\.dismiss) private var dismiss
+    var previewAllUnlocked: Bool = false
 
     private let columns = [
         GridItem(.flexible(), spacing: 12),
@@ -17,7 +18,8 @@ struct AchievementsView: View {
     }
 
     private var unlockedCount: Int {
-        visibleBadges.filter {
+        if previewAllUnlocked { return visibleBadges.count }
+        return visibleBadges.filter {
             badgeStore.isUnlocked($0, totalWords: store.totalWordsAdded)
         }.count
     }
@@ -51,8 +53,11 @@ struct AchievementsView: View {
                                 ForEach(badges) { badge in
                                     BadgeCardView(
                                         badge: badge,
-                                        currentProgress: badgeStore.progress(for: badge, totalWords: store.totalWordsAdded),
-                                        isUnlocked: badgeStore.isUnlocked(badge, totalWords: store.totalWordsAdded)
+                                        currentProgress: previewAllUnlocked
+                                            ? badge.requiredCount
+                                            : badgeStore.progress(for: badge, totalWords: store.totalWordsAdded),
+                                        isUnlocked: previewAllUnlocked
+                                            || badgeStore.isUnlocked(badge, totalWords: store.totalWordsAdded)
                                     )
                                 }
                             }

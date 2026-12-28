@@ -2,6 +2,7 @@ import Foundation
 
 enum AppStorageKeys {
     static let isPremium = "isPremium"
+    static let debugPremiumOverride = "debugPremiumOverride"
     static let hasRealPurchase = "hasRealPurchase"
     static let userName = "userName"
     static let appAppearance = "appAppearance"
@@ -80,6 +81,7 @@ enum AppStorageKeys {
     static let hasConfiguredLearningPreferences = "hasConfiguredLearningPreferences"
     static let lastLevelAdjustDay = "lastLevelAdjustDay"
     static let hapticFeel = "hapticFeel"
+    static let soundEffects = "soundEffects"
     static let customThemeAccentHex = "customThemeAccentHex"
     static let iCloudSyncEnabled = "iCloudSyncEnabled"
     static let practiceRotationCursor = "practiceRotationCursor"

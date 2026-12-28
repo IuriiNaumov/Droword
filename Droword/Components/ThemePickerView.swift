@@ -7,6 +7,7 @@ struct ThemePickerView: View {
     @State private var showPremiumWall = false
     @State private var customPickerColor: Color
     @State private var showPager = false
+    @State private var matchIcon: AppIconStyle?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
 
@@ -87,6 +88,10 @@ struct ThemePickerView: View {
             if new == .custom {
                 customPickerColor = Color(hex: themeStore.customAccentHex)
             }
+        }
+        .fullScreenCover(item: $matchIcon, onDismiss: { dismiss() }) { icon in
+            MatchIconPage(icon: icon)
+                .environmentObject(themeStore)
         }
         .fullScreenCover(isPresented: $showPremiumWall) {
             PremiumView(asWall: true)
@@ -177,7 +182,13 @@ struct ThemePickerView: View {
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
             themeStore.set(selectedPalette)
         }
-        dismiss()
+        if let icon = selectedPalette.matchingIcon,
+           icon != AppIconChanger.currentStyle,
+           UIApplication.shared.supportsAlternateIcons {
+            matchIcon = icon
+        } else {
+            dismiss()
+        }
     }
 
     private var availablePalettes: [ThemeStore.Palette] {

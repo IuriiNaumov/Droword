@@ -23,6 +23,7 @@ enum UITestSeed {
             MarketingSeed.apply()
             return
         }
+        seedProfile()
         seedWords()
         seedPath()
         seedPack()
@@ -72,6 +73,18 @@ enum UITestSeed {
         defaults.set(DateFormatting.todayString, forKey: AppStorageKeys.weekStripCelebratedDay)
         defaults.set(50, forKey: AppStorageKeys.lastCelebratedWordCount)
         defaults.removeObject(forKey: AppStorageKeys.dailyLessonDoneDismissedDay)
+    }
+
+    private static func seedProfile() {
+        let defaults = UserDefaults.standard
+        defaults.set("Alex", forKey: AppStorageKeys.userName)
+        defaults.set(false, forKey: AppStorageKeys.showHomeReading)
+        if let start = Calendar.current.date(byAdding: .day, value: -32, to: Date()) {
+            defaults.set(DateFormatting.dayFormatter.string(from: start), forKey: AppStorageKeys.firstUseDate)
+        }
+        for key in ["studyActivity.days", "StudyTimeTracker.sessions", "TagStore.tags", AppStorageKeys.studyTimeLog] {
+            defaults.removeObject(forKey: key)
+        }
     }
 
     private static func seedWords() {

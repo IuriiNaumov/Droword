@@ -180,6 +180,14 @@ final class QuizSessionManager: ObservableObject {
         for (i, item) in nonCloze.enumerated() {
             directionMap[item.id] = reversedFlags[i]
         }
+
+        if UITestSeed.isActive {
+            queue.sort { $0.word < $1.word }
+            for item in queue {
+                exerciseTypes[item.id] = .multipleChoice
+                directionMap[item.id] = false
+            }
+        }
     }
 
     func prepareLessonSession(
@@ -270,6 +278,7 @@ final class QuizSessionManager: ObservableObject {
         }
 
         if UITestSeed.isActive {
+            queue.sort { $0.word < $1.word }
             for item in queue {
                 exerciseTypes[item.id] = .multipleChoice
                 directionMap[item.id] = false
@@ -428,7 +437,7 @@ final class QuizSessionManager: ObservableObject {
 
         var seen = Set<String>()
         var unique: [String] = []
-        for item in pool.shuffled() {
+        for item in (UITestSeed.isActive ? pool.sorted() : pool.shuffled()) {
             let key = item.lowercased()
             if seen.insert(key).inserted {
                 unique.append(item)

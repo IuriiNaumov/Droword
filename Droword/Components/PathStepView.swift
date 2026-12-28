@@ -36,6 +36,7 @@ struct PathStepView: View {
     @State private var picked: [SentenceChip] = []
     @State private var answered = false
     @State private var answeredRight = false
+    @State private var panelTitle = ""
     @FocusState private var fieldFocused: Bool
 
     @State private var answerText = ""
@@ -61,28 +62,36 @@ struct PathStepView: View {
     @AppStorage(DailyLimitsManager.ttsKey) private var ttsUsedToday: Int = 0
 
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 18) {
-                header
-                body(for: phase)
-                    .id(phase)
-                    .transition(.asymmetric(
-                        insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.12)),
-                        removal: .identity
-                    ))
-            }
-            .padding(.horizontal, DesignSpacing.screenInset)
-            .padding(.top, 8)
-            .padding(.bottom, 24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity)
+        CenteredPage(centered: isCentered) {
+            header
+        } content: {
+            body(for: phase)
+                .id(phase)
+                .transition(.asymmetric(
+                    insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.12)),
+                    removal: .identity
+                ))
         }
         .scrollDismissesKeyboard(.interactively)
         .environment(\.quizCorrectFeedback, correctFeedback)
+        .environment(\.quizFeedbackInPanel, true)
         .solidTopEdge(themeStore.appBg)
         .background(themeStore.appBg.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom) { footer }
+        .safeAreaInset(edge: .bottom) {
+            Group {
+                if case .exercise = phase, answered {
+                    QuizAnswerPanel(
+                        outcome: answeredRight ? (typedStatus == .almost ? .almost : .correct) : .wrong,
+                        title: panelTitle,
+                        onContinue: { advance(from: phase) }
+                    )
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else {
+                    footer
+                }
+            }
+            .animation(.spring(response: 0.38, dampingFraction: 0.82), value: answered)
+        }
         .task { await load() }
     }
 
@@ -95,9 +104,18 @@ struct PathStepView: View {
         }
     }
 
+    private var isCentered: Bool {
+        switch phase {
+        case .intro, .dialog: return false
+        default: return true
+        }
+    }
+
     @ViewBuilder
     private var header: some View {
-        if isDrilling {
+        if phase == .loading {
+            EmptyView()
+        } else if isDrilling {
             drillHeader
         } else {
             fullHeader
@@ -105,18 +123,22 @@ struct PathStepView: View {
     }
 
     private var drillHeader: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
+        VStack(spacing: 8) {
+            VStack(spacing: 4) {
                 Text(stepLabel)
                     .font(themeStore.medium(13))
                     .foregroundStyle(themeStore.mainAccentColor)
-                Spacer(minLength: 8)
+                Text(verbatim: step.title)
+                    .font(themeStore.semibold(17))
+                    .foregroundStyle(themeStore.mainText)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 56)
+            .overlay(alignment: .topTrailing) {
                 streakMark
             }
-            Text(verbatim: step.title)
-                .font(themeStore.semibold(17))
-                .foregroundStyle(themeStore.mainText)
-                .lineLimit(2)
             progressBar
                 .padding(.top, 2)
         }
@@ -195,21 +217,11 @@ struct PathStepView: View {
     }
 
     private var fullHeader: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(stepLabel)
-                .font(themeStore.medium(13))
-                .foregroundStyle(themeStore.mainAccentColor)
-            Text(verbatim: step.title)
-                .font(themeStore.display(28))
-                .foregroundStyle(themeStore.mainText)
-                .fixedSize(horizontal: false, vertical: true)
-            if !step.goal.isEmpty, phase == .intro || phase == .loading {
-                Text(verbatim: step.goal)
-                    .font(themeStore.regular(16))
-                    .foregroundStyle(themeStore.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
+        PageTitle(
+            title: Text(verbatim: step.title),
+            subtitle: !step.goal.isEmpty && phase == .intro ? Text(verbatim: step.goal) : nil,
+            eyebrow: Text(stepLabel)
+        )
     }
 
     private var scoreTotal: Int {
@@ -236,23 +248,28 @@ struct PathStepView: View {
     private func body(for phase: Phase) -> some View {
         switch phase {
         case .loading:
-            HStack(spacing: 10) {
+            VStack(spacing: 16) {
                 ProgressView()
+                    .controlSize(.large)
                 Text("Preparing your step…")
-                    .font(themeStore.regular(15))
+                    .font(themeStore.medium(15))
                     .foregroundStyle(themeStore.secondaryText)
+                    .multilineTextAlignment(.center)
+                    .storyShimmer(active: !reduceMotion)
             }
-            .padding(.top, 24)
+            .frame(maxWidth: .infinity)
         case .failed:
             Text("Couldn't load this step. Check your connection and try again.")
                 .font(themeStore.regular(16))
                 .foregroundStyle(themeStore.secondaryText)
-                .padding(.top, 16)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
         case .limit:
             Text("You've used today's free AI cards. This drill opens again tomorrow, or right away with PRO.")
                 .font(themeStore.regular(16))
                 .foregroundStyle(themeStore.secondaryText)
-                .padding(.top, 16)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
         case .intro:
             if let content { intro(content) }
         case .dialog:
@@ -494,8 +511,7 @@ struct PathStepView: View {
                     .transition(.opacity)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .top)
-        .padding(.top, 40)
+        .frame(maxWidth: .infinity)
         .animation(.spring(response: 0.35, dampingFraction: 0.7), value: answered)
         .animation(.spring(response: 0.4, dampingFraction: 0.7), value: hintShown)
     }
@@ -783,10 +799,7 @@ struct PathStepView: View {
             case .exercise(let index):
                 if index < exercises.count {
                     let item = exercises[index]
-                    if answered {
-                        primary("Continue") { advance(from: phase) }
-                            .transition(.opacity.combined(with: .move(edge: .bottom)))
-                    } else if item.type != .choice {
+                    if !answered, item.type != .choice {
                         let empty = item.type == .type ? typed.trimmingCharacters(in: .whitespaces).isEmpty : picked.isEmpty
                         VStack(spacing: DesignSpacing.buttonGap) {
                             primary("Check", disabled: empty) { submit(item) }
@@ -924,7 +937,8 @@ struct PathStepView: View {
             fieldFocused = true
         case .choice:
             var seen = Set<String>()
-            options = item.options.filter { seen.insert($0).inserted }.shuffled()
+            let unique = item.options.filter { seen.insert($0).inserted }
+            options = UITestSeed.isActive ? unique : unique.shuffled()
         }
     }
 
@@ -1006,6 +1020,11 @@ struct PathStepView: View {
             logExerciseMistake(item)
         }
         fieldFocused = false
+        if right {
+            panelTitle = typedStatus == .almost ? DuoChaosCopy.almost() : (correctFeedback ?? DuoChaosCopy.correct())
+        } else {
+            panelTitle = DuoChaosCopy.wrongReveal(item.answer)
+        }
         withAnimation(.easeOut(duration: 0.2)) { answered = true }
     }
 

@@ -8,6 +8,7 @@ struct QuizProgressHeader: View {
     let hasAnswered: Bool
     let isCorrect: Bool
     let reward: (id: Int, text: String)?
+    var milestone: String? = nil
 
     var body: some View {
         VStack(spacing: 6) {
@@ -19,7 +20,7 @@ struct QuizProgressHeader: View {
                 Spacer()
 
                 if session.currentStreak >= 7 {
-                    QuizComboBadge(streak: session.currentStreak, scale: streakScale)
+                    QuizComboBadge(streak: session.currentStreak, scale: streakScale, message: milestone)
                         .id("on-fire")
                         .transition(.asymmetric(
                             insertion: .modifier(
@@ -32,7 +33,7 @@ struct QuizProgressHeader: View {
                             )
                         ))
                 } else if session.currentStreak >= 3 {
-                    QuizComboBadge(streak: session.currentStreak, scale: streakScale)
+                    QuizComboBadge(streak: session.currentStreak, scale: streakScale, message: milestone)
                         .id("combo")
                         .transition(.scale.combined(with: .opacity))
                 } else if session.currentStreak >= 2 {
@@ -68,12 +69,48 @@ struct QuizProgressHeader: View {
     }
 
     private var segmentedProgressBar: some View {
+        QuizSegmentedBar(
+            total: session.total,
+            answered: session.answeredCount,
+            results: session.orderedResults,
+            hasAnswered: hasAnswered,
+            isCorrect: isCorrect
+        )
+    }
+}
+
+struct QuizSegmentedBar: View {
+    @EnvironmentObject private var themeStore: ThemeStore
+
+    let total: Int
+    let answered: Int
+    let results: [Bool]
+    let hasAnswered: Bool
+    let isCorrect: Bool
+    var completed: [Bool]? = nil
+    var current: Int? = nil
+    var inset: CGFloat = 24
+
+    static func steps(_ completed: [Bool], current: Int?) -> QuizSegmentedBar {
+        QuizSegmentedBar(
+            total: completed.count,
+            answered: completed.filter { $0 }.count,
+            results: [],
+            hasAnswered: false,
+            isCorrect: false,
+            completed: completed,
+            current: current,
+            inset: 0
+        )
+    }
+
+    var body: some View {
         Group {
             if themeStore.isDuolingo {
                 GeometryReader { geo in
-                    let progress = session.total == 0
+                    let progress = total == 0
                         ? 0
-                        : CGFloat(min(session.answeredCount, session.total)) / CGFloat(session.total)
+                        : CGFloat(min(answered, total)) / CGFloat(total)
                     ZStack(alignment: .leading) {
                         Capsule(style: .continuous)
                             .fill(themeStore.dividerColor)
@@ -85,7 +122,7 @@ struct QuizProgressHeader: View {
                 .frame(height: 12)
             } else {
                 HStack(spacing: 2) {
-                    ForEach(0..<session.total, id: \.self) { index in
+                    ForEach(0..<total, id: \.self) { index in
                         RoundedRectangle(cornerRadius: 3, style: .continuous)
                             .fill(segmentColor(for: index))
                             .frame(height: 6)
@@ -94,19 +131,24 @@ struct QuizProgressHeader: View {
                 .frame(height: 6)
             }
         }
-        .padding(.horizontal, 24)
-        .animation(.easeInOut(duration: 0.3), value: session.answeredCount)
+        .padding(.horizontal, inset)
+        .animation(.easeInOut(duration: 0.3), value: answered)
         .animation(.easeInOut(duration: 0.3), value: hasAnswered)
     }
 
     private func segmentColor(for index: Int) -> Color {
-        if index < session.answeredCount {
-            if index < session.orderedResults.count {
-                return session.orderedResults[index] ? themeStore.successStrong : themeStore.errorStrong
+        if let completed {
+            if index < completed.count, completed[index] { return themeStore.successStrong }
+            if index == current { return themeStore.secondaryText.opacity(0.35) }
+            return themeStore.dividerColor.opacity(0.4)
+        }
+        if index < answered {
+            if index < results.count {
+                return results[index] ? themeStore.successStrong : themeStore.errorStrong
             }
             return themeStore.successStrong
         }
-        if index == session.answeredCount {
+        if index == answered {
             if hasAnswered {
                 return isCorrect ? themeStore.successStrong : themeStore.errorStrong
             }

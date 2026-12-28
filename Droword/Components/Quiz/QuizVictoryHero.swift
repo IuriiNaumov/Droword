@@ -8,26 +8,25 @@ struct QuizVictoryHero: View {
     let total: Int
     let isActive: Bool
     var onCountFinished: () -> Void = {}
+    var windStart: Date = .now
+    var tugStart: Date? = nil
+    var prizeScale: CGFloat = 1
+    var prizeBlur: CGFloat = 0
+    var prizeOffsetY: CGFloat = 0
+    var introBurst: Int = 0
+    var onPrizeFrame: (CGRect) -> Void = { _ in }
 
     @State private var landed = false
     @State private var burst = false
     @State private var shownCorrect = 0
     @State private var showPercent = false
     @State private var started = false
-    @State private var raysStart = Date()
 
     private var percentage: Int {
         total > 0 ? Int(round(Double(correct) / Double(total) * 100)) : 0
     }
 
-    private var art: StickerArt {
-        switch percentage {
-        case 100: return .crown
-        case 70...: return .trophy
-        case 40..<70: return .medal
-        default: return .brain
-        }
-    }
+    private var prize: VictoryPrize { VictoryPrize(correct: correct, total: total) }
 
     private var isBig: Bool { percentage >= 70 }
 
@@ -42,16 +41,19 @@ struct QuizVictoryHero: View {
     var body: some View {
         VStack(spacing: 18) {
             ZStack {
-                rays
                 burstStars
-                StickerIcon(art: art, size: 128)
-                    .scaleEffect(landed ? 1 : 0.2)
-                    .rotationEffect(.degrees(landed ? 0 : -24))
-                    .offset(y: landed ? 0 : -160)
-                    .opacity(landed ? 1 : 0)
-                    .modifier(IdleFloat(active: landed && !reduceMotion))
+                    .offset(y: prize == .trophy ? 0 : 30)
+                Color.clear
+                    .frame(width: WindMedal.size.width * 0.84, height: WindMedal.size.height * 0.84)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(QuizVictoryHero.space)) } action: { onPrizeFrame($0) }
+                VictoryPrizeView(prize: prize, start: windStart, tugStart: tugStart, moving: !reduceMotion)
+                    .scaleEffect(prizeScale, anchor: QuizVictoryHero.zoomAnchor)
+                    .blur(radius: prizeBlur)
+                    .offset(y: prizeOffsetY)
+                StarBurst(trigger: introBurst, radius: 170, starSize: 26, ringColor: themeStore.mainAccentColor)
+                    .offset(y: prizeOffsetY + (prize == .trophy ? 0 : 47))
             }
-            .frame(height: 230)
+            .frame(height: 240)
 
             VStack(spacing: 8) {
                 Text("\(shownCorrect)/\(total)")
@@ -77,24 +79,8 @@ struct QuizVictoryHero: View {
         .accessibilityLabel(Text("\(correct) of \(total) correct, \(percentage)%"))
     }
 
-    private var rays: some View {
-        TimelineView(.animation(paused: reduceMotion || !landed)) { timeline in
-            let turn = reduceMotion ? 0 : timeline.date.timeIntervalSince(raysStart) * 14
-            ZStack {
-                ForEach(0..<12, id: \.self) { index in
-                    RayWedge()
-                        .fill(scoreColor.opacity(index.isMultiple(of: 2) ? 0.16 : 0.07))
-                        .rotationEffect(.degrees(Double(index) * 30))
-                }
-            }
-            .frame(width: 300, height: 300)
-            .rotationEffect(.degrees(turn))
-            .mask(RadialGradient(colors: [.black, .black.opacity(0.6), .clear], center: .center, startRadius: 30, endRadius: 150))
-        }
-        .scaleEffect(landed ? 1 : 0.4)
-        .opacity(landed ? 1 : 0)
-        .allowsHitTesting(false)
-    }
+    static let space = "victoryFinish"
+    static let zoomAnchor = UnitPoint(x: 0.5, y: 0.7)
 
     private var burstStars: some View {
         ZStack {
@@ -115,7 +101,6 @@ struct QuizVictoryHero: View {
     private func start() {
         guard !started else { return }
         started = true
-        raysStart = Date()
 
         if reduceMotion {
             landed = true
@@ -123,6 +108,7 @@ struct QuizVictoryHero: View {
             shownCorrect = correct
             showPercent = true
             Haptics.success()
+            SoundFX.result(percentage: percentage).play()
             onCountFinished()
             return
         }
@@ -153,36 +139,9 @@ struct QuizVictoryHero: View {
                 showPercent = true
             }
             if isBig { Haptics.victoryFinale() } else { Haptics.success() }
+            SoundFX.result(percentage: percentage).play()
             onCountFinished()
         }
-    }
-}
-
-private struct RayWedge: Shape {
-    func path(in rect: CGRect) -> Path {
-        let center = CGPoint(x: rect.midX, y: rect.midY)
-        let radius = max(rect.width, rect.height) / 2
-        var path = Path()
-        path.move(to: center)
-        path.addArc(center: center, radius: radius, startAngle: .degrees(-7), endAngle: .degrees(7), clockwise: false)
-        path.closeSubpath()
-        return path
-    }
-}
-
-private struct IdleFloat: ViewModifier {
-    let active: Bool
-    @State private var up = false
-
-    func body(content: Content) -> some View {
-        content
-            .offset(y: up ? -6 : 0)
-            .onChange(of: active, initial: true) { _, isActive in
-                guard isActive else { return }
-                withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true).delay(0.6)) {
-                    up = true
-                }
-            }
     }
 }
 

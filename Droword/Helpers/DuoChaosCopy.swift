@@ -15,7 +15,7 @@ enum DuoChaosCopy {
 
     private static func line(_ tables: [[String: String]]) -> String {
         guard !tables.isEmpty else { return "" }
-        let i = Int.random(in: 0..<tables.count)
+        let i = UITestSeed.isActive ? 0 : Int.random(in: 0..<tables.count)
         return t(tables[i])
     }
 

@@ -175,27 +175,6 @@ struct QuizSessionTests {
 }
 
 @MainActor
-struct SpeechMatchTests {
-    @Test func acceptsTheWordWithOrWithoutItsArticle() {
-        #expect(SpeechListener.matches("le chat", target: "le chat"))
-        #expect(SpeechListener.matches("chat", target: "le chat"))
-        #expect(SpeechListener.matches("Écoute, l'école!", target: "l'école"))
-        #expect(SpeechListener.matches("das Haus", target: "Haus"))
-    }
-
-    @Test func forgivesSmallRecognitionSlips() {
-        #expect(SpeechListener.matches("la mason", target: "la maison"))
-    }
-
-    @Test func aDifferentWordContainingTheTargetDoesNotCount() {
-        #expect(!SpeechListener.matches("achat", target: "le chat"))
-        #expect(!SpeechListener.matches("un achat", target: "chat"))
-        #expect(!SpeechListener.matches("", target: "chat"))
-        #expect(!SpeechListener.matches("bonjour", target: "merci"))
-    }
-}
-
-@MainActor
 struct HighlightTests {
     private func highlighted(_ example: String, word: String, forms: [String] = []) -> [String] {
         let marked = HighlightedExample.make(example: example, word: word, forms: forms, highlightColor: .systemRed)
@@ -269,5 +248,29 @@ struct ConjugationDrillTests {
     @Test func formsThatIncludeThePronounStillMatch() {
         let item = ConjugationDrill.Item(tense: "Perfekt", person: "ich", form: "ich bin gegangen")
         #expect(ConjugationDrill.grade("ich bin gegangen", item: item) == .correct)
+    }
+}
+
+struct SoundFXTests {
+    @Test func countUpClimbsAndEndsOnTheTopTick() {
+        for total in [1, 3, 8, 12, 20] {
+            let ticks = (1...total).map { SoundFX.tick(step: $0, of: total) }
+            let indices = ticks.compactMap { SoundFX.allCases.firstIndex(of: $0) }
+            #expect(indices == indices.sorted())
+            #expect(ticks.last == .tick11)
+        }
+    }
+
+    @Test func resultTiersFollowTheScore() {
+        #expect(SoundFX.result(percentage: 100) == .resultPerfect)
+        #expect(SoundFX.result(percentage: 85) == .resultGreat)
+        #expect(SoundFX.result(percentage: 50) == .resultGood)
+        #expect(SoundFX.result(percentage: 10) == .resultTry)
+    }
+
+    @Test func everySoundShipsInTheBundle() {
+        for sound in SoundFX.allCases {
+            #expect(Bundle.main.url(forResource: sound.rawValue, withExtension: "wav") != nil, "\(sound.rawValue)")
+        }
     }
 }

@@ -26,29 +26,9 @@ struct ThemePreviewCard<Accessory: View>: View {
                 accessory()
             }
 
-            HStack(spacing: 10) {
-                miniCard
-                miniCard
-            }
-
-            HStack {
-                Capsule().fill(c.mainText.opacity(0.2)).frame(width: 72, height: 8)
-                Spacer()
-                Capsule()
-                    .fill(c.cardBg.opacity(0.95))
-                    .frame(width: 52, height: 30)
-                    .overlay(alignment: .trailing) {
-                        Circle()
-                            .fill(c.mainAccentColor)
-                            .padding(3)
-                    }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .background(plate)
-
-            wordCard(muted: false)
-            wordCard(muted: true)
+            lessonSkeleton
+            beyondSkeleton
+            wordSkeleton
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .top)
@@ -97,72 +77,90 @@ struct ThemePreviewCard<Accessory: View>: View {
         .allowsHitTesting(false)
     }
 
-    private var miniCard: some View {
+    private var lessonSkeleton: some View {
         let c = colors
-        let radius = blockRadius
-        return Color.clear
-            .frame(height: 64)
-            .background {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(c.isGlass ? Color.clear : c.cardBg.opacity(c.isDuolingo || c.isPixel ? 1 : 0.72))
+        let buttonRadius: CGFloat = c.isPixel ? 0 : (c.isDuolingo ? 12 : 14)
+        return VStack(alignment: .leading, spacing: 0) {
+            Capsule().fill(c.mainAccentColor.opacity(0.5)).frame(width: 44, height: 6)
+            Capsule().fill(c.mainText.opacity(0.32)).frame(width: 150, height: 10)
+                .padding(.top, 9)
+            Capsule().fill(c.secondaryText.opacity(0.25)).frame(width: 92, height: 6)
+                .padding(.top, 7)
+            HStack(spacing: 8) {
+                RoundedRectangle(cornerRadius: buttonRadius, style: .continuous)
+                    .fill(c.mainAccentColor)
+                    .frame(height: 40)
+                    .overlay {
+                        Capsule().fill(Color.white.opacity(0.7)).frame(width: 70, height: 6)
+                    }
             }
-            .modifier(GlassCardModifier(isGlass: c.isGlass, cornerRadius: radius))
-            .overlay {
-                if c.isPixel {
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(c.mainText, lineWidth: 2)
-                }
-            }
-            .overlay(alignment: .leading) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Capsule().fill(c.mainText.opacity(0.28)).frame(width: 40, height: 6)
-                    Capsule().fill(c.secondaryText.opacity(0.25)).frame(width: 56, height: 5)
-                }
-                .padding(.leading, 14)
-            }
-    }
-
-    private var plate: some View {
-        let c = colors
-        let radius = blockRadius
-        return RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(c.isGlass ? Color.clear : c.cardBg.opacity(c.isDuolingo || c.isPixel ? 1 : 0.55))
-            .modifier(GlassCardModifier(isGlass: c.isGlass, cornerRadius: radius))
-            .overlay {
-                if c.isPixel {
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(c.mainText, lineWidth: 2)
-                }
-            }
-    }
-
-    private func wordCard(muted: Bool) -> some View {
-        let c = colors
-        let radius: CGFloat = c.isPixel ? 0 : (c.isDuolingo ? 16 : 22)
-        return VStack(alignment: .leading, spacing: 8) {
-            Capsule()
-                .fill(c.mainAccentColor.opacity(muted ? 0.25 : 0.45))
-                .frame(width: muted ? 48 : 56, height: 7)
-            Text(muted ? "Ephemeral" : "Serendipity")
-                .font(c.bold(16))
-                .foregroundStyle(c.mainText.opacity(muted ? 0.55 : 1))
-            Text(muted ? "…" : "Счастливая случайность")
-                .font(c.regular(12))
-                .foregroundStyle(c.secondaryText)
+            .padding(.top, 14)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(c.isGlass ? Color.clear : c.cardBg.opacity(muted ? 0.85 : 1))
-        )
-        .modifier(GlassCardModifier(isGlass: c.isGlass, cornerRadius: radius))
-        .overlay {
-            if c.isPixel {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(c.mainText, lineWidth: 2)
+        .background(block)
+    }
+
+    private var beyondSkeleton: some View {
+        let c = colors
+        return VStack(spacing: 0) {
+            ForEach(0..<3, id: \.self) { index in
+                HStack(spacing: 12) {
+                    RoundedRectangle(cornerRadius: c.isPixel ? 0 : 8, style: .continuous)
+                        .fill(c.mainAccentColor.opacity(0.18))
+                        .frame(width: 26, height: 26)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Capsule().fill(c.mainText.opacity(0.3)).frame(width: [84, 64, 76][index], height: 7)
+                        Capsule().fill(c.secondaryText.opacity(0.22)).frame(width: [120, 96, 108][index], height: 5)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(c.secondaryText.opacity(0.5))
+                }
+                .frame(height: 44)
+                if index < 2 {
+                    Rectangle().fill(c.secondaryText.opacity(0.14)).frame(height: 1)
+                        .padding(.leading, 38)
+                }
             }
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 4)
+        .background(block)
+    }
+
+    private var wordSkeleton: some View {
+        let c = colors
+        return HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 0) {
+                Capsule().fill(c.accentBlue.opacity(0.3)).frame(width: 46, height: 14)
+                Capsule().fill(c.mainText.opacity(0.32)).frame(width: 120, height: 11)
+                    .padding(.top, 12)
+                Capsule().fill(c.secondaryText.opacity(0.28)).frame(width: 110, height: 6)
+                    .padding(.top, 9)
+            }
+            Spacer(minLength: 0)
+            Capsule().fill(c.mainAccentColor.opacity(0.4)).frame(width: 26, height: 6)
+                .padding(.top, 4)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 18)
+        .background(block)
+    }
+
+    private var block: some View {
+        let c = colors
+        let radius = blockRadius
+        return RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(c.isGlass ? Color.clear : c.cardBg)
+            .modifier(GlassCardModifier(isGlass: c.isGlass, cornerRadius: radius))
+            .overlay {
+                if c.isPixel {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .strokeBorder(c.mainText, lineWidth: 2)
+                }
+            }
     }
 }
 

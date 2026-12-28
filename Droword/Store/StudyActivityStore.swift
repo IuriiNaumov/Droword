@@ -141,11 +141,6 @@ final class StudyActivityStore: ObservableObject {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    func todaysLessonWordIDs(now: Date = Date()) -> [UUID] {
-        guard isLessonDone(on: now) else { return [] }
-        return (lastLesson?.wordIDs ?? []).compactMap(UUID.init(uuidString:))
-    }
-
     func rememberLessonMisses(_ ids: [UUID]) {
         UserDefaults.standard.set(ids.map(\.uuidString), forKey: carryoverKey)
     }

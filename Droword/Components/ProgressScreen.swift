@@ -81,8 +81,7 @@ struct PathProgressCard: View {
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    ProgressView(value: Double(path.doneCount), total: Double(max(path.state.steps.count, 1)))
-                        .tint(themeStore.mainAccentColor)
+                    QuizSegmentedBar.steps(path.stepsDone, current: path.nextStepIndex)
                     Text("\(path.doneCount) of \(path.state.steps.count) steps")
                         .font(themeStore.regular(14))
                         .foregroundStyle(themeStore.secondaryText)

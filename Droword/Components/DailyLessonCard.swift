@@ -7,7 +7,6 @@ struct DailyLessonCard: View {
     var onStart: () -> Void
     var onQuickStart: (() -> Void)? = nil
     var onListen: (() -> Void)? = nil
-    var onUseWords: (() -> Void)? = nil
     var onAddWords: (() -> Void)? = nil
     var onDismissDone: (() -> Void)? = nil
     var celebrate: Bool = false
@@ -15,7 +14,6 @@ struct DailyLessonCard: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var cardScale: CGFloat = 1
-    @State private var heartScale: CGFloat = 1
     @State private var glow = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var burst = 0
@@ -26,22 +24,9 @@ struct DailyLessonCard: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(plan.title)
-                            .font(themeStore.bold(22))
-                            .foregroundStyle(themeStore.mainText)
-
-                        if plan.isDone {
-                            Image(systemName: "heart.fill")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(themeStore.mainText)
-                                .scaleEffect(heartScale)
-                                .background {
-                                    StarBurst(trigger: burst, radius: 48, starSize: 14, ringColor: themeStore.mainAccentColor)
-                                }
-                                .accessibilityHidden(true)
-                        }
-                    }
+                    Text(plan.title)
+                        .font(themeStore.bold(22))
+                        .foregroundStyle(themeStore.mainText)
 
                     if !plan.subtitle.isEmpty {
                         Text(plan.subtitle)
@@ -240,20 +225,6 @@ struct DailyLessonCard: View {
                     .buttonStyle(.plain)
                     .padding(.top, -4)
                 }
-            } else if let onUseWords {
-                Button {
-                    Haptics.buttonPress()
-                    onUseWords()
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "mic.fill")
-                            .font(.system(size: 14, weight: .bold))
-                        Text("Bonus: use today's words")
-                            .font(themeStore.bold(16))
-                    }
-                    .duo3DSecondaryStyle()
-                }
-                .buttonStyle(Duo3DButtonStyle())
             }
         }
         .padding(DesignSpacing.md)
@@ -273,9 +244,7 @@ struct DailyLessonCard: View {
                 .allowsHitTesting(false)
         }
         .overlay {
-            if !plan.isDone {
-                StarBurst(trigger: burst, radius: 130, starSize: 20, ringColor: themeStore.mainAccentColor)
-            }
+            StarBurst(trigger: burst, radius: 130, starSize: 20, ringColor: themeStore.mainAccentColor)
         }
         .pixelFrame(themeStore)
         .scaleEffect(cardScale)
@@ -298,11 +267,9 @@ struct DailyLessonCard: View {
             onCelebrated?()
             return
         }
-        if plan.isDone { heartScale = 0 }
         celebrationTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else {
-                heartScale = 1
                 celebrating = false
                 return
             }
@@ -312,19 +279,14 @@ struct DailyLessonCard: View {
             burst += 1
             withAnimation(.spring(response: 0.32, dampingFraction: 0.45)) {
                 cardScale = 1.04
-                heartScale = 1.6
                 glow = true
             }
             try? await Task.sleep(for: .milliseconds(220))
             withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) {
                 cardScale = 1
-                heartScale = 1
             }
             try? await Task.sleep(for: .milliseconds(280))
             burst += 1
-            withAnimation(.spring(response: 0.25, dampingFraction: 0.4)) { heartScale = 1.35 }
-            try? await Task.sleep(for: .milliseconds(160))
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { heartScale = 1 }
             withAnimation(.easeOut(duration: 0.8)) { glow = false }
             celebrating = false
             onCelebrated?()

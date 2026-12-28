@@ -320,36 +320,82 @@ Return ONLY valid JSON:
   });
 }
 
+type LevelQuestion = { level: string; prompt: string; options: string[]; answer: string };
+
+function gapRepeatsSentence(item: LevelQuestion): boolean {
+  if (!/\s/.test(item.prompt)) return false;
+  const tokens = (text: string) => text.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter((t) => t.length >= 3);
+  const rest = new Set(tokens(item.prompt.replace(/_{2,}|…+/g, " ")));
+  return tokens(item.answer).some((t) => rest.has(t));
+}
+
+function cleanQuestions(raw: unknown): LevelQuestion[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item: any) => {
+      const answer = str(item?.answer, 120);
+      const options = Array.isArray(item?.options)
+        ? unique(item.options.map((o: unknown) => str(o, 120)).filter((o: string) => o)).slice(0, 4)
+        : [];
+      return { level: level(item?.level), prompt: str(item?.prompt, 240), options, answer };
+    })
+    .filter((item) => item.prompt && item.options.length >= 3 && item.options.includes(item.answer) && !gapRepeatsSentence(item));
+}
+
+async function verifiedQuestions(env: LearnEnv, base: Base, questions: LevelQuestion[]): Promise<LevelQuestion[]> {
+  const listed = questions.map((q, id) => ({ id, prompt: q.prompt, options: q.options, answer: q.answer }));
+  const prompt = `You are a strict native ${base.learningLanguage} examiner reviewing placement test items. Questions may be in ${base.nativeLanguage}.
+
+For each item, put every option into the "___" gap (or answer the question with it) and read the result as a native speaker would.
+An item is good only if ALL of these hold:
+- With "answer" the sentence is fully correct and natural, with no repeated or missing word.
+- With every other option the sentence is clearly wrong or means something else. No other option is also acceptable.
+- The gap is a place where a native speaker really writes a word (e.g. Russian present tense has no «есть» in «Я студент.»).
+- Spelling, accents and script are correct.
+Reject anything doubtful.
+
+Items:
+${JSON.stringify(listed)}
+
+Return ONLY valid JSON: { "good": [ids of good items] }`;
+  const parsed = await askClaude(env, prompt, 600, PLAN_MODEL);
+  if (!parsed || !Array.isArray(parsed.good)) return questions;
+  const good = new Set(parsed.good.filter((id: unknown) => typeof id === "number"));
+  return questions.filter((_, id) => good.has(id));
+}
+
 export async function handleLevelCheck(request: Request, env: LearnEnv): Promise<Response> {
   const read = await readBase(request);
   if (read instanceof Response) return read;
   const { base } = read;
 
-  const prompt = `Make a quick placement check for ${base.learningLanguage}. The learner's native language is ${base.nativeLanguage}.
+  const prompt = `Make a placement check for ${base.learningLanguage}. The learner's native language is ${base.nativeLanguage}.
 
-Exactly 12 multiple-choice questions, 2 per CEFR level in this order: A1, A1, A2, A2, B1, B1, B2, B2, C1, C1, C2, C2.
-- Mix vocabulary, grammar and meaning-in-context. Each one checks something a learner at that level should know.
-- "prompt": a ${base.learningLanguage} sentence with "___" for the gap, or a short ${base.nativeLanguage} question about a ${base.learningLanguage} phrase.
-- 4 "options", exactly one correct "answer" (copied from options). Wrong options must be plausible.
+Exactly 24 multiple-choice questions, 4 per CEFR level: A1 ×4, A2 ×4, B1 ×4, B2 ×4, C1 ×4, C2 ×4.
+The app asks them adaptively, one level block at a time, so each question must test only its own level.
+- Calibrate every level to the reference description for this language: English Profile, Profile deutsch, Plan curricular del Instituto Cervantes, Beacco's référentiels for French, Profilo della lingua italiana, the ТРКИ lexical and grammar minimums for Russian, JLPT N5–N1 for Japanese, HSK 3.0 bands for Chinese, TOPIK 1–6 for Korean; for other languages the CEFR Companion Volume descriptors.
+- Per level mix word-in-context gaps, grammar gaps, and questions about what a phrase or sentence means.
+- A1: the most frequent words and the simplest forms. C2: idiom, register, nuance.
+- "prompt": a ${base.learningLanguage} sentence with exactly one "___" for the gap, or a short ${base.nativeLanguage} question about a ${base.learningLanguage} phrase.
+- The gap replaces the tested word or words completely. The rest of the sentence never repeats any part of the answer (wrong: «Если бы у меня было время, я ___ тебе помог.» with «помог бы»; right: «Если бы у меня было время, я ___ тебе.» with «помог бы»).
+- 4 "options", exactly one correct "answer" (copied from options). Wrong options must be plausible for a learner one level below and clearly wrong for a native speaker.
+- Check every item by putting each option into the gap: the answer must give a correct, natural sentence, and every other option must not. Never put a gap where a native speaker would write nothing (e.g. Russian «Я студент.» has no verb, so no gap for «есть» or «являюсь»).
 - Correct spelling, accents and script.
 
 Return ONLY valid JSON:
 { "questions": [ { "level": "A1", "prompt": "...", "options": ["...", "...", "...", "..."], "answer": "..." } ] }`;
 
-  const parsed = await askClaude(env, prompt, 1800);
+  const parsed = (await askClaude(env, prompt, 4200, PLAN_MODEL)) ?? (await askClaude(env, prompt, 4200));
   if (!parsed) return fail("Upstream error");
-  const questions = Array.isArray(parsed.questions)
-    ? parsed.questions
-        .map((item: any) => {
-          const answer = str(item?.answer, 120);
-          const options = Array.isArray(item?.options)
-            ? unique(item.options.map((o: unknown) => str(o, 120)).filter((o: string) => o)).slice(0, 4)
-            : [];
-          return { level: level(item?.level), prompt: str(item?.prompt, 240), options, answer };
-        })
-        .filter((item: any) => item.prompt && item.options.length >= 2 && item.options.includes(item.answer))
-        .slice(0, 12)
-    : [];
-  if (questions.length < 8) return fail("Upstream error");
+  const checked = await verifiedQuestions(env, base, cleanQuestions(parsed.questions));
+  const perLevel = new Map<string, number>();
+  const questions = checked.filter((item) => {
+    const count = perLevel.get(item.level) ?? 0;
+    if (count >= 3) return false;
+    perLevel.set(item.level, count + 1);
+    return true;
+  });
+  const levels = [...perLevel.values()].filter((count) => count >= 2).length;
+  if (questions.length < 12 || levels < 5) return fail("Upstream error");
   return json({ questions });
 }

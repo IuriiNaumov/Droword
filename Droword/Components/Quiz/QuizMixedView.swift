@@ -58,6 +58,9 @@ struct QuizMixedView: View {
     @State private var correctFeedbackText: String? = nil
     @State private var showOnFireBurst = false
     @State private var onFireBurstID = 0
+    @State private var panelTitle = ""
+    @State private var streakBubble: String?
+    @State private var streakBubbleID = 0
     @State private var completionMoments: [StudyMoment] = []
 
     var body: some View {
@@ -101,8 +104,10 @@ struct QuizMixedView: View {
                         streakScale: streakScale,
                         hasAnswered: hasAnswered,
                         isCorrect: isCorrect,
-                        reward: reward
+                        reward: reward,
+                        milestone: streakBubble
                     )
+                    .zIndex(1)
 
                     ZStack {
                         switch exerciseType {
@@ -225,6 +230,7 @@ struct QuizMixedView: View {
                     Spacer(minLength: 0)
 
                     bottomButton(exerciseType: exerciseType)
+                        .animation(.spring(response: 0.38, dampingFraction: 0.82), value: hasAnswered)
                 }
             }
 
@@ -235,6 +241,10 @@ struct QuizMixedView: View {
             }
         }
         .environment(\.quizCorrectFeedback, correctFeedbackText)
+        .environment(\.quizFeedbackInPanel, true)
+        .onChange(of: hasAnswered) { _, answered in
+            if answered { panelTitle = makePanelTitle() }
+        }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: session.currentIndex)
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: session.isComplete)
         .animation(.easeOut(duration: 0.2), value: showOnFireBurst)
@@ -382,17 +392,12 @@ struct QuizMixedView: View {
                 .padding(.horizontal, 24)
                 .padding(.bottom, 24)
             } else if hasAnswered {
-                Button {
-                    Haptics.lightImpact()
-                    goToNext()
-                } label: {
-                    Text("Continue")
-                        .duo3DStyle(themeStore.mainAccentColor)
-                }
-                .buttonStyle(Duo3DButtonStyle())
-                .padding(.horizontal, 24)
-                .padding(.bottom, 24)
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
+                QuizAnswerPanel(
+                    outcome: panelOutcome,
+                    title: panelTitle.isEmpty ? makePanelTitle() : panelTitle,
+                    onContinue: goToNext
+                )
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
     }
@@ -454,7 +459,7 @@ struct QuizMixedView: View {
 
     private func skipQuestion() {
         guard let item = session.currentItem else { return }
-        Haptics.error()
+        Haptics.quizWrong()
         hasAnswered = true
         isCorrect = false
         isAlmostCorrect = false
@@ -553,6 +558,7 @@ struct QuizMixedView: View {
         hintShown = false
         hintText = ""
         correctFeedbackText = nil
+        panelTitle = ""
 
         switch exerciseType {
         case .multipleChoice:
@@ -565,7 +571,7 @@ struct QuizMixedView: View {
             let answer = mcReversed ? item.word : item.translation
 
             var all = distractors.filter { $0.lowercased() != answer.lowercased() } + [answer]
-            all.shuffle()
+            if UITestSeed.isActive { all.sort() } else { all.shuffle() }
             options = all
 
         case .typing:
@@ -672,7 +678,7 @@ struct QuizMixedView: View {
         selectedOption = item.word
         hasAnswered = true
         isCorrect = false
-        Haptics.softTap()
+        Haptics.quizWrong()
         session.recordAnswer(correct: false)
     }
 
@@ -833,7 +839,7 @@ struct QuizMixedView: View {
 
     private func skipSentenceBuilding() {
         guard !hasAnswered, let item = session.currentItem else { return }
-        Haptics.error()
+        Haptics.quizWrong()
         hasAnswered = true
         isCorrect = false
         selectedSentenceWords = SentenceChip.chips(from: correctSentenceWords)
@@ -868,15 +874,50 @@ struct QuizMixedView: View {
         }
     }
 
+    private var panelOutcome: QuizAnswerPanel.Outcome {
+        if isCorrect { return isAlmostCorrect ? .almost : .correct }
+        return .wrong
+    }
+
+    private func makePanelTitle() -> String {
+        switch panelOutcome {
+        case .correct:
+            return correctFeedbackText ?? DuoChaosCopy.correct()
+        case .almost:
+            return DuoChaosCopy.almost()
+        case .wrong:
+            if session.currentExerciseType == .matching {
+                return String(localized: "No lives left")
+            }
+            return DuoChaosCopy.wrongReveal("")
+        }
+    }
+
+    private func showStreakBubble(_ streak: Int) {
+        streakBubbleID += 1
+        let text = DuoChaosCopy.streak(streak)
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.7)) { streakBubble = text }
+        let shown = streakBubbleID
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.8))
+            if streakBubbleID == shown {
+                withAnimation(.easeOut(duration: 0.25)) { streakBubble = nil }
+            }
+        }
+    }
+
     private func celebrateCorrectAnswer() {
         showReward("+1")
         let streak = session.currentStreak
         if streak == 7 {
-            correctFeedbackText = DuoChaosCopy.streak(streak)
+            SoundFX.correct(streak: streak).play()
+            correctFeedbackText = DuoChaosCopy.correct()
+            showStreakBubble(streak)
         } else if Self.isStreakMilestone(streak) {
             Haptics.quizCorrect(streak: streak)
             Haptics.combo(streak: streak)
-            correctFeedbackText = DuoChaosCopy.streak(streak)
+            correctFeedbackText = DuoChaosCopy.correct()
+            showStreakBubble(streak)
         } else {
             if isAlmostCorrect {
                 Haptics.quizAlmost()

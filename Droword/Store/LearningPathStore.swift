@@ -148,6 +148,14 @@ final class LearningPathStore: ObservableObject {
         min(doneCount + 1, max(state.steps.count, 1))
     }
 
+    var stepsDone: [Bool] {
+        state.steps.map { state.done[$0.id] != nil }
+    }
+
+    var nextStepIndex: Int? {
+        state.steps.firstIndex { state.done[$0.id] == nil }
+    }
+
     func isDone(_ step: PathStep) -> Bool {
         state.done[step.id] != nil
     }
@@ -345,23 +353,6 @@ final class LearningPathStore: ObservableObject {
         state.checks.append(result)
         state.freeCheck = nil
         save()
-    }
-
-    static func estimateLevel(_ answers: [(level: String, correct: Bool)]) -> String {
-        let order = ["A1", "A2", "B1", "B2", "C1", "C2"]
-        var estimate = "A1"
-        for level in order {
-            let atLevel = answers.filter { $0.level == level }
-            guard !atLevel.isEmpty else { continue }
-            let right = atLevel.filter(\.correct).count
-            if right == atLevel.count {
-                estimate = level
-            } else {
-                if right > 0 { estimate = level }
-                break
-            }
-        }
-        return estimate
     }
 
     nonisolated static func dayKey(_ date: Date) -> String {

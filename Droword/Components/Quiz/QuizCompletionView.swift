@@ -12,26 +12,54 @@ struct QuizCompletionView: View {
     var onClose: (() -> Void)? = nil
     let onRestart: () -> Void
 
-    @State private var showFinishSplash = true
+    private enum FinishStage {
+        case zoom
+        case title
+        case results
+    }
+
+    @State private var stage: FinishStage = .zoom
     @State private var revealStage = 0
+    @State private var windStart = Date()
+    @State private var tugStart = Date.distantFuture
+    @State private var introBurst = 0
+    @State private var titleShown = false
+    @State private var prizeFrame: CGRect = .zero
+    @State private var pageSize: CGSize = .zero
+    @State private var introStarted = false
+    @State private var introSkipped = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var percentage: Int {
         total > 0 ? Int(round(Double(correct) / Double(total) * 100)) : 0
     }
 
+    private var inIntro: Bool { stage != .results }
+
+    private var discY: CGFloat { prizeFrame.minY + prizeFrame.height * QuizVictoryHero.zoomAnchor.y }
+
+    private var titleDiscY: CGFloat { pageSize.height * 0.38 }
+
+    private var prizeOffsetY: CGFloat {
+        guard prizeFrame != .zero else { return 0 }
+        switch stage {
+        case .zoom: return pageSize.height / 2 - discY
+        case .title: return titleDiscY - discY
+        case .results: return 0
+        }
+    }
+
+    private var prizeScale: CGFloat {
+        switch stage {
+        case .zoom: return 10
+        case .title: return 1.35
+        case .results: return 1
+        }
+    }
+
     var body: some View {
         Group {
-            if showFinishSplash {
-                PracticeFinishBurstView(
-                    accent: themeStore.mainAccentColor,
-                    message: DuoChaosCopy.finishSplash(percentage: percentage)
-                ) {
-                    withAnimation(.easeInOut(duration: 0.7)) {
-                        showFinishSplash = false
-                    }
-                }
-            } else if isLesson {
+            if isLesson {
                 completionStack
             } else {
                 NavigationStack {
@@ -39,7 +67,7 @@ struct QuizCompletionView: View {
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
                             ToolbarItem(placement: .navigationBarLeading) {
-                                if let onClose {
+                                if let onClose, !inIntro {
                                     CloseButton(action: onClose)
                                 }
                             }
@@ -51,15 +79,25 @@ struct QuizCompletionView: View {
 
     private var completionStack: some View {
         ZStack {
+            themeStore.appBg.ignoresSafeArea()
+
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 20) {
                     QuizVictoryHero(
                         correct: correct,
                         total: total,
-                        isActive: !showFinishSplash,
-                        onCountFinished: revealRest
+                        isActive: stage == .results,
+                        onCountFinished: revealRest,
+                        windStart: windStart,
+                        tugStart: tugStart,
+                        prizeScale: prizeScale,
+                        prizeBlur: stage == .zoom ? 6 : 0,
+                        prizeOffsetY: prizeOffsetY,
+                        introBurst: introBurst,
+                        onPrizeFrame: { prizeFrame = $0 }
                     )
                     .padding(.top, 8)
+                    .zIndex(1)
 
                     titleBlock
                         .stagger(revealStage >= 1)
@@ -84,13 +122,93 @@ struct QuizCompletionView: View {
                     Spacer(minLength: 40)
                 }
             }
+            .scrollDisabled(inIntro)
 
-            if revealStage >= 1, percentage >= 70 {
+            if inIntro {
+                introTitle
+                    .position(x: pageSize.width / 2, y: titleDiscY + 150)
+                    .allowsHitTesting(false)
+
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { skipIntro() }
+            }
+
+            if revealStage >= 1, percentage == 100 {
                 ConfettiView()
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
             }
         }
+        .coordinateSpace(.named(QuizVictoryHero.space))
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { pageSize = $0 }
+        .onAppear(perform: playIntro)
+    }
+
+    private var introTitle: some View {
+        VStack(spacing: 8) {
+            Text(verbatim: DuoChaosCopy.finishSplash(percentage: percentage))
+                .font(themeStore.display(48))
+                .foregroundStyle(themeStore.mainText)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.6)
+            if total > 0 {
+                Text("\(correct) of \(total) right")
+                    .font(themeStore.medium(17))
+                    .foregroundStyle(themeStore.secondaryText)
+            }
+        }
+        .padding(.horizontal, 32)
+        .scaleEffect(titleShown ? 1 : 0.5)
+        .opacity(titleShown ? 1 : 0)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func playIntro() {
+        guard !introStarted else { return }
+        introStarted = true
+        windStart = Date()
+
+        if reduceMotion {
+            stage = .results
+            return
+        }
+
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(60))
+            guard !introSkipped else { return }
+            Haptics.sparkleTick()
+            withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.85)) { stage = .title }
+
+            try? await Task.sleep(for: .milliseconds(560))
+            guard !introSkipped else { return }
+            tugStart = Date()
+            Haptics.victorySlam()
+            introBurst += 1
+
+            try? await Task.sleep(for: .milliseconds(380))
+            guard !introSkipped else { return }
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.62)) { titleShown = true }
+            Haptics.sparkleTick()
+
+            try? await Task.sleep(for: .milliseconds(1500))
+            guard !introSkipped else { return }
+            showResults()
+        }
+    }
+
+    private func skipIntro() {
+        guard inIntro else { return }
+        introSkipped = true
+        if tugStart == .distantFuture { tugStart = Date() }
+        showResults()
+    }
+
+    private func showResults() {
+        Haptics.splashExit()
+        withAnimation(.easeOut(duration: 0.25)) { titleShown = false }
+        withAnimation(.spring(response: 0.6, dampingFraction: 0.82)) { stage = .results }
     }
 
     private func revealRest() {

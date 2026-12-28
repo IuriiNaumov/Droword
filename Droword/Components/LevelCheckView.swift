@@ -9,13 +9,13 @@ struct LevelCheckView: View {
     private enum Phase: Equatable {
         case loading
         case failed
-        case question(Int)
+        case question
         case result
     }
 
     @State private var phase: Phase = .loading
-    @State private var questions: [LevelCheckQuestion] = []
-    @State private var answers: [(level: String, correct: Bool)] = []
+    @State private var failure: LocalizedStringKey = "Couldn't load the check. Check your connection and try again."
+    @State private var plan = LevelCheckPlan(questions: [], startLevel: "A1")
     @State private var picked: String?
     @State private var estimate = "A1"
     @State private var applied = false
@@ -23,19 +23,17 @@ struct LevelCheckView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 18) {
-                    Text("Level check")
-                        .font(themeStore.display(28))
-                        .foregroundStyle(themeStore.mainText)
-                    content
+            Group {
+                if phase == .loading {
+                    LevelCheckLoadingView()
+                        .accessibilityIdentifier("levelcheck.loading")
+                } else {
+                    CenteredPage {
+                        header
+                    } content: {
+                        content
+                    }
                 }
-                .padding(.horizontal, DesignSpacing.screenInset)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(maxWidth: 560)
-                .frame(maxWidth: .infinity)
             }
             .solidTopEdge(themeStore.appBg)
             .background(themeStore.appBg.ignoresSafeArea())
@@ -49,77 +47,123 @@ struct LevelCheckView: View {
         .task { await load() }
     }
 
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            PageTitle(title: Text("Level check"))
+            if case .question = phase {
+                progressHeader
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     @ViewBuilder
     private var content: some View {
         switch phase {
         case .loading:
-            LevelCheckLoadingView()
-                .frame(minHeight: 420)
-                .accessibilityIdentifier("levelcheck.loading")
+            EmptyView()
         case .failed:
-            Text("Couldn't load the check. Check your connection and try again.")
+            Text(failure)
                 .font(themeStore.regular(16))
                 .foregroundStyle(themeStore.secondaryText)
-        case .question(let index):
-            questionView(questions[index], index: index)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+        case .question:
+            if let question = plan.current {
+                questionView(question)
+                    .id(plan.answers.count)
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .offset(x: 30)),
+                        removal: .opacity.combined(with: .offset(x: -30))
+                    ))
+            }
         case .result:
             result
         }
     }
 
-    private func questionView(_ question: LevelCheckQuestion, index: Int) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ProgressView(value: Double(index), total: Double(questions.count))
-                .tint(themeStore.mainAccentColor)
-            Text("\(index + 1) of \(questions.count)")
+    private func questionView(_ question: LevelCheckQuestion) -> some View {
+        VStack(spacing: 0) {
+            Text(verbatim: question.prompt)
+                .font(themeStore.semibold(22))
+                .foregroundStyle(themeStore.mainText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 28)
+
+            VStack(spacing: 12) {
+                ForEach(question.options, id: \.self) { option in
+                    QuizOptionButton(
+                        option: option,
+                        isThisCorrect: false,
+                        isSelected: picked == option,
+                        hasAnswered: false,
+                        capitalized: false,
+                        onSelect: {
+                            Haptics.selection()
+                            picked = option
+                        }
+                    )
+                    .overlay {
+                        RoundedRectangle(cornerRadius: themeStore.controlRadius, style: .continuous)
+                            .strokeBorder(themeStore.mainAccentColor, lineWidth: 2)
+                            .opacity(picked == option ? 1 : 0)
+                            .allowsHitTesting(false)
+                    }
+                    .accessibilityAddTraits(picked == option ? .isSelected : [])
+                }
+            }
+        }
+        .animation(.easeOut(duration: 0.15), value: picked)
+    }
+
+    private var progressHeader: some View {
+        let total = max(plan.total, 1)
+        let answered = plan.answers.count
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: "\(min(answered + 1, total))/\(total)")
                 .font(themeStore.medium(13))
                 .foregroundStyle(themeStore.secondaryText)
-            Text(verbatim: question.prompt)
-                .font(themeStore.semibold(20))
-                .foregroundStyle(themeStore.mainText)
-                .fixedSize(horizontal: false, vertical: true)
-            ForEach(question.options, id: \.self) { option in
-                Button {
-                    guard picked == nil else { return }
-                    Haptics.selection()
-                    picked = option
-                } label: {
-                    HStack {
-                        Text(verbatim: option)
-                            .font(themeStore.medium(17))
-                            .foregroundStyle(themeStore.mainText)
-                            .multilineTextAlignment(.leading)
-                        Spacer(minLength: 0)
+            Group {
+                if themeStore.isDuolingo {
+                    GeometryReader { geo in
+                        let done = CGFloat(answered) / CGFloat(total)
+                        ZStack(alignment: .leading) {
+                            Capsule(style: .continuous).fill(themeStore.dividerColor)
+                            Capsule(style: .continuous)
+                                .fill(themeStore.accentBlue)
+                                .frame(width: max(8, geo.size.width * done))
+                        }
                     }
-                    .padding(.vertical, 14)
-                    .padding(.horizontal, 18)
-                    .background(
-                        RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
-                            .fill(picked == option ? themeStore.mainAccentColor.opacity(0.14) : themeStore.controlFace)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
-                            .stroke(picked == option ? themeStore.mainAccentColor : .clear, lineWidth: 2)
-                    )
+                    .frame(height: 12)
+                } else {
+                    HStack(spacing: 2) {
+                        ForEach(0..<total, id: \.self) { segment in
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .fill(segmentColor(segment, answered: answered))
+                                .frame(height: 6)
+                        }
+                    }
+                    .frame(height: 6)
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(picked == option ? .isSelected : [])
             }
-            Button {
-                picked = ""
-                next()
-            } label: {
-                Text("I don't know")
-                    .font(themeStore.medium(15))
-                    .foregroundStyle(themeStore.secondaryText)
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 4)
+            .animation(.easeInOut(duration: 0.3), value: answered)
         }
     }
 
+    private func segmentColor(_ segment: Int, answered: Int) -> Color {
+        if segment < answered {
+            return themeStore.mainAccentColor
+        }
+        if segment == answered {
+            return themeStore.secondaryText.opacity(0.35)
+        }
+        return themeStore.dividerColor.opacity(0.4)
+    }
+
     private var result: some View {
-        let right = answers.filter(\.correct).count
+        let right = plan.correctCount
         let current = languageStore.learningLevel
         return VStack(spacing: 14) {
             ZStack {
@@ -128,8 +172,7 @@ struct LevelCheckView: View {
                     .foregroundStyle(themeStore.mainAccentColor)
                 StarBurst(trigger: burst)
             }
-            .padding(.top, 16)
-            Text("\(right) of \(answers.count) right")
+            Text("\(right) of \(plan.answers.count) right")
                 .font(themeStore.regular(16))
                 .foregroundStyle(themeStore.secondaryText)
             Text(resultLine(current: current))
@@ -156,15 +199,28 @@ struct LevelCheckView: View {
         Group {
             switch phase {
             case .question:
-                Button {
-                    Haptics.buttonPress()
-                    next()
-                } label: {
-                    Text("Continue")
-                        .duo3DStyle(themeStore.mainAccentColor, isDisabled: picked == nil)
+                VStack(spacing: DesignSpacing.buttonGap) {
+                    Button {
+                        Haptics.buttonPress()
+                        next()
+                    } label: {
+                        Text("Continue")
+                            .duo3DStyle(themeStore.mainAccentColor, isDisabled: picked == nil)
+                    }
+                    .buttonStyle(Duo3DButtonStyle())
+                    .disabled(picked == nil)
+                    .accessibilityIdentifier("levelcheck.continue")
+
+                    Button {
+                        picked = ""
+                        next()
+                    } label: {
+                        Text("Don't know")
+                            .duo3DSecondaryStyle()
+                    }
+                    .buttonStyle(Duo3DButtonStyle())
+                    .accessibilityIdentifier("levelcheck.dontKnow")
                 }
-                .buttonStyle(Duo3DButtonStyle())
-                .disabled(picked == nil)
             case .result:
                 VStack(spacing: DesignSpacing.buttonGap) {
                     if estimate != languageStore.learningLevel, !applied {
@@ -216,41 +272,57 @@ struct LevelCheckView: View {
                 nativeLanguage: languageStore.nativeLanguage
             )
             guard !loaded.isEmpty else {
+                failure = "Couldn't build the check this time. Try again."
                 phase = .failed
                 return
             }
-            questions = loaded.map {
-                LevelCheckQuestion(level: $0.level, prompt: $0.prompt, options: $0.options.shuffled(), answer: $0.answer)
+            plan = LevelCheckPlan(
+                questions: loaded.map {
+                    LevelCheckQuestion(level: $0.level, prompt: $0.prompt, options: $0.options.shuffled(), answer: $0.answer)
+                },
+                startLevel: languageStore.learningLevel
+            )
+            guard plan.current != nil else {
+                failure = "Couldn't build the check this time. Try again."
+                phase = .failed
+                return
             }
-            answers = []
             picked = nil
             Analytics.track("level_check_open")
-            phase = .question(0)
+            phase = .question
         } catch {
+            failure = Self.failureText(for: error)
             phase = .failed
         }
     }
 
-    private func next() {
-        guard case .question(let index) = phase, let picked else { return }
-        let question = questions[index]
-        answers.append((level: question.level, correct: picked == question.answer))
-        self.picked = nil
-        if index + 1 < questions.count {
-            withAnimation(.easeOut(duration: 0.2)) { phase = .question(index + 1) }
-        } else {
-            estimate = LearningPathStore.estimateLevel(answers)
-            path.record(LevelResult(
-                date: Date(),
-                level: estimate,
-                correct: answers.filter(\.correct).count,
-                total: answers.count
-            ))
-            StudyActivityStore.shared.recordStudy()
-            Analytics.track("level_check_done", ["level": estimate])
-            Haptics.success()
-            withAnimation(.easeOut(duration: 0.25)) { phase = .result }
-            burst += 1
+    private static func failureText(for error: Error) -> LocalizedStringKey {
+        switch error {
+        case APIError.serverError(let status, _) where status == 429:
+            return "Too many level checks for now. Try again a bit later."
+        case APIError.serverError:
+            return "Couldn't build the check this time. Try again."
+        default:
+            return "Couldn't load the check. Check your connection and try again."
         }
+    }
+
+    private func next() {
+        guard phase == .question, let picked else { return }
+        self.picked = nil
+        withAnimation(.easeOut(duration: 0.2)) { plan.answer(picked) }
+        guard plan.isFinished else { return }
+        estimate = plan.estimate
+        path.record(LevelResult(
+            date: Date(),
+            level: estimate,
+            correct: plan.correctCount,
+            total: plan.answers.count
+        ))
+        StudyActivityStore.shared.recordStudy()
+        Analytics.track("level_check_done", ["level": estimate])
+        Haptics.success()
+        withAnimation(.easeOut(duration: 0.25)) { phase = .result }
+        burst += 1
     }
 }

@@ -48,6 +48,8 @@ struct WordPackDetailView: View {
                     WordsAddedPage(count: addedCount) {
                         dismiss()
                     }
+                } else if waitsForRemote && visibleWords.isEmpty {
+                    loadingView
                 } else {
                     ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 24) {
@@ -147,7 +149,7 @@ struct WordPackDetailView: View {
 
     private var loadingView: some View {
         PackDealingView(icon: pack.icon)
-            .padding(.top, 24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var failedView: some View {

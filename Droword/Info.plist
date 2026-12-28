@@ -6,14 +6,26 @@
 	<dict>
 		<key>CFBundleAlternateIcons</key>
 		<dict>
-			<key>AppIconAurora</key>
+			<key>AppIconAura</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconAurora</string>
+					<string>AppIconAura</string>
 				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
+			</dict>
+			<key>AppIconBauhaus</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconBauhaus</string>
+				</array>
+			</dict>
+			<key>AppIconChecker</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconChecker</string>
+				</array>
 			</dict>
 			<key>AppIconChristmas</key>
 			<dict>
@@ -33,23 +45,26 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconCrystal</key>
+			<key>AppIconCloseup</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconCrystal</string>
+					<string>AppIconCloseup</string>
 				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
 			</dict>
-			<key>AppIconForest</key>
+			<key>AppIconComic</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconForest</string>
+					<string>AppIconComic</string>
 				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
+			</dict>
+			<key>AppIconDenim</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconDenim</string>
+				</array>
 			</dict>
 			<key>AppIconGlass</key>
 			<dict>
@@ -60,41 +75,12 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconGrain</key>
+			<key>AppIconLED</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconGrain</string>
+					<string>AppIconLED</string>
 				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconNeon</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconNeon</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconNight</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconNight</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconOcean</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconOcean</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
 			</dict>
 			<key>AppIconOwl</key>
 			<dict>
@@ -104,6 +90,13 @@
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>
+			</dict>
+			<key>AppIconPaper</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconPaper</string>
+				</array>
 			</dict>
 			<key>AppIconPixel</key>
 			<dict>
@@ -132,59 +125,19 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconSun</key>
+			<key>AppIconRiso</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconSun</string>
+					<string>AppIconRiso</string>
 				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
 			</dict>
-			<key>AppIconWordCoral</key>
+			<key>AppIconSticker</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconWordCoral</string>
+					<string>AppIconSticker</string>
 				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconWordInk</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconWordInk</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconWordLime</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconWordLime</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconWordPaper</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconWordPaper</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconWordSky</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconWordSky</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
 			</dict>
 		</dict>
 	</dict>
@@ -192,14 +145,26 @@
 	<dict>
 		<key>CFBundleAlternateIcons</key>
 		<dict>
-			<key>AppIconAurora</key>
+			<key>AppIconAura</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconAurora</string>
+					<string>AppIconAura</string>
 				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
+			</dict>
+			<key>AppIconBauhaus</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconBauhaus</string>
+				</array>
+			</dict>
+			<key>AppIconChecker</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconChecker</string>
+				</array>
 			</dict>
 			<key>AppIconChristmas</key>
 			<dict>
@@ -219,23 +184,26 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconCrystal</key>
+			<key>AppIconCloseup</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconCrystal</string>
+					<string>AppIconCloseup</string>
 				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
 			</dict>
-			<key>AppIconForest</key>
+			<key>AppIconComic</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconForest</string>
+					<string>AppIconComic</string>
 				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
+			</dict>
+			<key>AppIconDenim</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconDenim</string>
+				</array>
 			</dict>
 			<key>AppIconGlass</key>
 			<dict>
@@ -246,41 +214,12 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconGrain</key>
+			<key>AppIconLED</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconGrain</string>
+					<string>AppIconLED</string>
 				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconNeon</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconNeon</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconNight</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconNight</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconOcean</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconOcean</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
 			</dict>
 			<key>AppIconOwl</key>
 			<dict>
@@ -290,6 +229,13 @@
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>
+			</dict>
+			<key>AppIconPaper</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconPaper</string>
+				</array>
 			</dict>
 			<key>AppIconPixel</key>
 			<dict>
@@ -318,59 +264,19 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconSun</key>
+			<key>AppIconRiso</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconSun</string>
+					<string>AppIconRiso</string>
 				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
 			</dict>
-			<key>AppIconWordCoral</key>
+			<key>AppIconSticker</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconWordCoral</string>
+					<string>AppIconSticker</string>
 				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconWordInk</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconWordInk</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconWordLime</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconWordLime</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconWordPaper</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconWordPaper</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconWordSky</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconWordSky</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
 			</dict>
 		</dict>
 	</dict>

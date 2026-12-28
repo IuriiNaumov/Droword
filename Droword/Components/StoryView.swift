@@ -113,11 +113,12 @@ struct StoryView: View {
     private func storyContent(_ story: StoryResult) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(Self.plainText(story.title, words: story.usedWords))
-                .font(themeStore.display(28))
+                .font(themeStore.display(24))
+                .tracking(-0.4)
                 .foregroundStyle(themeStore.mainText)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(alignment: .leading) {
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .background(alignment: .center) {
                     StarBurst(trigger: revealBurst, radius: 80, starSize: 16, ringColor: themeStore.mainAccentColor)
                         .frame(width: 60, height: 60)
                 }
@@ -125,7 +126,7 @@ struct StoryView: View {
                 .padding(.bottom, DesignSpacing.titleBottom)
                 .opacity(revealStep >= 1 ? 1 : 0)
                 .offset(y: revealStep >= 1 ? 0 : -24)
-                .scaleEffect(revealStep >= 1 ? 1 : 0.92, anchor: .leading)
+                .scaleEffect(revealStep >= 1 ? 1 : 0.92, anchor: .center)
 
             Text(highlightedStory(story.story, words: story.usedWords))
                 .font(themeStore.regular(19))
@@ -572,6 +573,12 @@ private struct StoryReviewSession: View {
     @State private var hasAnswered = false
     @State private var isCorrect = false
     @State private var showingResults = false
+    @State private var panelTitle = ""
+    @State private var streak = 0
+    @State private var streakScale: CGFloat = 1
+    @State private var shakeOffset: CGFloat = 0
+    @State private var rewardID = 0
+    @State private var showsReward = false
 
     var body: some View {
         NavigationStack {
@@ -600,12 +607,7 @@ private struct StoryReviewSession: View {
 
     private func question(_ seed: StorySeed) -> some View {
         VStack(spacing: 0) {
-            Text("\(index + 1)/\(seeds.count)")
-                .font(themeStore.medium(13))
-                .foregroundStyle(themeStore.secondaryText)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 24)
-                .padding(.top, 8)
+            progressHeader
 
             QuizMultipleChoiceExercise(
                 item: QuizSessionManager.QuizItem(
@@ -621,21 +623,87 @@ private struct StoryReviewSession: View {
                 isReversed: false,
                 options: options,
                 selectedOption: selected,
-                shakeOffset: 0,
+                shakeOffset: shakeOffset,
                 onSelect: { choose($0, seed: seed) }
             )
 
             if hasAnswered {
-                Button {
-                    Haptics.lightImpact()
-                    advance()
-                } label: {
-                    Text("Continue")
-                        .duo3DStyle(themeStore.mainAccentColor)
+                QuizAnswerPanel(
+                    outcome: isCorrect ? .correct : .wrong,
+                    title: panelTitle,
+                    onContinue: { advance() }
+                )
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .environment(\.quizFeedbackInPanel, true)
+        .animation(.spring(response: 0.38, dampingFraction: 0.82), value: hasAnswered)
+    }
+
+    private var progressHeader: some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text("\(min(index + 1, seeds.count))/\(seeds.count)")
+                    .font(themeStore.medium(13))
+                    .foregroundStyle(themeStore.secondaryText)
+                Spacer()
+                if streak >= 3 {
+                    QuizComboBadge(streak: streak, scale: streakScale)
+                        .transition(.scale.combined(with: .opacity))
+                } else if streak >= 2 {
+                    HStack(spacing: 4) {
+                        BurningFlameIcon(size: 14)
+                        Text("\(streak)")
+                            .font(themeStore.bold(14))
+                            .foregroundStyle(StreakFireStyle.red)
+                    }
+                    .scaleEffect(streakScale)
+                    .transition(.scale.combined(with: .opacity))
                 }
-                .buttonStyle(Duo3DButtonStyle())
-                .padding(.horizontal, 24)
-                .padding(.bottom, 24)
+            }
+            .padding(.horizontal, 24)
+
+            QuizSegmentedBar(
+                total: seeds.count,
+                answered: index,
+                results: seeds.prefix(index).map { localAnswers[$0.id] ?? false },
+                hasAnswered: hasAnswered,
+                isCorrect: isCorrect
+            )
+        }
+        .padding(.top, 8)
+        .animation(.easeIn(duration: 0.32), value: streak)
+        .overlay(alignment: .topTrailing) {
+            if showsReward {
+                FloatingRewardLabel(text: "+1", color: themeStore.accentBlue)
+                    .id(rewardID)
+                    .padding(.trailing, 28)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    private func celebrate() {
+        streak += 1
+        rewardID += 1
+        let current = rewardID
+        showsReward = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.7))
+            if rewardID == current { showsReward = false }
+        }
+        if streak >= 2 {
+            streakScale = 1.4
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { streakScale = 1 }
+        }
+    }
+
+    private func shake() {
+        let steps: [CGFloat] = [12, -10, 6, -3, 0]
+        Task { @MainActor in
+            for step in steps {
+                withAnimation(.easeInOut(duration: 0.07)) { shakeOffset = step }
+                try? await Task.sleep(for: .milliseconds(70))
             }
         }
     }
@@ -727,12 +795,16 @@ private struct StoryReviewSession: View {
         let remembered = Self.folded(choice) == Self.folded(seed.translation)
         selected = choice
         isCorrect = remembered
+        panelTitle = remembered ? DuoChaosCopy.correct() : DuoChaosCopy.wrongReveal(seed.translation)
         hasAnswered = true
         localAnswers[seed.id] = remembered
         if remembered {
-            Haptics.success()
+            celebrate()
+            Haptics.quizCorrect(streak: streak)
         } else {
-            Haptics.warning()
+            streak = 0
+            Haptics.quizWrong()
+            shake()
         }
         onAnswer(seed, remembered)
     }

@@ -88,6 +88,10 @@ final class StoreKitManager: ObservableObject {
         let hasPurchase = !purchased.isEmpty
         UserDefaults.standard.set(hasPurchase, forKey: AppStorageKeys.hasRealPurchase)
 
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: AppStorageKeys.debugPremiumOverride) { return }
+        #endif
+
         UserDefaults.standard.set(TrialPeriod.premiumAfterRefresh(hasPurchase: hasPurchase), forKey: AppStorageKeys.isPremium)
     }
 

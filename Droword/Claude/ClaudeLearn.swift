@@ -114,8 +114,8 @@ enum ClaudeLearn {
         let questions: [LevelCheckQuestion]
     }
 
-    private static func post<T: Decodable>(_ endpoint: String, _ body: [String: Any], as type: T.Type) async throws -> T {
-        let request = try APIClient.makeRequest(endpoint: endpoint, body: body)
+    private static func post<T: Decodable>(_ endpoint: String, _ body: [String: Any], as type: T.Type, timeout: TimeInterval = 15) async throws -> T {
+        let request = try APIClient.makeRequest(endpoint: endpoint, body: body, timeout: timeout)
         let (data, response) = try await APIClient.perform(request)
         let payload = try APIClient.validateResponse(data, response)
         return try JSONDecoder().decode(T.self, from: payload)
@@ -179,6 +179,6 @@ enum ClaudeLearn {
         try await post("level-check", [
             "learningLanguage": learningLanguage,
             "nativeLanguage": nativeLanguage
-        ], as: LevelCheckResponse.self).questions
+        ], as: LevelCheckResponse.self, timeout: 90).questions
     }
 }

@@ -18,6 +18,7 @@ enum SettingsDestination: Hashable {
     case appCustomization
     case premium
     case whatsNew
+    case featureFlags
 }
 
 struct SettingItem: Identifiable {

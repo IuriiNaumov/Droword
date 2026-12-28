@@ -16,14 +16,7 @@ struct AlphabetView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Alphabet")
-                            .font(themeStore.display(32))
-                            .foregroundStyle(themeStore.mainText)
-                        Text("Tap a letter to hear it.")
-                            .font(themeStore.regular(16))
-                            .foregroundStyle(themeStore.secondaryText)
-                    }
+                    PageTitle(title: Text("Alphabet"), subtitle: Text("Tap a letter to hear it."))
                     ForEach(Array((AlphabetChart.sections(for: language) ?? []).enumerated()), id: \.offset) { _, section in
                         sectionView(section)
                     }
@@ -121,7 +114,7 @@ struct AlphabetView: View {
         selected = letter
         synthesizer.stopSpeaking(at: .immediate)
         let utterance = AVSpeechUtterance(string: letter.spoken)
-        utterance.voice = AVSpeechSynthesisVoice(language: SpeechListener.localeIdentifier(for: language))
+        utterance.voice = AVSpeechSynthesisVoice(language: SpeechLocale.localeIdentifier(for: language))
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.85
         synthesizer.speak(utterance)
     }

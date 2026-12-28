@@ -137,16 +137,61 @@ struct LearningPathTests {
         #expect(path.levelCheckDue(wordCount: 20, now: now.addingTimeInterval(31 * 24 * 3600)))
     }
 
-    @Test func levelEstimate() {
-        func answers(_ pairs: [(String, Int)]) -> [(level: String, correct: Bool)] {
-            pairs.flatMap { level, right in
-                (0..<2).map { (level: level, correct: $0 < right) }
-            }
+    private func bank() -> [LevelCheckQuestion] {
+        LevelCheckPlan.levels.flatMap { level in
+            (0..<3).map { LevelCheckQuestion(level: level, prompt: "\(level)-\($0)", options: ["ok", "no"], answer: "ok") }
         }
-        #expect(LearningPathStore.estimateLevel(answers([("A1", 0), ("A2", 0)])) == "A1")
-        #expect(LearningPathStore.estimateLevel(answers([("A1", 2), ("A2", 0), ("B1", 2)])) == "A1")
-        #expect(LearningPathStore.estimateLevel(answers([("A1", 2), ("A2", 2), ("B1", 1), ("B2", 2)])) == "B1")
-        #expect(LearningPathStore.estimateLevel(answers([("A1", 2), ("A2", 2), ("B1", 2), ("B2", 2), ("C1", 2), ("C2", 2)])) == "C2")
+    }
+
+    private func run(from start: String, knows known: Set<String>) -> LevelCheckPlan {
+        var plan = LevelCheckPlan(questions: bank(), startLevel: start)
+        while let question = plan.current {
+            plan.answer(known.contains(question.level) ? "ok" : "")
+        }
+        return plan
+    }
+
+    @Test func levelCheckStartsAtTheCurrentLevel() {
+        let plan = LevelCheckPlan(questions: bank(), startLevel: "B1")
+        #expect(plan.current?.level == "B1")
+        #expect(plan.total == 3)
+    }
+
+    @Test func levelCheckClimbsUntilAFailedBlock() {
+        let plan = run(from: "A2", knows: ["A1", "A2", "B1"])
+        #expect(plan.estimate == "B1")
+        #expect(plan.answers.count == 9)
+        #expect(plan.isFinished)
+    }
+
+    @Test func levelCheckStepsDownAfterAFailedBlock() {
+        let plan = run(from: "B2", knows: ["A1", "A2"])
+        #expect(plan.estimate == "A2")
+        #expect(plan.answers.count == 9)
+    }
+
+    @Test func levelCheckBottomAndTop() {
+        #expect(run(from: "A1", knows: []).estimate == "A1")
+        #expect(run(from: "A1", knows: []).answers.count == 3)
+        #expect(run(from: "C1", knows: Set(LevelCheckPlan.levels)).estimate == "C2")
+    }
+
+    @Test func levelCheckTwoOfThreePassesAndDontKnowIsWrong() {
+        var plan = LevelCheckPlan(questions: bank(), startLevel: "B1")
+        plan.answer("ok")
+        plan.answer("")
+        plan.answer("ok")
+        #expect(plan.current?.level == "B2")
+        plan.answer("ok")
+        plan.answer("")
+        plan.answer("")
+        #expect(plan.isFinished)
+        #expect(plan.estimate == "B1")
+        #expect(plan.correctCount == 3)
+    }
+
+    @Test func levelCheckWithoutQuestionsIsFinished() {
+        #expect(LevelCheckPlan(questions: [], startLevel: "B1").isFinished)
     }
 
     @Test func pathIsSavedPerLanguage() {

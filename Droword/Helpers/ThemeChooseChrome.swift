@@ -42,7 +42,7 @@ struct ThemeChooseChrome: ViewModifier {
             content
                 .font(themeStore.bold(17))
                 .foregroundStyle(isCurrent ? themeStore.secondaryText : .white)
-                .padding(.vertical, DesignSpacing.buttonVertical)
+                .padding(.vertical, DesignSpacing.buttonVertical - 2)
                 .frame(maxWidth: .infinity)
                 .background {
                     ZStack {

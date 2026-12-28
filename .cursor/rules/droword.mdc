@@ -61,7 +61,7 @@ Personal dictionary + SRS language app (SwiftUI). AI via Cloudflare Worker. Full
 - Dump Practice quiz UI or a second review CTA onto Home.
 - Apply Duo gray card surfaces to non-`.duolingo` themes.
 - Delete `WordsICloudSync` when disabling iCloud — keep entitlements on; only comment them temporarily if the user asks for a Personal Team device run.
-- Bring back day streak, chat scene, or Feature Flags unless the user asks (restore recipe is in README).
+- Bring back day streak or chat scene unless the user asks (restore recipe is in README). Feature Flags is back as a Debug-only row at the bottom of Settings.
 - Touch `droword-worker/node_modules` or invent parallel persistence next to `WordsStore`.
 - Bring language/flag app icons back, or replace tab-bar symbols with custom art unless asked.
 - Shrink the tab bar in `sizeThatFits` or turn minimize back on.

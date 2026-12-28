@@ -34,10 +34,12 @@ public enum Haptics {
         }
     }
 
-    private static func play(_ events: [CHHapticEvent], feel: HapticFeel? = nil, keepSustain: Bool = false) {
+    private static func play(_ events: [CHHapticEvent], feel: HapticFeel? = nil, keepSustain: Bool = false, victory: Bool = false) {
         let feel = feel ?? HapticFeel.current
         guard feel != .off, !events.isEmpty else { return }
-        let shaped = shape(events, feel: feel, keepSustain: keepSustain)
+        let shaped = victory
+            ? amplify(shape(events, feel: feel, keepSustain: true))
+            : shape(events, feel: feel, keepSustain: keepSustain)
         guard let engine = ensureEngine() else { return }
         do {
             let pattern = try CHHapticPattern(events: shaped, parameters: [])
@@ -113,6 +115,24 @@ public enum Haptics {
                 parameters: params,
                 relativeTime: event.relativeTime,
                 duration: event.duration
+            )
+        }
+    }
+
+    private static func amplify(_ events: [CHHapticEvent]) -> [CHHapticEvent] {
+        events.map { event in
+            let params = event.eventParameters.map { parameter in
+                guard parameter.parameterID == .hapticIntensity else { return parameter }
+                return CHHapticEventParameter(
+                    parameterID: .hapticIntensity,
+                    value: min(1, parameter.value * 1.3 + 0.1)
+                )
+            }
+            return CHHapticEvent(
+                eventType: event.type,
+                parameters: params,
+                relativeTime: event.relativeTime,
+                duration: event.type == .hapticContinuous ? event.duration * 1.25 : event.duration
             )
         }
     }
@@ -239,6 +259,7 @@ public enum Haptics {
     }
 
     public static func quizCorrect(streak: Int = 0) {
+        SoundFX.correct(streak: streak).play()
         let boost = Float(min(max(streak, 0), 10)) * 0.02
         if supportsCoreHaptics {
             var events: [CHHapticEvent] = [
@@ -251,13 +272,22 @@ public enum Haptics {
             if streak >= 3 {
                 events.append(transient(time: 0.29, intensity: 0.3 + boost, sharpness: 1.0))
             }
-            play(events, keepSustain: true)
+            let milestone = streak == 5 || (streak >= 10 && streak % 5 == 0)
+            if milestone {
+                events += [
+                    transient(time: 0.36, intensity: 0.7, sharpness: 0.6),
+                    transient(time: 0.44, intensity: 1.0, sharpness: 0.3),
+                    continuous(time: 0.44, duration: 0.22, intensity: 0.7, sharpness: 0.12)
+                ]
+            }
+            play(events, keepSustain: true, victory: milestone)
         } else {
             fallbackSequence([(0, .light, 0.6), (0.07, .medium, 0.95), (0.18, .light, 0.45)])
         }
     }
 
     public static func quizAlmost() {
+        SoundFX.almost.play()
         if supportsCoreHaptics {
             play([
                 transient(time: 0.00, intensity: 0.45, sharpness: 0.7),
@@ -270,6 +300,7 @@ public enum Haptics {
     }
 
     public static func quizWrong() {
+        SoundFX.wrong.play()
         if supportsCoreHaptics {
             play([
                 transient(time: 0.00, intensity: 0.9, sharpness: 0.1),
@@ -285,6 +316,7 @@ public enum Haptics {
     }
 
     public static func quizMatch() {
+        SoundFX.match.play()
         if supportsCoreHaptics {
             play([
                 transient(time: 0.00, intensity: 0.5, sharpness: 0.85),
@@ -321,6 +353,7 @@ public enum Haptics {
     }
 
     public static func victoryLanding(big: Bool) {
+        SoundFX.land.play()
         if supportsCoreHaptics {
             var events: [CHHapticEvent] = [
                 transient(time: 0.00, intensity: 1.0, sharpness: 0.35),
@@ -330,13 +363,14 @@ public enum Haptics {
                 events.append(transient(time: 0.16, intensity: 0.7, sharpness: 0.7))
                 events.append(transient(time: 0.26, intensity: 0.85, sharpness: 0.55))
             }
-            play(events, keepSustain: true)
+            play(events, keepSustain: true, victory: true)
         } else {
             fallbackImpact(.heavy, intensity: 1)
         }
     }
 
     public static func victoryCount(step: Int, of total: Int) {
+        SoundFX.tick(step: step, of: total).play()
         let progress = total > 1 ? Float(step) / Float(total) : 1
         if supportsCoreHaptics {
             play([transient(time: 0.00, intensity: 0.32 + 0.5 * progress, sharpness: 0.9 - 0.3 * progress)])
@@ -351,28 +385,38 @@ public enum Haptics {
                 transient(time: 0.00, intensity: 0.6, sharpness: 0.8),
                 transient(time: 0.07, intensity: 0.8, sharpness: 0.6),
                 transient(time: 0.14, intensity: 1.0, sharpness: 0.4),
-                continuous(time: 0.15, duration: 0.25, intensity: 0.55, sharpness: 0.2)
-            ], keepSustain: true)
+                continuous(time: 0.15, duration: 0.25, intensity: 0.55, sharpness: 0.2),
+                transient(time: 0.42, intensity: 0.6, sharpness: 0.85),
+                transient(time: 0.50, intensity: 0.9, sharpness: 0.5),
+                transient(time: 0.58, intensity: 1.0, sharpness: 0.3),
+                continuous(time: 0.58, duration: 0.3, intensity: 0.75, sharpness: 0.1)
+            ], victory: true)
         } else {
             fallbackImpact(.heavy, intensity: 1)
         }
     }
 
     public static func victorySlam() {
+        SoundFX.finish.play()
         if supportsCoreHaptics {
             play([
                 transient(time: 0.00, intensity: 1.0, sharpness: 0.25),
                 continuous(time: 0.0, duration: 0.42, intensity: 0.85, sharpness: 0.12),
                 transient(time: 0.12, intensity: 0.6, sharpness: 0.6),
                 transient(time: 0.22, intensity: 0.45, sharpness: 0.75),
-                transient(time: 0.30, intensity: 0.3, sharpness: 0.9)
-            ], keepSustain: true)
+                transient(time: 0.30, intensity: 0.3, sharpness: 0.9),
+                transient(time: 0.46, intensity: 0.85, sharpness: 0.3),
+                continuous(time: 0.46, duration: 0.18, intensity: 0.55, sharpness: 0.1),
+                transient(time: 0.66, intensity: 0.5, sharpness: 0.95),
+                transient(time: 0.74, intensity: 0.4, sharpness: 1.0)
+            ], victory: true)
         } else {
             fallbackImpact(.heavy, intensity: 1)
         }
     }
 
     public static func lessonComplete() {
+        SoundFX.lessonCard.play()
         if supportsCoreHaptics {
             var events: [CHHapticEvent] = []
             let rollTimes: [TimeInterval] = [0.00, 0.11, 0.20, 0.28, 0.35, 0.41, 0.46, 0.50]
@@ -389,7 +433,7 @@ public enum Haptics {
                 transient(time: 1.10, intensity: 0.6, sharpness: 0.5),
                 transient(time: 1.16, intensity: 0.8, sharpness: 0.4)
             ]
-            play(events, keepSustain: true)
+            play(events, victory: true)
         } else {
             fallbackSequence([
                 (0, .light, 0.4), (0.2, .light, 0.55), (0.35, .medium, 0.6), (0.46, .medium, 0.75),
@@ -399,6 +443,7 @@ public enum Haptics {
     }
 
     public static func achievementUnlocked() {
+        SoundFX.levelUp.play()
         if supportsCoreHaptics {
             var events: [CHHapticEvent] = [
                 continuous(time: 0.00, duration: 0.12, intensity: 0.14, sharpness: 0.2),
@@ -417,7 +462,7 @@ public enum Haptics {
                 transient(time: 1.17, intensity: 0.95, sharpness: 0.35),
                 continuous(time: 1.17, duration: 0.22, intensity: 0.5, sharpness: 0.15)
             ]
-            play(events, keepSustain: true)
+            play(events, victory: true)
         } else {
             fallbackSequence([
                 (0, .soft, 0.3), (0.2, .light, 0.5), (0.44, .heavy, 1), (0.65, .light, 0.6),
@@ -427,6 +472,7 @@ public enum Haptics {
     }
 
     public static func dayFilled() {
+        SoundFX.sparkle.play()
         if supportsCoreHaptics {
             play([
                 continuous(time: 0.00, duration: 0.10, intensity: 0.16, sharpness: 0.2),
@@ -435,13 +481,14 @@ public enum Haptics {
                 transient(time: 0.28, intensity: 0.95, sharpness: 0.3),
                 transient(time: 0.40, intensity: 0.6, sharpness: 0.8),
                 transient(time: 0.47, intensity: 0.75, sharpness: 0.7)
-            ], keepSustain: true)
+            ], victory: true)
         } else {
             fallbackSequence([(0, .soft, 0.4), (0.28, .heavy, 0.95), (0.42, .light, 0.6), (0.48, .medium, 0.7)])
         }
     }
 
     public static func storyReady() {
+        SoundFX.sparkle.play()
         if supportsCoreHaptics {
             var events: [CHHapticEvent] = []
             let flips: [TimeInterval] = [0.00, 0.07, 0.13, 0.18, 0.22, 0.25]
@@ -457,7 +504,7 @@ public enum Haptics {
                 transient(time: 0.69, intensity: 0.35, sharpness: 1.0),
                 transient(time: 0.86, intensity: 0.75, sharpness: 0.55)
             ]
-            play(events, keepSustain: true)
+            play(events, victory: true)
         } else {
             fallbackSequence([
                 (0, .light, 0.4), (0.12, .light, 0.5), (0.22, .light, 0.6),

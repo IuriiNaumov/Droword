@@ -62,7 +62,6 @@ struct HomeView: View {
     @State private var cachedRecentWords: [StoredWord] = []
     @State private var showDailyLesson = false
     @State private var quickLesson = false
-    @State private var showUseWords = false
     @State private var sharedCard: SharedWordPayload?
     @State private var sharedList: SharedWordListPayload?
     @State private var showAudioLesson = false
@@ -178,7 +177,6 @@ struct HomeView: View {
     private var homeIsInFront: Bool {
         selectedTab == .home
             && !showDailyLesson
-            && !showUseWords
             && sharedCard == nil
             && sharedList == nil
             && !showAudioLesson
@@ -343,15 +341,6 @@ struct HomeView: View {
             .environmentObject(themeStore)
             .environmentObject(badgeStore)
             .tint(themeStore.mainAccentColor)
-        }
-        .fullScreenCover(isPresented: $showUseWords, onDismiss: {
-            presentNextSoftCoverIfNeeded()
-        }) {
-            UseWordsSessionView(words: todaysLessonWords)
-                .environmentObject(store)
-                .environmentObject(languageStore)
-                .environmentObject(themeStore)
-                .tint(themeStore.mainAccentColor)
         }
         .task(id: languageStore.learningLanguage + languageStore.learningLevel) {
             learningPath.use(language: languageStore.learningLanguage)
@@ -653,9 +642,6 @@ struct HomeView: View {
                                 Analytics.track("audio_lesson_open")
                                 showAudioLesson = true
                             },
-                            onUseWords: todaysLessonWords.isEmpty ? nil : {
-                                showUseWords = true
-                            },
                             onAddWords: {
                                 Haptics.buttonPress()
                                 showAddWordView = true
@@ -913,14 +899,6 @@ struct HomeView: View {
             .prefix(3))
     }
 
-    private var todaysLessonWords: [StoredWord] {
-        let ids = StudyActivityStore.shared.todaysLessonWordIDs()
-        let byID = Dictionary(store.words.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return Array(ids.compactMap { byID[$0] }
-            .filter { !($0.translation ?? "").isEmpty }
-            .prefix(3))
-    }
-
     private func considerReminderInvite() {
         guard !hasSeenReminderInvite, !notificationsEnabled else { return }
         guard StudyActivityStore.shared.isLessonDone() || store.words.count >= 3 else { return }
@@ -1023,7 +1001,6 @@ struct HomeView: View {
             || showScanFromShare
             || showWordPacks
             || showDailyLesson
-            || showUseWords
             || sharedCard != nil
             || sharedList != nil
             || showAudioLesson
