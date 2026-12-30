@@ -214,7 +214,7 @@ test("tts: falls back to OpenAI with a native accent when Azure fails", async ()
 test("voices: native neural voices for the language, defaults first, cached", async () => {
   const list = [
     { ShortName: "fr-FR-VivienneNeural", DisplayName: "Vivienne", Gender: "Female", Locale: "fr-FR" },
-    { ShortName: "fr-FR-HenriNeural", DisplayName: "Henri", Gender: "Male", Locale: "fr-FR" },
+    { ShortName: "fr-FR-HenriNeural", DisplayName: "Henri", Gender: "Male", Locale: "fr-FR", VoiceTag: { VoicePersonalities: ["Warm", "Confident", "Clear", "Calm"] } },
     { ShortName: "fr-FR-DeniseNeural", DisplayName: "Denise", Gender: "Female", Locale: "fr-FR" },
     { ShortName: "fr-FR-RemyMultilingualNeural", DisplayName: "Remy", Gender: "Male", Locale: "fr-FR" },
     { ShortName: "fr-CA-SylvieNeural", DisplayName: "Sylvie", Gender: "Female", Locale: "fr-CA" },
@@ -225,6 +225,8 @@ test("voices: native neural voices for the language, defaults first, cached", as
   const body: any = await (await call("/voices", { language: "Français" }, azure)).json();
   assert.deepEqual(body.voices.map((v: any) => v.id), ["fr-FR-DeniseNeural", "fr-FR-HenriNeural", "fr-FR-VivienneNeural"]);
   assert.equal(body.voices[1].gender, "male");
+  assert.deepEqual(body.voices[1].traits, ["warm", "confident", "clear"]);
+  assert.deepEqual(body.voices[0].traits, []);
   assert.equal(sent.length, 1);
 
   const unknown: any = await (await call("/voices", { language: "Klingon" }, azure)).json();

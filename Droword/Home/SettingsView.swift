@@ -133,13 +133,6 @@ struct SettingsView: View {
 
                         analyticsToggle
 
-                        #if DEBUG
-                        groupedSettingsSection([
-                            SettingItem(icon: "flag", title: "Feature Flags")
-                        ]) { _ in
-                            path.append(SettingsDestination.featureFlags)
-                        }
-                        #endif
                     }
 
                     Spacer()
@@ -193,14 +186,6 @@ struct SettingsView: View {
                     PremiumView()
                 case .whatsNew:
                     WhatsNewView()
-                case .featureFlags:
-                    #if DEBUG
-                    FeatureFlagsView()
-                        .environmentObject(store)
-                        .environmentObject(languageStore)
-                    #else
-                    EmptyView()
-                    #endif
                 default:
                     EmptyView()
                 }

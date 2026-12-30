@@ -133,6 +133,7 @@ struct ProFeaturePlaque: View {
             ZStack(alignment: .top) {
                 backdrop(feature)
                 illustration(feature, topHeight: topHeight, width: width)
+                stars(feature, topHeight: topHeight, width: width)
             }
             .frame(width: width, height: topHeight)
 
@@ -153,6 +154,34 @@ struct ProFeaturePlaque: View {
             .padding(.bottom, 56)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func starTones(_ feature: ProFeature) -> [StickerTone] {
+        let palette: [StickerTone] = [.gold, .pink, .blue, .purple, .green]
+        let others = palette.filter { $0.kind != tint(feature).kind }
+        let shift = (ProFeature.allCases.firstIndex(of: feature) ?? 0) % others.count
+        return Array(others[shift...] + others[..<shift])
+    }
+
+    private func stars(_ feature: ProFeature, topHeight: CGFloat, width: CGFloat) -> some View {
+        let tones = starTones(feature)
+        let spots: [(x: CGFloat, y: CGFloat, size: CGFloat, angle: Double)] = [
+            (0.12, 0.22, 30, -12),
+            (0.9, 0.16, 22, 10),
+            (0.08, 0.5, 16, 8),
+            (0.88, 0.44, 28, -8)
+        ]
+        return ZStack {
+            ForEach(spots.indices, id: \.self) { index in
+                let spot = spots[index]
+                StickerStar(tone: tones[index % tones.count], size: spot.size)
+                    .rotationEffect(.degrees(spot.angle))
+                    .position(x: width * spot.x, y: topHeight * spot.y)
+            }
+        }
+        .frame(width: width, height: topHeight)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder

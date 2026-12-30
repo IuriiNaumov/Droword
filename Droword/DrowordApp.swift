@@ -293,9 +293,6 @@ struct DrowordApp: App {
 
     private func checkTrialPeriod() {
         guard !UITestSeed.isActive else { return }
-        #if DEBUG
-        if UserDefaults.standard.bool(forKey: AppStorageKeys.debugPremiumOverride) { return }
-        #endif
         TrialPeriod.reconcile(keychainStart: TrialKeychain.loadStartDate())
     }
 

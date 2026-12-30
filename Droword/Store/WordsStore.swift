@@ -170,6 +170,7 @@ final class WordsStore: ObservableObject {
     private var savesSinceBackup = 0
     private var lastWidgetReloadAt: Date = .distantPast
     private var lastLoadedFileModification: Date?
+    private var iCloudPullRunning = false
     private var pendingFormLookups: [UUID] = []
     private var activeFormLookups = 0
 
@@ -325,15 +326,26 @@ final class WordsStore: ObservableObject {
     }
 
     func reloadFromDisk(force: Bool = false) {
-        if syncsWithICloud, WordsICloudSync.isEnabled,
-           let remote = WordsICloudSync.pullIfNewer(than: wordsFileURL) {
-            words = remote
-            lastLoadedFileModification = fileModificationDate()
-            hasLoaded = true
-            persistNow(forceBackup: true, forceWidgetReload: true)
-            return
+        reloadLocalFile(force: force)
+        guard syncsWithICloud, WordsICloudSync.isEnabled, !iCloudPullRunning else { return }
+        iCloudPullRunning = true
+        let fileURL = wordsFileURL
+        Task.detached(priority: .utility) { [weak self] in
+            let remote = WordsICloudSync.pullIfNewer(than: fileURL)
+            await self?.applyICloudPull(remote)
         }
+    }
 
+    private func applyICloudPull(_ remote: [StoredWord]?) {
+        iCloudPullRunning = false
+        guard let remote, remote != words else { return }
+        words = remote
+        lastLoadedFileModification = fileModificationDate()
+        hasLoaded = true
+        persistNow(forceBackup: true, forceWidgetReload: true)
+    }
+
+    private func reloadLocalFile(force: Bool) {
         if !force,
            let mod = fileModificationDate(),
            let last = lastLoadedFileModification,

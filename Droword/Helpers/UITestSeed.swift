@@ -15,8 +15,14 @@ enum UITestSeed {
         ProcessInfo.processInfo.arguments.contains(flag)
     }
 
+    static let freshFlag = "-uiTestingFresh"
+
     static func applyIfNeeded() {
         guard isActive else { return }
+        if ProcessInfo.processInfo.arguments.contains(freshFlag) {
+            wipeEverything()
+            return
+        }
         SplashGate.skip = true
         seedDefaults()
         if MarketingSeed.isActive {
@@ -33,6 +39,24 @@ enum UITestSeed {
                 DailyLimitsManager.recordTranslation()
             }
         }
+    }
+
+    private static func wipeEverything() {
+        if let bundleID = Bundle.main.bundleIdentifier {
+            UserDefaults.standard.removePersistentDomain(forName: bundleID)
+        }
+        UserDefaults(suiteName: appGroupID)?.removePersistentDomain(forName: appGroupID)
+        let fm = FileManager.default
+        var folders = fm.urls(for: .documentDirectory, in: .userDomainMask)
+        if let group = fm.containerURL(forSecurityApplicationGroupIdentifier: appGroupID) {
+            folders.append(group)
+        }
+        for folder in folders {
+            for name in ["words.json", "words_backup.json"] {
+                try? fm.removeItem(at: folder.appendingPathComponent(name))
+            }
+        }
+        UserDefaults.standard.set(false, forKey: AppStorageKeys.analyticsEnabled)
     }
 
     private static func seedDefaults() {

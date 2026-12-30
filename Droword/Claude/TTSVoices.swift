@@ -4,8 +4,42 @@ struct TTSVoice: Codable, Identifiable, Hashable {
     let id: String
     let name: String
     let gender: String
+    var traits: [String]? = nil
 
     var isMale: Bool { gender == "male" }
+
+    var character: String {
+        VoiceCharacter.describe(traits ?? []) ?? String(localized: "Native accent")
+    }
+}
+
+enum VoiceCharacter {
+    private static let groups: [(words: Set<String>, label: String.LocalizationValue)] = [
+        (["warm", "caring", "heartfelt"], "Warm"),
+        (["friendly", "pleasant", "polite", "approachable", "kind"], "Friendly"),
+        (["calm", "relaxed", "soothing", "peaceful", "steady"], "Calm"),
+        (["gentle", "soft", "sincere", "tender"], "Gentle"),
+        (["bright", "youthful", "fresh", "light"], "Bright"),
+        (["clear", "crisp", "articulate", "well-rounded"], "Clear"),
+        (["confident", "authoritative", "reliable", "mature", "serious"], "Confident"),
+        (["cheerful", "upbeat", "positive", "joyful", "optimistic"], "Cheerful"),
+        (["deep", "rich", "resonant"], "Deep"),
+        (["casual", "conversational", "easygoing", "laid-back"], "Casual"),
+        (["lively", "animated", "energetic", "expressive", "engaging", "enthusiastic"], "Lively"),
+        (["professional", "formal", "polished"], "Professional")
+    ]
+
+    static func describe(_ traits: [String]) -> String? {
+        var labels: [String] = []
+        for trait in traits {
+            let key = trait.lowercased().trimmingCharacters(in: .whitespaces)
+            guard let group = groups.first(where: { $0.words.contains(key) }) else { continue }
+            let label = String(localized: group.label)
+            if !labels.contains(label) { labels.append(label) }
+            if labels.count == 2 { break }
+        }
+        return labels.isEmpty ? nil : labels.joined(separator: " · ")
+    }
 }
 
 struct TTSVoiceList: Codable {

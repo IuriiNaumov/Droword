@@ -17,12 +17,12 @@ struct VoiceAndSpeechSettingsView: View {
     private var voiceOptions: [VoiceOption] {
         if let list = voiceList, !list.voices.isEmpty {
             return list.voices.map {
-                VoiceOption(key: $0.id, title: $0.name, description: $0.isMale ? "Male voice" : "Female voice")
+                VoiceOption(key: $0.id, title: $0.name, description: $0.character, isMale: $0.isMale)
             }
         }
         return [
-            VoiceOption(key: "coral", title: String(localized: "Female voice"), description: "Native accent"),
-            VoiceOption(key: "verse", title: String(localized: "Male voice"), description: "Native accent"),
+            VoiceOption(key: "coral", title: String(localized: "Female voice"), description: String(localized: "Native accent"), isMale: false),
+            VoiceOption(key: "verse", title: String(localized: "Male voice"), description: String(localized: "Native accent"), isMale: true),
         ]
     }
 

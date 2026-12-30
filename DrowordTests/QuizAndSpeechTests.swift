@@ -274,3 +274,20 @@ struct SoundFXTests {
         }
     }
 }
+
+@MainActor
+struct VoiceCharacterTests {
+    @Test func picksTwoKnownTraitsInOrder() {
+        #expect(VoiceCharacter.describe(["Warm", "Confident", "Clear"]) == "Warm · Confident")
+    }
+
+    @Test func mergesSynonymsAndSkipsUnknownWords() {
+        #expect(VoiceCharacter.describe(["Soothing", "Calm", "Mysterious", "Upbeat"]) == "Calm · Cheerful")
+    }
+
+    @Test func voiceWithoutTraitsFallsBackToNativeAccent() {
+        #expect(VoiceCharacter.describe([]) == nil)
+        let voice = TTSVoice(id: "fr-FR-HenriNeural", name: "Henri", gender: "male")
+        #expect(voice.character == String(localized: "Native accent"))
+    }
+}

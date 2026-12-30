@@ -5,7 +5,8 @@ struct VoiceOption: Identifiable, Equatable {
     let id = UUID()
     let key: String
     let title: String
-    let description: LocalizedStringKey
+    let description: String
+    var isMale = false
 
     static func == (lhs: VoiceOption, rhs: VoiceOption) -> Bool {
         lhs.id == rhs.id && lhs.key == rhs.key
@@ -20,54 +21,75 @@ struct VoicePickerView: View {
     @State private var previewingKey: String? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ForEach(options) { option in
-                HStack(spacing: 14) {
-                    ZStack {
-                        Circle()
-                            .fill(themeStore.secondaryText.opacity(0.18))
-                            .frame(width: 22, height: 22)
-                        if option.key == selectedKey {
-                            Circle()
-                                .fill(themeStore.mainAccentColor)
-                                .frame(width: 22, height: 22)
-                                .transition(.scale.combined(with: .opacity))
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(.white)
-                                .transition(.scale.combined(with: .opacity))
-                        }
-                    }
+        VStack(alignment: .leading, spacing: 20) {
+            group(String(localized: "Female voices"), options.filter { !$0.isMale })
+            group(String(localized: "Male voices"), options.filter(\.isMale))
+        }
+    }
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(option.title)
-                            .font(themeStore.medium(16))
-                            .foregroundStyle(.primary)
-                        Text(option.description)
-                            .font(themeStore.regular(13))
-                            .foregroundStyle(themeStore.secondaryText)
+    @ViewBuilder
+    private func group(_ title: String, _ voices: [VoiceOption]) -> some View {
+        if !voices.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(title)
+                    .font(themeStore.medium(15))
+                    .foregroundStyle(themeStore.secondaryText)
+                    .padding(.horizontal, 4)
+                    .accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(voices) { option in
+                        row(option)
                     }
-                    Spacer()
-
-                    Button(action: { preview(option) }) {
-                        SoundWavesView(isPlaying: previewingKey == option.key)
-                            .frame(width: 24, height: 24)
-                            .tint(themeStore.mainText)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Preview voice \(option.title)")
                 }
-                .padding(.horizontal)
-                .padding(.vertical, 10)
-                .background(
-                    RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
-                        .fill(themeStore.isGlass ? Color.clear : themeStore.cardBg)
-                )
-                .modifier(GlassCardModifier(isGlass: themeStore.isGlass, cornerRadius: themeStore.cardRadius))
-                .contentShape(Rectangle())
-                .onTapGesture { select(option) }
             }
         }
+    }
+
+    private func row(_ option: VoiceOption) -> some View {
+        HStack(spacing: 14) {
+            ZStack {
+                Circle()
+                    .fill(themeStore.secondaryText.opacity(0.18))
+                    .frame(width: 22, height: 22)
+                if option.key == selectedKey {
+                    Circle()
+                        .fill(themeStore.mainAccentColor)
+                        .frame(width: 22, height: 22)
+                        .transition(.scale.combined(with: .opacity))
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(option.title)
+                    .font(themeStore.medium(16))
+                    .foregroundStyle(.primary)
+                Text(option.description)
+                    .font(themeStore.regular(13))
+                    .foregroundStyle(themeStore.secondaryText)
+            }
+            Spacer()
+
+            Button(action: { preview(option) }) {
+                SoundWavesView(isPlaying: previewingKey == option.key)
+                    .frame(width: 24, height: 24)
+                    .tint(themeStore.mainText)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Preview voice \(option.title)")
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+        .background(
+            RoundedRectangle(cornerRadius: themeStore.cardRadius, style: .continuous)
+                .fill(themeStore.isGlass ? Color.clear : themeStore.cardBg)
+        )
+        .modifier(GlassCardModifier(isGlass: themeStore.isGlass, cornerRadius: themeStore.cardRadius))
+        .contentShape(Rectangle())
+        .onTapGesture { select(option) }
     }
 
     private func select(_ option: VoiceOption) {
@@ -97,8 +119,8 @@ struct VoicePickerView: View {
             VoicePickerView(
                 selectedKey: $key,
                 options: [
-                    VoiceOption(key: "es-ES-ElviraNeural", title: "Elvira", description: "Female voice"),
-                    VoiceOption(key: "es-ES-AlvaroNeural", title: "Álvaro", description: "Male voice")
+                    VoiceOption(key: "es-ES-ElviraNeural", title: "Elvira", description: "Warm · Friendly"),
+                    VoiceOption(key: "es-ES-AlvaroNeural", title: "Álvaro", description: "Confident · Clear", isMale: true)
                 ]
             )
         }

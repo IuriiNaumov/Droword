@@ -5,7 +5,7 @@ final class WatchBridge: NSObject, WCSessionDelegate {
     static let shared = WatchBridge()
 
     static let cardsKey = "cards"
-    static let gradesKey = "grades"
+    nonisolated static let gradesKey = "grades"
     static let maxCards = 20
 
     private var lastSignature = ""
@@ -56,7 +56,7 @@ final class WatchBridge: NSObject, WCSessionDelegate {
         }
     }
 
-    static func entries(fromGrades grades: [[String: Any]], now: Date = Date()) -> [ReviewInbox.Entry] {
+    nonisolated static func entries(fromGrades grades: [[String: Any]], now: Date = Date()) -> [ReviewInbox.Entry] {
         grades.compactMap { grade in
             guard let raw = grade["id"] as? String, let id = UUID(uuidString: raw) else { return nil }
             let remembered = grade["remembered"] as? Bool ?? false
@@ -65,20 +65,21 @@ final class WatchBridge: NSObject, WCSessionDelegate {
         }
     }
 
-    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {}
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {}
 
-    func sessionDidBecomeInactive(_ session: WCSession) {}
+    nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
 
-    func sessionDidDeactivate(_ session: WCSession) {
+    nonisolated func sessionDidDeactivate(_ session: WCSession) {
         session.activate()
     }
 
-    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
         guard let grades = userInfo[Self.gradesKey] as? [[String: Any]] else { return }
-        for entry in Self.entries(fromGrades: grades) {
-            ReviewInbox.append(id: entry.id, remembered: entry.remembered, date: entry.date)
-        }
+        let entries = Self.entries(fromGrades: grades)
         Task { @MainActor in
+            for entry in entries {
+                ReviewInbox.append(id: entry.id, remembered: entry.remembered, date: entry.date)
+            }
             self.lastSignature = ""
             NotificationCenter.default.post(name: .reviewInboxChanged, object: nil)
         }

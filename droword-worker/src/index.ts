@@ -883,6 +883,7 @@ type AzureVoice = {
   Locale: string;
   VoiceType?: string;
   Status?: string;
+  VoiceTag?: { VoicePersonalities?: string[] };
 };
 
 async function azureVoiceList(env: Env): Promise<AzureVoice[] | null> {
@@ -922,7 +923,12 @@ async function handleVoices(request: Request, env: Env): Promise<Response> {
       (v.Status ?? "GA") === "GA" &&
       /^[A-Za-z]{2,3}-[A-Za-z]{2,4}-[A-Za-z]+Neural$/.test(v.ShortName) &&
       !v.ShortName.includes("Multilingual"))
-    .map((v) => ({ id: v.ShortName, name: v.DisplayName, gender: v.Gender === "Male" ? "male" : "female" }));
+    .map((v) => ({
+      id: v.ShortName,
+      name: v.DisplayName,
+      gender: v.Gender === "Male" ? "male" : "female",
+      traits: (v.VoiceTag?.VoicePersonalities ?? []).slice(0, 3).map((t) => t.toLowerCase()),
+    }));
 
   const rank = (id: string) => (id === entry.female ? 0 : id === entry.male ? 1 : 2);
   voices.sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name));

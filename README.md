@@ -57,7 +57,7 @@ Support: `hello@droword.app`
 
 | Папка | Роль |
 |-------|------|
-| **`Home/`** | Оболочка: Home / Practice / Add / Dictionary, настройки, splash. На сплэше по очереди выскакивают «hola», «bonjour», «привет», «hello» фиолетовым, последним — «droword» крупнее и чёрным (в тёмной теме белым). Без кавычек и звёздочек. С Reduce Motion — короткое появление «droword» |
+| **`Home/`** | Оболочка: Home / Practice / Add / Dictionary, настройки, splash. Системный экран запуска — «droword» чёрным на белом (в тёмной теме белым на чёрном, картинка `LaunchWordmark`); сплеш повторяет его на том же месте и за 0,3 с растворяется в приложение |
 | **`Components/`** | UI-блоки: карточки, квизы, paywall, packs, empty states… Иконки-стикеры (в `Components/Stickers/`) меняют стиль вместе с темой: Droword — объёмные с обводкой, Зелёная сова — плоские в цветах Duolingo с «губой» снизу, Жидкое стекло — полупрозрачные с бликом и светлым краем, 8 бит — пиксельные с тёмным контуром. Стикеры — в `Components/Stickers/`: пустые состояния, онбординг, все модалки (подсказки, Words added, Study extras, PRO invite, празднования, алерты), Well done, Scan words, сердечки-жизни в «Соедини пары» (`StickerHeart`), значки в Achievements (вместо эмодзи: росток, веточка, дерево, кубок, корона, бриллиант, мишень, блокнот, лампочка), флаги в выборе языков (`LanguageFlagView`: плоские, с тёмным контуром как у стикеров), пустой Home (карточка слова), пустой словарь (три карточки), плашка PRO на paywall (`StickerProBadge`, без звёздочек; иконки в списке возможностей PRO — обычные). `StickerSymbol` сам подбирает стикер по имени SF Symbol |
 | **`Components/Quiz/`** | Упражнения квиза |
 | **`Domain/`** | Чистая логика: SRS, due, лимиты |
@@ -93,10 +93,6 @@ Support: `hello@droword.app`
 - Листинг: [marketing/app-store/LISTING.md](./marketing/app-store/LISTING.md)  
 - Юр. страницы: [docs/index.html](./docs/index.html)  
 - Платный Apple Developer Program: Archive → Upload в App Store Connect → TestFlight. Перед заливкой поднимай **Build** (`CURRENT_PROJECT_VERSION`) выше прошлого.
-
-## Feature Flags (только Debug)
-
-В Debug-сборке внизу настроек всегда есть строка **Feature Flags** (`Droword/Home/FeatureFlagsView.swift`, весь файл под `#if DEBUG`): переключатель PRO (`debugPremiumOverride`, его не сбрасывают StoreKit и пробный период), повтор онбординга и превью страниц — Well done, онбординг-модалки, Words added, Study extras, PRO invite, лимиты дня, напоминания и итоги недели, празднования, все достижения, алерты. В Release её нет.
 
 ## Как вернуть серию дней и чат
 

@@ -2,7 +2,6 @@ import Foundation
 
 enum AppStorageKeys {
     static let isPremium = "isPremium"
-    static let debugPremiumOverride = "debugPremiumOverride"
     static let hasRealPurchase = "hasRealPurchase"
     static let userName = "userName"
     static let appAppearance = "appAppearance"
