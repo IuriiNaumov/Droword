@@ -279,6 +279,8 @@ struct SoundFXTests {
 struct VoiceCharacterTests {
     @Test func picksTwoKnownTraitsInOrder() {
         #expect(VoiceCharacter.describe(["Warm", "Confident", "Clear"]) == "Warm · Confident")
+        #expect(VoiceCharacter.describe(["articulate", "calm", "clear"]) == "Calm · Clear")
+        #expect(VoiceCharacter.describe(["neutral", "clear"]) == "Clear")
     }
 
     @Test func mergesSynonymsAndSkipsUnknownWords() {

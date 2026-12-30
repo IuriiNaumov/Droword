@@ -17,26 +17,29 @@ enum VoiceCharacter {
     private static let groups: [(words: Set<String>, label: String.LocalizationValue)] = [
         (["warm", "caring", "heartfelt"], "Warm"),
         (["friendly", "pleasant", "polite", "approachable", "kind"], "Friendly"),
-        (["calm", "relaxed", "soothing", "peaceful", "steady"], "Calm"),
-        (["gentle", "soft", "sincere", "tender"], "Gentle"),
-        (["bright", "youthful", "fresh", "light"], "Bright"),
-        (["clear", "crisp", "articulate", "well-rounded"], "Clear"),
+        (["calm", "relaxed", "soothing", "peaceful", "steady", "measured", "balanced"], "Calm"),
+        (["gentle", "soft", "sincere", "tender", "breathy"], "Gentle"),
+        (["bright", "youthful", "fresh", "light", "cute"], "Bright"),
         (["confident", "authoritative", "reliable", "mature", "serious"], "Confident"),
-        (["cheerful", "upbeat", "positive", "joyful", "optimistic"], "Cheerful"),
+        (["cheerful", "upbeat", "positive", "joyful", "optimistic", "playful", "excited"], "Cheerful"),
         (["deep", "rich", "resonant"], "Deep"),
-        (["casual", "conversational", "easygoing", "laid-back"], "Casual"),
-        (["lively", "animated", "energetic", "expressive", "engaging", "enthusiastic"], "Lively"),
+        (["casual", "conversational", "easygoing", "laid-back", "natural"], "Casual"),
+        (["lively", "animated", "energetic", "expressive", "engaging", "enthusiastic", "versatile"], "Lively"),
         (["professional", "formal", "polished"], "Professional")
     ]
+    private static let plain: Set<String> = ["clear", "crisp", "articulate", "well-rounded", "neutral"]
 
     static func describe(_ traits: [String]) -> String? {
+        let keys = traits.map { $0.lowercased().trimmingCharacters(in: .whitespaces) }
         var labels: [String] = []
-        for trait in traits {
-            let key = trait.lowercased().trimmingCharacters(in: .whitespaces)
+        for key in keys {
             guard let group = groups.first(where: { $0.words.contains(key) }) else { continue }
             let label = String(localized: group.label)
             if !labels.contains(label) { labels.append(label) }
             if labels.count == 2 { break }
+        }
+        if labels.count < 2, keys.contains(where: plain.contains) {
+            labels.append(String(localized: "Clear"))
         }
         return labels.isEmpty ? nil : labels.joined(separator: " · ")
     }
